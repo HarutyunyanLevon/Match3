@@ -6,7 +6,7 @@ namespace Match3.Tests;
 public class SimulationTests
 {
     static readonly GameConfig Cfg = new();
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg);
+    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Gem);
 
     static void Run(Simulation s, float seconds)
     {

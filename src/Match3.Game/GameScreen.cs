@@ -11,7 +11,8 @@ public class GameScreen(Match3Game game) : IScreen
     private static readonly Rectangle OkButton = new(300, 500, 200, 70);
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
 
-    public GameSession Session { get; } = new(GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json")), Random.Shared);
+    public GameSession Session { get; } = new(GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json")), Random.Shared,
+        PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
     private Cell? _sel;
     private Piece? _selPiece;
     private float _time;

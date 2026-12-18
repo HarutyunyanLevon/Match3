@@ -7,7 +7,7 @@ public class GameSessionTests
     [Fact]
     public void StartsAt60WithFullMatchlessBoard()
     {
-        var s = new GameSession(1);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
         Assert.Equal(60f, s.TimeLeft);
         Assert.False(s.IsOver);
         for (int r = 0; r < Board.Size; r++)
@@ -19,7 +19,7 @@ public class GameSessionTests
     [Fact]
     public void Ticking60sEndsTheGameAndFreezesIt()
     {
-        var s = new GameSession(1);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
         for (int i = 0; i < 120; i++) s.Tick(0.5f);
         Assert.True(s.IsOver);
         Assert.Equal(0f, s.TimeLeft);

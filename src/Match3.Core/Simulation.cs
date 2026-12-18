@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Match3.Core;
 
-public class Simulation(Board board, Random rng, GameConfig cfg)
+public class Simulation(Board board, Random rng, GameConfig cfg, PieceType spawn)
 {
     class Swap(Cell a, Cell b)
     {
@@ -22,7 +22,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg)
     public bool TrySwap(Cell a, Cell b)
     {
         if (!Board.InBounds(a) || !Board.InBounds(b) || !a.IsAdjacent(b)) return false;
-        if (Board[a] is not { State: PieceState.Idle } || Board[b] is not { State: PieceState.Idle }) return false;
+        if (Board[a] is not { State: PieceState.Idle, Type.Swappable: true } || Board[b] is not { State: PieceState.Idle, Type.Swappable: true }) return false;
         var s = new Swap(a, b);
         Exchange(s);
         _swaps.Add(s);
@@ -73,12 +73,12 @@ public class Simulation(Board board, Random rng, GameConfig cfg)
         else if (AllIdle())
         {
             _chain = 0;
-            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng, cfg.Colors);
+            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng, cfg.Colors, spawn);
         }
     }
 
     // Per column: pieces drop into gaps below them right away in the grid and are drawn above (Offset.Y < 0)
-    // until they fall in. Dying/swapping pieces block; empty top cells get new pieces from above the board.
+    // until they fall in. Dying/swapping/non-fallable pieces block; empty top cells get new pieces from above the board.
     void Gravity()
     {
         for (int c = 0; c < Board.Size; c++)
@@ -88,7 +88,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg)
             {
                 var p = Board[r, c];
                 if (p == null) { if (empty < 0) empty = r; }
-                else if (p.State is PieceState.Dying or PieceState.Swapping) empty = -1;
+                else if (p.State is PieceState.Dying or PieceState.Swapping || !p.Type.Fallable) empty = -1;
                 else if (empty >= 0)
                 {
                     Board[r, c] = null;
@@ -99,7 +99,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg)
                 }
             }
             for (int r = empty; r >= 0; r--)
-                Board[r, c] = new Piece(Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, -(empty + 1)) };
+                Board[r, c] = new Piece(spawn, Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, -(empty + 1)) };
         }
     }
 

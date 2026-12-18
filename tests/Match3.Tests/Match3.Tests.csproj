@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <None Include="..\..\src\Match3.Game\Assets\config.json" Link="config.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Match3.Game\Assets\pieces.csv" Link="pieces.csv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

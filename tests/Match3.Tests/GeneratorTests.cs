@@ -10,7 +10,7 @@ public class GeneratorTests
         for (int seed = 0; seed < 1000; seed++)
         {
             var board = new Board();
-            Generator.Fill(board, new Random(seed), 5);
+            Generator.Fill(board, new Random(seed), 5, TestBoards.Gem);
             for (int r = 0; r < Board.Size; r++)
                 for (int c = 0; c < Board.Size; c++)
                     Assert.NotNull(board[r, c]);
@@ -29,7 +29,7 @@ public class GeneratorTests
             var board = TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2);
             if (seed == 0) Assert.Null(Matcher.FindMove(board));
             var piece = board[0, 0];
-            Generator.Fill(board, new Random(seed), 5);
+            Generator.Fill(board, new Random(seed), 5, TestBoards.Gem);
             Assert.Same(piece, board[0, 0]); // pieces are recoloured in place
             Assert.Empty(Matcher.FindRuns(board));
             Assert.NotNull(Matcher.FindMove(board));

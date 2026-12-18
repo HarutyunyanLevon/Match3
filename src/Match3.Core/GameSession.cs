@@ -6,14 +6,14 @@ public class GameSession
     public float TimeLeft { get; private set; }
     public bool IsOver => TimeLeft <= 0;
 
-    public GameSession(int seed) : this(new GameConfig(), new Random(seed)) { }
 
-    public GameSession(GameConfig cfg, Random rng)
+    public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
     {
         TimeLeft = cfg.Duration;
         var board = new Board();
-        Generator.Fill(board, rng, cfg.Colors);
-        Sim = new Simulation(board, rng, cfg);
+        var gem = types["gem"];
+        Generator.Fill(board, rng, cfg.Colors, gem);
+        Sim = new Simulation(board, rng, cfg, gem);
     }
 
     public bool TrySwap(Cell a, Cell b) => !IsOver && Sim.TrySwap(a, b);
