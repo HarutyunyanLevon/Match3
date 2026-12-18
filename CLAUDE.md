@@ -3,7 +3,7 @@
 Test task for a programmer position at Game Forest: a Match-3 game in **C#**.
 Deadline: **7 days**. Any third-party library or framework is allowed **except Unity and Godot**.
 
-Status: day1 implemented (spec 1–14, no bonuses). Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
+Status: spec 1–14 implemented on day1; architecture rewrite planned (docs/plans/rewrite.md), then bonuses 15–28. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
 ## Environment
 
@@ -16,9 +16,8 @@ Status: day1 implemented (spec 1–14, no bonuses). Architecture and tech stack 
 
 | Branch | Meaning |
 |--------|---------|
-| `day1` | Whatever is done by end of day 1 (snapshot). |
-| `day2` | Finished project: **every requirement below met**. This is the baseline submission. |
-| `day7` | day2 plus extra features added on top during the remaining days. |
+| `day1` | Spec only: **every requirement below met** (1–28). Baseline submission. Tag `day1-end` = first cut (spec 1–14, old architecture). |
+| `day2` … `day7` | Extras added on top of day1 (more piece types, juice, modes, ...). |
 
 Rule: never break the requirements on later branches. Extras must not change the spec's behaviour (e.g. the 60 s timer, bonus rules) unless behind an option.
 
@@ -79,9 +78,8 @@ Rule: never break the requirements on later branches. Extras must not change the
 
 ## Decisions
 
-- **day1 scope**: core loop only. Menu, 8x8 board, select/swap/swap-back, match-3, gravity, refill, animations, score, 60 s timer, Game Over. No bonuses.
-- **day2**: all 28 requirements.
-- **day7**: a complete, polished match-3 game built on top of day2.
+- **day1 scope** (changed 2026-12-18): the full spec, all 28 items. Order: spec 1–14 (done, tag `day1-end`) → architecture rewrite (`docs/plans/rewrite.md`, Levon reviews it) → bonuses 15–28.
+- **day2+**: extras only; a complete, polished match-3 by day7.
 - **Delivery**: GitHub repo link given to the interviewer.
 - **day7 direction**: stay arcade (60 s mode), go deep on polish: bonus+bonus combos, juice, sound, high scores, modes, plus more piece types.
 - **Visuals**: day1/day2 use code-drawn shapes; day7 switches to sprite art + particles.
@@ -100,6 +98,13 @@ Rule: never break the requirements on later branches. Extras must not change the
 - **Randomness**: one seeded RNG injected into Core.
 - **Assets**: no MGCB content pipeline. Raw PNG/WAV/TTF copied to output, loaded with `Texture2D.FromFile` / `SoundEffect.FromFile`; text via FontStashSharp. Music = looping SoundEffectInstance.
 - **GitHub layout**: `main` = day7 (latest); `day1`/`day2` kept as history branches. README explains branches and build/run.
+- **Config**: gameplay values (timer, scoring, timings, speeds, colour count) in `Assets/config.json` → `GameConfig` record with defaults, injected into Core; layout/visual values (window, cell size, HUD, colours) as named C# constants in Game. No magic numbers.
+- **Cell layers**: each cell has 3 layers: Bottom, Main, Cover. Layers are for drawing and click hit-testing: a click hits only the top-most non-empty layer, never passes through. Gameplay then asks that piece's behaviours (matchable, fallable, ...). Cross-layer rules (e.g. a cover locking the main piece) are deferred; day1 only fills Main.
+- **Piece types**: data-driven. `Assets/pieces.csv`, one row per type with behaviour flag columns (layer, matchable, fallable, swappable, clickable, damageable, hp, ...) → `PieceType`. A piece = `{ Type, Color?, State, Offset, Hp, Progress }`. Stay abstract; no box-specific code yet.
+- **Colours**: one `gem` type with a colour property; match = same type + same colour. Bonuses carry a colour too.
+- **Animation**: Core exposes per-piece animation progress (0..1); the view applies easing (swap ease-in-out, dying pop then shrink+fade, accelerating fall). Values from config.
+- **Simulation structure**: one `Simulation` with small phase methods (swaps, deaths, gravity, falls, matches) and a per-tick event list (Matched, Destroyed, Landed); score/sound read events.
+- **Working style**: plan doc first, Levon approves it, then one step at a time (fresh subagent each), commit per step, keep code minimal.
 - **Git flow**: each day branch is its own line of work merged forward: `day1` → `day2` → `day7`.
 
 ## Working rules
