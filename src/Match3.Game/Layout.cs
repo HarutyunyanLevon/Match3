@@ -29,5 +29,13 @@ public static class Layout
     public const int NeutralShape = 1; // square texture
 
     public const float PulseSpeed = 10, PulseAmount = 0.1f;
+    // Bonus markers (spec 15-28), sizes as a fraction of the piece size.
+    public static readonly Color Marker = Color.White, RingInner = new(20, 20, 30);
+    public const float StripeLength = 0.8f, StripeWidth = 0.2f, RingOuter = 0.5f, RingInnerSize = 0.3f;
+    public const int CircleShape = 0; // circle texture
+    // Destroyers and blast, in pixels / seconds.
+    public static readonly Color Destroyer = Color.White, Trail = new Color(255, 255, 255) * 0.35f, BlastFlash = new Color(255, 240, 200) * 0.8f;
+    public const float DestroyerLength = 40, DestroyerWidth = 12, TrailLength = 120, BlastFlashTime = 0.2f;
+
     public const float DeathPopScale = 1.2f, DeathPopPart = 0.3f;
 }

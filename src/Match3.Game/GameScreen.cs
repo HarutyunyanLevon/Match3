@@ -1,6 +1,7 @@
 using Match3.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Effect = Match3.Core.Effect;
 
 namespace Match3.Game;
 
@@ -9,8 +10,9 @@ public class GameScreen(Match3Game game) : IScreen
     private static readonly Rectangle OkButton = Layout.OkButton;
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
 
-    public GameSession Session { get; } = new(GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json")), Random.Shared,
-        PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
+    private static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
+    public GameSession Session { get; } = new(Cfg, Random.Shared, PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
+    private readonly List<(Cell At, float Age)> _blasts = []; // bomb flashes, spec 27
     private const int CellSize = Layout.CellSize;
     private int N => Session.Sim.Board.Size;
     private int Left => (Layout.WindowWidth - N * CellSize) / 2;
@@ -31,6 +33,10 @@ public class GameScreen(Match3Game game) : IScreen
             if (game.ButtonClicked(OkButton)) game.Screen = new MenuScreen(game);
             return;
         }
+        for (int i = _blasts.Count - 1; i >= 0; i--)
+            if ((_blasts[i] = (_blasts[i].At, _blasts[i].Age + dt)).Age > Cfg.BombDelay + Layout.BlastFlashTime) _blasts.RemoveAt(i);
+        foreach (var e in Session.Sim.Events)
+            if (e is Fired { Effect: Effect.Bomb } f) _blasts.Add((f.Cell, 0));
         var board = Session.Sim.Board;
         // Selection dies if the piece moved away or started animating.
         if (_sel is { } s && (board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
@@ -85,6 +91,24 @@ public class GameScreen(Match3Game game) : IScreen
             var tex = game.ShapeTextures[p.Color is { } col ? (int)col : Layout.NeutralShape];
             var tint = p.Color is { } k ? Layout.PieceColors[(int)k] : Layout.Neutral;
             sb.Draw(tex, center, null, tint * alpha, 0, new Vector2(tex.Width / 2f), size / tex.Width, SpriteEffects.None, 0);
+            DrawMarker(sb, p.Type.Effect, center, size, alpha);
+        }
+        // Spec 19-21: destroyers fly as bright bars with a trail.
+        foreach (var d in Session.Sim.Destroyers)
+        {
+            var dir = new Vector2(d.Dir.X, d.Dir.Y);
+            var head = new Vector2(Left + (d.Pos.X + 0.5f) * CellSize, Top + (d.Pos.Y + 0.5f) * CellSize);
+            float rot = MathF.Atan2(dir.Y, dir.X);
+            DrawBar(sb, head - dir * Layout.TrailLength / 2, Layout.TrailLength, Layout.DestroyerWidth, rot, Layout.Trail);
+            DrawBar(sb, head, Layout.DestroyerLength, Layout.DestroyerWidth, rot, Layout.Destroyer);
+        }
+        // Spec 27: the 3x3 blast flashes and expands once BombDelay has passed.
+        foreach (var (at, age) in _blasts)
+        {
+            float t = (age - Cfg.BombDelay) / Layout.BlastFlashTime;
+            if (t < 0) continue;
+            float side = CellSize * MathHelper.Lerp(1, 2 * Cfg.BombRadius + 1, MathF.Sqrt(t));
+            DrawBar(sb, new Vector2(Left + (at.Col + 0.5f) * CellSize, Top + (at.Row + 0.5f) * CellSize), side, side, 0, Layout.BlastFlash * (1 - t));
         }
         sb.End();
         sb.Begin();
@@ -98,4 +122,20 @@ public class GameScreen(Match3Game game) : IScreen
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
         game.DrawButton(OkButton, "Ok");
     }
+
+    // Line = stripe along its direction, Bomb = ring.
+    private void DrawMarker(SpriteBatch sb, Effect e, Vector2 center, float size, float alpha)
+    {
+        if (e is Effect.LineH or Effect.LineV)
+            DrawBar(sb, center, size * Layout.StripeLength, size * Layout.StripeWidth, e == Effect.LineV ? MathHelper.PiOver2 : 0, Layout.Marker * alpha);
+        if (e != Effect.Bomb) return;
+        var circle = game.ShapeTextures[Layout.CircleShape];
+        var origin = new Vector2(circle.Width / 2f);
+        sb.Draw(circle, center, null, Layout.Marker * alpha, 0, origin, size * Layout.RingOuter / circle.Width, SpriteEffects.None, 0);
+        sb.Draw(circle, center, null, Layout.RingInner * alpha, 0, origin, size * Layout.RingInnerSize / circle.Width, SpriteEffects.None, 0);
+    }
+
+    // A rotated filled rectangle centred on `center`.
+    private void DrawBar(SpriteBatch sb, Vector2 center, float length, float width, float rot, Color color) =>
+        sb.Draw(game.Pixel, center, null, color, rot, new Vector2(0.5f), new Vector2(length, width), SpriteEffects.None, 0);
 }
