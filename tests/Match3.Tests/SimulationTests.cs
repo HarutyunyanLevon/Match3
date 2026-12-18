@@ -128,7 +128,8 @@ public class SimulationTests
         Assert.Same(top, b[2, 0]);                   // moved down two cells in the grid at once
         Assert.Equal(PieceState.Falling, top.State);
         Assert.True(top.Offset.Y < 0);               // still drawn above its new cell
-        Assert.True(AllFull(b));                     // new pieces spawned above the board
+        Assert.True(AllFull(b));
+        Assert.True(1 + b[1, 0]!.Offset.Y < 0);      // new pieces spawned above the board
         Settle(s);
         Assert.True(AllIdle(b));                     // full board, nothing floats
     }
