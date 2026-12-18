@@ -1,0 +1,33 @@
+using Microsoft.Xna.Framework;
+
+namespace Match3.Game;
+
+// Every visual/layout value of the Game project. Gameplay values live in Assets/config.json.
+public static class Layout
+{
+    public const int WindowWidth = 800, WindowHeight = 900;
+    public const int HudHeight = 100;
+    public const int CellSize = 80, PiecePadding = 8;
+    public const int ShapeTextureSize = 64, ShapeSupersample = 4;
+
+    public static readonly Rectangle CenterButton = new((WindowWidth - 200) / 2, 450, 200, 70);
+    public static readonly Rectangle OkButton = new((WindowWidth - 200) / 2, 500, 200, 70);
+
+    public const int TitleFont = 96, ButtonFont = 40, HudFont = 36, GameOverFont = 72, FinalScoreFont = 40;
+    public static readonly Vector2 TitlePos = new(WindowWidth / 2f, 280);
+    public static readonly Vector2 ScorePos = new(WindowWidth / 4f, HudHeight / 2f), TimePos = new(WindowWidth * 3 / 4f, HudHeight / 2f);
+    public static readonly Vector2 GameOverPos = new(WindowWidth / 2f, 340), FinalScorePos = new(WindowWidth / 2f, 430);
+
+    public static readonly Color Background = new(24, 24, 36);
+    public static readonly Color CellLight = new(44, 44, 64), CellDark = new(36, 36, 54), CellSelected = new(90, 90, 130);
+    public static readonly Color Button = new(60, 120, 220), ButtonHover = new(90, 170, 255), Text = Color.White;
+    public const float OverlayAlpha = 0.7f;
+    // Indexed by (int)PieceColor; uncoloured pieces use Neutral.
+    public static readonly Color[] PieceColors =
+        [new(235, 70, 70), new(80, 200, 90), new(70, 140, 240), new(245, 210, 60), new(170, 90, 220)];
+    public static readonly Color Neutral = new(160, 120, 80);
+    public const int NeutralShape = 1; // square texture
+
+    public const float PulseSpeed = 10, PulseAmount = 0.1f;
+    public const float DeathPopScale = 1.2f, DeathPopPart = 0.3f;
+}

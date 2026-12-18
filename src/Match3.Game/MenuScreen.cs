@@ -5,7 +5,7 @@ namespace Match3.Game;
 
 public class MenuScreen(Match3Game game) : IScreen
 {
-    private static readonly Rectangle PlayButton = new(300, 450, 200, 70);
+    private static readonly Rectangle PlayButton = Layout.CenterButton;
     public void Update(GameTime gameTime)
     {
         if (game.ButtonClicked(PlayButton)) game.Screen = new GameScreen(game);
@@ -13,7 +13,7 @@ public class MenuScreen(Match3Game game) : IScreen
 
     public void Draw(SpriteBatch sb)
     {
-        game.DrawTextCentered("Match3", 96, new Vector2(400, 280), Color.White);
+        game.DrawTextCentered("Match3", Layout.TitleFont, Layout.TitlePos, Layout.Text);
         game.DrawButton(PlayButton, "Play");
     }
 }

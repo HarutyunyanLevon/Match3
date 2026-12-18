@@ -23,7 +23,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
 
     public Match3Game()
     {
-        _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 800, PreferredBackBufferHeight = 900 };
+        _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = Layout.WindowWidth, PreferredBackBufferHeight = Layout.WindowHeight };
         IsMouseVisible = true;
         Window.Title = "Match3";
     }
@@ -49,7 +49,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(new Color(24, 24, 36));
+        GraphicsDevice.Clear(Layout.Background);
         Batch.Begin();
         Screen.Draw(Batch);
         Batch.End();
@@ -60,8 +60,8 @@ public class Match3Game : Microsoft.Xna.Framework.Game
 
     public void DrawButton(Rectangle r, string text)
     {
-        Batch.Draw(Pixel, r, r.Contains(Mouse.Position) ? new Color(90, 170, 255) : new Color(60, 120, 220));
-        DrawTextCentered(text, 40, r.Center.ToVector2(), Color.White);
+        Batch.Draw(Pixel, r, r.Contains(Mouse.Position) ? Layout.ButtonHover : Layout.Button);
+        DrawTextCentered(text, Layout.ButtonFont, r.Center.ToVector2(), Layout.Text);
     }
 
     public void DrawTextCentered(string text, int size, Vector2 center, Color color)

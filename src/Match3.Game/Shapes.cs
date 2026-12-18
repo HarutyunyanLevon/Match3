@@ -3,11 +3,9 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Match3.Game;
 
-// White shape textures indexed by (int)PieceColor; tint with Colors[i] at draw time.
+// White shape textures indexed by (int)PieceColor; tint with Layout.PieceColors[i] at draw time.
 public static class Shapes
 {
-    public static readonly Color[] Colors =
-        [new(235, 70, 70), new(80, 200, 90), new(70, 140, 240), new(245, 210, 60), new(170, 90, 220)];
 
     // Inside tests in [-1, 1] space, y down. Order matches PieceColor: circle, square, triangle, diamond, hexagon.
     private static readonly Func<float, float, bool>[] Inside =
@@ -19,9 +17,9 @@ public static class Shapes
         (x, y) => Math.Abs(y) <= 0.78f && 0.866f * Math.Abs(x) + 0.5f * Math.Abs(y) <= 0.78f,
     ];
 
-    public static Texture2D[] Create(GraphicsDevice gd, int size = 64)
+    public static Texture2D[] Create(GraphicsDevice gd, int size = Layout.ShapeTextureSize)
     {
-        const int ss = 4; // 4x4 supersampling for anti-aliased edges
+        const int ss = Layout.ShapeSupersample; // supersampling for anti-aliased edges
         return Inside.Select(inside =>
         {
             var data = new Color[size * size];
