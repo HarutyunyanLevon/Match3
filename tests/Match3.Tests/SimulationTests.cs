@@ -5,7 +5,8 @@ namespace Match3.Tests;
 
 public class SimulationTests
 {
-    static Simulation Sim(Board b) => new(b, new Random(1));
+    static readonly GameConfig Cfg = new();
+    static Simulation Sim(Board b) => new(b, new Random(1), Cfg);
 
     static void Run(Simulation s, float seconds)
     {
@@ -38,7 +39,7 @@ public class SimulationTests
         Piece g = b[0, 2]!, r = b[1, 2]!;
         var s = Sim(b);
         Assert.True(s.TrySwap(new(0, 2), new(1, 2)));
-        Run(s, Timings.Swap + 0.01f);
+        Run(s, Cfg.SwapTime + 0.01f);
         Assert.Same(r, b[0, 2]);
         Assert.Same(g, b[1, 2]);
         Assert.Equal(PieceState.Dying, r.State);
@@ -87,7 +88,7 @@ public class SimulationTests
         var s = Sim(b);
         s.TrySwap(new(0, 2), new(1, 2));
         Assert.Equal(new Vector2(0, 1), r.Offset); // starts drawn at its old cell (one row below)
-        s.Tick(Timings.Swap / 2);
+        s.Tick(Cfg.SwapTime / 2);
         Assert.NotEqual(Vector2.Zero, r.Offset);
         Assert.True(r.Offset.Y is > 0 and < 1);
         Run(s, 0.1f);
@@ -123,7 +124,7 @@ public class SimulationTests
         Assert.Equal(PieceState.Dying, above.State); // Y row matches too
         Assert.Equal(PieceState.Idle, top.State);    // waits above dying pieces
         Assert.Same(top, b[0, 0]);
-        Run(s, Timings.Death);
+        Run(s, Cfg.DeathTime);
         Assert.False(TestBoards.Contains(b, r));
         Assert.Same(top, b[2, 0]);                   // moved down two cells in the grid at once
         Assert.Equal(PieceState.Falling, top.State);
@@ -225,7 +226,7 @@ public class SimulationTests
             for (int c = 0; c < Board.Size; c++)
                 b[r, c] = fresh[r, c];
         s.TrySwap(new(0, 2), new(1, 2));
-        Run(s, Timings.Swap + 0.01f);
+        Run(s, Cfg.SwapTime + 0.01f);
         Assert.Equal(before + 30, s.Score);
     }
 

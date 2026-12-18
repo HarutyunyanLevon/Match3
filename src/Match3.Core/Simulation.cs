@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Match3.Core;
 
-public class Simulation(Board board, Random rng)
+public class Simulation(Board board, Random rng, GameConfig cfg)
 {
     class Swap(Cell a, Cell b)
     {
@@ -32,7 +32,7 @@ public class Simulation(Board board, Random rng)
     public void Tick(float dt)
     {
         foreach (var (cell, t) in _dying.ToList())
-            if ((_dying[cell] = t + dt) >= Timings.Death) { Board[cell] = null; _dying.Remove(cell); }
+            if ((_dying[cell] = t + dt) >= cfg.DeathTime) { Board[cell] = null; _dying.Remove(cell); }
 
         Gravity();
 
@@ -40,7 +40,7 @@ public class Simulation(Board board, Random rng)
             for (int c = 0; c < Board.Size; c++)
                 if (Board[r, c] is { State: PieceState.Falling } p)
                 {
-                    p.Offset.Y = Math.Min(0, p.Offset.Y + Timings.FallSpeed * dt);
+                    p.Offset.Y = Math.Min(0, p.Offset.Y + cfg.FallMaxSpeed * dt);
                     if (p.Offset.Y == 0) p.State = PieceState.Idle;
                 }
 
@@ -48,10 +48,10 @@ public class Simulation(Board board, Random rng)
         foreach (var s in _swaps.ToList())
         {
             s.T += dt;
-            float k = Math.Max(0, 1 - s.T / Timings.Swap);
+            float k = Math.Max(0, 1 - s.T / cfg.SwapTime);
             Board[s.A]!.Offset = Delta(s.A, s.B) * k;
             Board[s.B]!.Offset = Delta(s.B, s.A) * k;
-            if (s.T < Timings.Swap) continue;
+            if (s.T < cfg.SwapTime) continue;
 
             Board[s.A]!.State = Board[s.B]!.State = PieceState.Idle;
             if (!s.Returning && !Matcher.FindRuns(Board).Any(r => r.Cells.Contains(s.A) || r.Cells.Contains(s.B)))
@@ -69,11 +69,11 @@ public class Simulation(Board board, Random rng)
             Board[cell]!.State = PieceState.Dying;
             _dying[cell] = 0;
         }
-        if (matched.Count > 0) Score += 10 * matched.Count * ++_chain;
+        if (matched.Count > 0) Score += cfg.PointsPerPiece * matched.Count * ++_chain;
         else if (AllIdle())
         {
             _chain = 0;
-            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng);
+            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng, cfg.Colors);
         }
     }
 
@@ -99,7 +99,7 @@ public class Simulation(Board board, Random rng)
                 }
             }
             for (int r = empty; r >= 0; r--)
-                Board[r, c] = new Piece(Generator.RandomColor(_rng)) { State = PieceState.Falling, Offset = new(0, -(empty + 1)) };
+                Board[r, c] = new Piece(Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, -(empty + 1)) };
         }
     }
 

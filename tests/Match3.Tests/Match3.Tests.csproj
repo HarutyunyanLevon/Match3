@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\src\Match3.Core\Match3.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\src\Match3.Game\Assets\config.json" Link="config.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

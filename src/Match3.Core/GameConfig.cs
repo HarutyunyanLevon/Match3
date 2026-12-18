@@ -1,0 +1,18 @@
+using System.Text.Json;
+
+namespace Match3.Core;
+
+// Every gameplay value. Board size stays Board.Size (const) for now.
+public record GameConfig
+{
+    public int Colors { get; init; } = 5; // must not exceed PieceColor values / view shape colours
+    public float Duration { get; init; } = 60f; // seconds
+    public int PointsPerPiece { get; init; } = 10;
+    public float SwapTime { get; init; } = 0.15f; // seconds
+    public float DeathTime { get; init; } = 0.2f; // seconds
+    public float FallAcceleration { get; init; } = 50f; // cells/s^2, used from R4
+    public float FallMaxSpeed { get; init; } = 10f; // cells/s
+
+    // Missing keys keep their defaults.
+    public static GameConfig Load(string path) => JsonSerializer.Deserialize<GameConfig>(File.ReadAllText(path)) ?? new();
+}
