@@ -32,6 +32,8 @@ View draws Bottom → Main → Cover, eases with `Progress`, click → `Board.To
 
 ## Steps
 
+All steps R1–R6 done (tag `rewrite-end`).
+
 | # | Step | Done when |
 |---|------|-----------|
 | R1 | `GameConfig` + `Assets/config.json` + loader; replace `Timings` and every literal in Core (8, 5, 60, 10, ...) | tests pass with `GameConfig` defaults; a test loads the json |

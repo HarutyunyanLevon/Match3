@@ -3,7 +3,7 @@
 Test task for a programmer position at Game Forest: a Match-3 game in **C#**.
 Deadline: **7 days**. Any third-party library or framework is allowed **except Unity and Godot**.
 
-Status: spec 1–14 implemented on day1; architecture rewrite planned (docs/plans/rewrite.md), then bonuses 15–28. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
+Status: spec 1–14 + architecture rewrite done on day1; next: bonuses 15–28 after Levon's review. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
 ## Environment
 

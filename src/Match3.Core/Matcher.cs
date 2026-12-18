@@ -4,7 +4,9 @@ public record Run(List<Cell> Cells, bool IsHorizontal);
 
 public static class Matcher
 {
-    // All horizontal and vertical runs of 3+ idle matchable pieces of the same type and colour. Crossing runs share a cell.
+    public const int MinRun = 3; // spec 7: 3+ in a row
+
+    // All horizontal and vertical runs of MinRun+ idle matchable pieces of the same type and colour. Crossing runs share a cell.
     public static List<Run> FindRuns(Board board)
     {
         var runs = new List<Run>();
@@ -43,7 +45,7 @@ public static class Matcher
             var p = j < board.Size ? board[cell] : null;
             (PieceType, PieceColor?)? k = p is { State: PieceState.Idle, Type.Matchable: true } ? (p.Type, p.Color) : null;
             if (k != null && k == key) { run.Add(cell); continue; }
-            if (run.Count >= 3) runs.Add(new Run(run, horizontal));
+            if (run.Count >= MinRun) runs.Add(new Run(run, horizontal));
             run = k != null ? [cell] : [];
             key = k;
         }
