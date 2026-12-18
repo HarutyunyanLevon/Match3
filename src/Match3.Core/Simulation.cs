@@ -2,8 +2,10 @@ using System.Numerics;
 
 namespace Match3.Core;
 
-public class Simulation(Board board, Random rng, GameConfig cfg, PieceType spawn)
+public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types)
 {
+    readonly PieceType spawn = types["gem"];
+    readonly List<Cell> _moved = []; // cells a player swap moved a piece into, resolved this tick (spec 16, 24)
     class Swap(Cell a, Cell b)
     {
         public readonly Cell A = a, B = b;
@@ -30,6 +32,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, PieceType spawn
     public void Tick(float dt)
     {
         Events.Clear();
+        _moved.Clear();
         Deaths(dt);
         Gravity();
         Falls(dt);
@@ -83,20 +86,65 @@ public class Simulation(Board board, Random rng, GameConfig cfg, PieceType spawn
                 s.T = 0;
                 Exchange(s);
             }
-            else _swaps.Remove(s);
+            else
+            {
+                if (!s.Returning) _moved.AddRange([s.A, s.B]);
+                _swaps.Remove(s);
+            }
         }
     }
 
     void Matches()
     {
-        var matched = Matcher.FindRuns(Board).SelectMany(run => run.Cells).Distinct().ToList();
-        foreach (var cell in matched) Board[cell]!.State = PieceState.Dying;
+        var matched = new List<Cell>();
+        foreach (var group in Groups(Matcher.FindRuns(Board)))
+        {
+            var cells = group.SelectMany(r => r.Cells).Distinct().ToList();
+            var (at, type) = Bonus(group, cells);
+            var dying = cells.Where(c => type == null || c != at).ToList();
+            foreach (var cell in dying) Board[cell]!.State = PieceState.Dying;
+            matched.AddRange(dying);
+            if (type == null) continue;
+            Board[at] = new Piece(type, Board[at]!.Color); // a matched bonus just dies like a gem for now (firing is B3)
+            Events.Add(new Created(at, type));
+        }
         if (matched.Count > 0) Events.Add(new Matched(matched, ++_chain));
         else if (AllIdle())
         {
             _chain = 0;
             if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng, cfg.Colors, spawn);
         }
+    }
+
+    // Runs sharing a cell (so the same colour) form one group, e.g. an L or T.
+    static List<List<Run>> Groups(List<Run> runs)
+    {
+        var groups = new List<List<Run>>();
+        foreach (var run in runs)
+        {
+            var g = new List<Run> { run };
+            foreach (var o in groups.Where(o => o.Any(x => x.Cells.Intersect(run.Cells).Any())).ToList())
+            {
+                g.AddRange(o);
+                groups.Remove(o);
+            }
+            groups.Add(g);
+        }
+        return groups;
+    }
+
+    // Bomb > Line: H x V crossing -> Bomb at the crossing (25); 5+ -> Bomb (23); exactly 4 -> Line perpendicular to the run (15, 18).
+    (Cell, PieceType?) Bonus(List<Run> group, List<Cell> cells)
+    {
+        var cross = group.Where(r => r.IsHorizontal).SelectMany(r => r.Cells)
+            .Intersect(group.Where(r => !r.IsHorizontal).SelectMany(r => r.Cells)).ToList();
+        if (cross.Count > 0) return (cross[0], types["bomb"]);
+        // No crossing means the group is a single run. Placement: the piece moved last, else lowest-then-leftmost (16, 24).
+        var run = group[0];
+        var at = cells.Where(_moved.Contains).Append(cells.OrderByDescending(c => c.Row).ThenBy(c => c.Col).First()).First();
+        if (run.Cells.Count >= 5) return (at, types["bomb"]);
+        if (run.Cells.Count == 4) return (at, types[run.IsHorizontal ? "line_v" : "line_h"]);
+        return (at, null);
     }
 
     // Per column: pieces drop into gaps below them right away in the grid and are drawn above (Offset.Y < 0)

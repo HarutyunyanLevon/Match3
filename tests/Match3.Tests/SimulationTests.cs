@@ -6,7 +6,7 @@ namespace Match3.Tests;
 public class SimulationTests
 {
     static readonly GameConfig Cfg = new();
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Gem);
+    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types);
 
     static void Run(Simulation s, float seconds)
     {
@@ -116,7 +116,7 @@ public class SimulationTests
     [Fact]
     public void MatchedRowDiesThenColumnsFallAndRefill()
     {
-        var b = TestBoards.Full(".......", ".......", ".......", ".......", ".......", ".......", "YYYYYYY", "RRRGBGB");
+        var b = TestBoards.Full(".......", ".......", ".......", ".......", ".......", ".......", "YYYBGBG", "RRRGBGB");
         Piece r = b[7, 0]!, above = b[6, 0]!, top = b[0, 0]!;
         var s = Sim(b);
         s.Tick(0.01f);
@@ -281,5 +281,49 @@ public class SimulationTests
             for (int c = 0; c < TestBoards.Size; c++)
                 if (b[r, c] == null) return false;
         return true;
+    }
+
+    // B2: bonus creation (spec 15-18, 23-26).
+    static Piece SwapAndResolve(Board b, Cell a, Cell c)
+    {
+        var s = Sim(b);
+        Assert.True(s.TrySwap(a, c));
+        Run(s, Cfg.SwapTime + 0.01f);
+        return b[a]!;
+    }
+
+    [Theory]
+    [InlineData(new[] { "RRGR", "..R" }, 0, 2, 1, 2, "line_v")]          // horizontal 4 -> vertical line
+    [InlineData(new[] { "R", "R", "GR", "R" }, 2, 0, 2, 1, "line_h")]    // vertical 4 -> horizontal line
+    [InlineData(new[] { "RRGRR", "..R" }, 0, 2, 1, 2, "bomb")]           // 5 in a row -> bomb
+    public void SwapCreatesBonusOnTheMovedCell(string[] rows, int r1, int c1, int r2, int c2, string type)
+    {
+        var p = SwapAndResolve(TestBoards.Full(rows), new(r1, c1), new(r2, c2));
+        Assert.Equal(type, p.Type.Id);
+        Assert.Equal(PieceColor.Red, p.Color);
+        Assert.Equal(PieceState.Idle, p.State);
+    }
+
+    [Theory]
+    [InlineData(new[] { "RRR", "R", "R" }, 0, 0, "bomb")]    // L -> bomb at the intersection
+    [InlineData(new[] { "R", "R", "R", "R" }, 3, 0, "line_h")] // cascade 4 -> lowest-then-leftmost
+    public void CascadeCreatesBonus(string[] rows, int r, int c, string type)
+    {
+        var b = TestBoards.Full(rows);
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Assert.Equal(type, b[r, c]!.Type.Id);
+        Assert.Equal(PieceState.Idle, b[r, c]!.State);
+        Assert.Contains(s.Events, e => e is Created(var at, _) && at == new Cell(r, c));
+    }
+
+    [Fact]
+    public void PlainThreeCreatesNoBonus()
+    {
+        var b = TestBoards.Full("RRR");
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Assert.DoesNotContain(s.Events, e => e is Created);
+        Assert.All(new[] { 0, 1, 2 }, c => Assert.Equal(PieceState.Dying, b[0, c]!.State));
     }
 }

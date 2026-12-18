@@ -9,7 +9,7 @@ public class GameSession
     readonly GameConfig _cfg;
 
     public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
-        : this(cfg, NewSim(cfg, rng, types["gem"])) { }
+        : this(cfg, NewSim(cfg, rng, types)) { }
 
     public GameSession(GameConfig cfg, Simulation sim)
     {
@@ -18,11 +18,11 @@ public class GameSession
         Sim = sim;
     }
 
-    static Simulation NewSim(GameConfig cfg, Random rng, PieceType gem)
+    static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
     {
         var board = new Board(cfg.BoardSize);
-        Generator.Fill(board, rng, cfg.Colors, gem);
-        return new Simulation(board, rng, cfg, gem);
+        Generator.Fill(board, rng, cfg.Colors, types["gem"]);
+        return new Simulation(board, rng, cfg, types);
     }
 
     public bool TrySwap(Cell a, Cell b) => !IsOver && Sim.TrySwap(a, b);
