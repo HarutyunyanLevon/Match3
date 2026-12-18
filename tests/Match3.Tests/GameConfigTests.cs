@@ -12,8 +12,8 @@ public class GameConfigTests
 public class PieceTypesTests
 {
     [Fact]
-    public void PiecesCsvHasGem() =>
-        Assert.Equal(TestBoards.Gem, PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "pieces.csv"))["gem"]);
+    public void PiecesCsvHasGemAndBonuses() =>
+        Assert.Equal(TestBoards.Types, PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "pieces.csv")));
 }
 
 public class BoardTests

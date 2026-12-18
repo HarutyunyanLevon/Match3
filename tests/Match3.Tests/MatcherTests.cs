@@ -14,6 +14,14 @@ public class MatcherTests
     }
 
     [Fact]
+    public void BonusMatchesGemsOfItsColour()
+    {
+        var board = TestBoards.Parse("GRRRB");
+        board[0, 2] = new Piece(TestBoards.LineV, PieceColor.Red);
+        Assert.Equal([new(0, 1), new(0, 2), new(0, 3)], Assert.Single(Matcher.FindRuns(board)).Cells);
+    }
+
+    [Fact]
     public void ColumnRun()
     {
         var runs = Matcher.FindRuns(TestBoards.Parse("B", "B", "B", "G"));
