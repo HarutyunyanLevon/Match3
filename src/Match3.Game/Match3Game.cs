@@ -56,6 +56,14 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         base.Draw(gameTime);
     }
 
+    public bool ButtonClicked(Rectangle r) => Clicked && r.Contains(Mouse.Position);
+
+    public void DrawButton(Rectangle r, string text)
+    {
+        Batch.Draw(Pixel, r, r.Contains(Mouse.Position) ? new Color(90, 170, 255) : new Color(60, 120, 220));
+        DrawTextCentered(text, 40, r.Center.ToVector2(), Color.White);
+    }
+
     public void DrawTextCentered(string text, int size, Vector2 center, Color color)
     {
         var font = Fonts.GetFont(size);

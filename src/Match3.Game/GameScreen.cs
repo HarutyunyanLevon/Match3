@@ -8,6 +8,7 @@ public class GameScreen(Match3Game game) : IScreen
 {
     private const int CellSize = 80, Left = (800 - Board.Size * CellSize) / 2, Top = 100 + (800 - Board.Size * CellSize) / 2;
     private static readonly Rectangle BoardRect = new(Left, Top, Board.Size * CellSize, Board.Size * CellSize);
+    private static readonly Rectangle OkButton = new(300, 500, 200, 70);
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
 
     public GameSession Session { get; } = new(Random.Shared.Next());
@@ -20,6 +21,12 @@ public class GameScreen(Match3Game game) : IScreen
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         _time += dt;
         Session.Tick(dt);
+        // Spec 14: Game Over overlay, board input stops.
+        if (Session.IsOver)
+        {
+            if (game.ButtonClicked(OkButton)) game.Screen = new MenuScreen(game);
+            return;
+        }
         var board = Session.Sim.Board;
         // Selection dies if the piece moved away or started animating.
         if (_sel is { } s && (board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
@@ -65,5 +72,14 @@ public class GameScreen(Match3Game game) : IScreen
         }
         sb.End();
         sb.Begin();
+
+        // Spec 12-13: score and time left.
+        game.DrawTextCentered($"Score: {Session.Sim.Score}", 36, new Vector2(200, 50), Color.White);
+        game.DrawTextCentered($"Time: {MathF.Ceiling(Session.TimeLeft)}", 36, new Vector2(600, 50), Color.White);
+        if (!Session.IsOver) return;
+        sb.Draw(game.Pixel, new Rectangle(0, 0, 800, 900), Color.Black * 0.7f);
+        game.DrawTextCentered("Game Over", 72, new Vector2(400, 340), Color.White);
+        game.DrawTextCentered($"Score: {Session.Sim.Score}", 40, new Vector2(400, 430), Color.White);
+        game.DrawButton(OkButton, "Ok");
     }
 }
