@@ -326,4 +326,74 @@ public class SimulationTests
         Assert.DoesNotContain(s.Events, e => e is Created);
         Assert.All(new[] { 0, 1, 2 }, c => Assert.Equal(PieceState.Dying, b[0, c]!.State));
     }
+
+    // B3: bonus firing (spec 19-22, 27-28).
+    static Board WithBonus(Board b, PieceType t, int r, int c)
+    {
+        b[r, c] = new Piece(t, b[r, c]!.Color);
+        return b;
+    }
+
+    [Theory]
+    [InlineData(false)] // line_h kills its row
+    [InlineData(true)]  // line_v kills its column
+    public void MatchedLineKillsItsLineOverTime(bool vertical)
+    {
+        var b = vertical ? WithBonus(TestBoards.Full("R", "R", "R"), TestBoards.LineV, 0, 0) : WithBonus(TestBoards.Full("RRR"), TestBoards.LineH, 0, 0);
+        var line = Enumerable.Range(0, TestBoards.Size).Select(i => vertical ? b[i, 0]! : b[0, i]!).ToList();
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Assert.Contains(s.Events, e => e is Fired(var at, _) && at == new Cell(0, 0));
+        Assert.Equal(PieceState.Idle, line[^1].State); // destroyers have not reached the edge yet
+        Assert.Equal(2, s.Destroyers.Count);
+        Run(s, 1f);
+        Assert.All(line, p => Assert.False(TestBoards.Contains(b, p)));
+        Assert.Empty(s.Destroyers);
+    }
+
+    [Fact]
+    public void DestroyerTriggersBombItPasses()
+    {
+        var b = WithBonus(WithBonus(TestBoards.Full("RRR"), TestBoards.LineH, 0, 0), TestBoards.Bomb, 0, 5);
+        Piece below = b[1, 5]!;
+        var s = Sim(b);
+        bool fired = false;
+        for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(var at, Effect.Bomb) && at == new Cell(0, 5)); }
+        Assert.True(fired);
+        Assert.False(TestBoards.Contains(b, below));
+    }
+
+    [Fact]
+    public void BombBlasts3x3AfterDelay()
+    {
+        var b = WithBonus(TestBoards.Full("", "", "", "RRR"), TestBoards.Bomb, 3, 1);
+        Piece near = b[4, 2]!, far = b[5, 1]!;
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Run(s, 0.19f);
+        Assert.Equal(PieceState.Idle, near.State);
+        Run(s, 0.06f);
+        Assert.Equal(PieceState.Dying, near.State);
+        Assert.Equal(PieceState.Idle, far.State);
+    }
+
+    [Fact]
+    public void BombBlastTriggersLineInside()
+    {
+        var b = WithBonus(WithBonus(TestBoards.Full("", "", "", "RRR"), TestBoards.Bomb, 3, 1), TestBoards.LineV, 4, 1);
+        Piece bottom = b[7, 1]!;
+        var s = Sim(b);
+        bool fired = false;
+        for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(_, Effect.LineV)); }
+        Assert.True(fired);
+        Assert.False(TestBoards.Contains(b, bottom));
+    }
+
+    [Fact]
+    public void BonusKillsScore()
+    {
+        var s = Session(WithBonus(TestBoards.Full("RRR"), TestBoards.LineH, 0, 0));
+        for (int i = 0; i < 100; i++) s.Tick(0.01f);
+        Assert.True(s.Score >= TestBoards.Size * 10, $"score {s.Score}");
+    }
 }

@@ -34,6 +34,6 @@ public class GameSession
         TimeLeft = Math.Max(0, TimeLeft - dt);
         Sim.Tick(dt);
         foreach (var e in Sim.Events)
-            if (e is Matched m) Score += _cfg.PointsPerPiece * m.Cells.Count * m.Chain;
+            if (e is Killed k) Score += _cfg.PointsPerPiece * k.Chain;
     }
 }

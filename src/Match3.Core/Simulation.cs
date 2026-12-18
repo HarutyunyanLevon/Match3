@@ -18,6 +18,9 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
     readonly List<Swap> _swaps = [];
     public List<SimEvent> Events { get; } = []; // what happened during the last Tick
     int _chain; // match passes since the board was last fully idle
+    readonly List<Destroyer> _destroyers = [];
+    public IReadOnlyList<Destroyer> Destroyers => _destroyers;
+    readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
 
     public bool TrySwap(Cell a, Cell b)
     {
@@ -34,6 +37,8 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         Events.Clear();
         _moved.Clear();
         Deaths(dt);
+        Blasts(dt);
+        Flights(dt);
         Gravity();
         Falls(dt);
         // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
@@ -96,19 +101,23 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
 
     void Matches()
     {
-        var matched = new List<Cell>();
-        foreach (var group in Groups(Matcher.FindRuns(Board)))
+        var groups = Groups(Matcher.FindRuns(Board));
+        if (groups.Count > 0)
         {
-            var cells = group.SelectMany(r => r.Cells).Distinct().ToList();
-            var (at, type) = Bonus(group, cells);
-            var dying = cells.Where(c => type == null || c != at).ToList();
-            foreach (var cell in dying) Board[cell]!.State = PieceState.Dying;
-            matched.AddRange(dying);
-            if (type == null) continue;
-            Board[at] = new Piece(type, Board[at]!.Color); // a matched bonus just dies like a gem for now (firing is B3)
-            Events.Add(new Created(at, type));
+            _chain++;
+            var matched = new List<Cell>();
+            foreach (var group in groups)
+            {
+                var cells = group.SelectMany(r => r.Cells).Distinct().ToList();
+                var (at, type) = Bonus(group, cells);
+                foreach (var cell in cells) Kill(cell); // the piece at the bonus cell dies too (and fires if it is a bonus)
+                matched.AddRange(cells);
+                if (type == null) continue;
+                Board[at] = new Piece(type, Board[at]!.Color);
+                Events.Add(new Created(at, type));
+            }
+            Events.Add(new Matched(matched, _chain));
         }
-        if (matched.Count > 0) Events.Add(new Matched(matched, ++_chain));
         else if (AllIdle())
         {
             _chain = 0;
@@ -173,8 +182,65 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         }
     }
 
+    // The one way a piece is destroyed: it starts dying, scores, and fires its effect (spec 19, 22, 27, 28).
+    void Kill(Cell at)
+    {
+        if (!Board.InBounds(at) || Board[at] is not { } p || p.State == PieceState.Dying) return;
+        foreach (var s in _swaps.Where(s => s.A == at || s.B == at).ToList())
+        {
+            _swaps.Remove(s);
+            var other = Board[s.A == at ? s.B : s.A]!; // shortcut: the partner snaps to its cell
+            other.State = PieceState.Idle;
+            other.Offset = Vector2.Zero;
+            other.Progress = 0;
+        }
+        p.State = PieceState.Dying;
+        p.Offset = Vector2.Zero;
+        p.Progress = p.Velocity = 0;
+        Events.Add(new Killed(at, _chain));
+        var e = p.Type.Effect;
+        if (e == Effect.None) return;
+        Events.Add(new Fired(at, e));
+        if (e == Effect.Bomb) _blasts.Add((at, 0));
+        else
+            foreach (int d in new[] { -1, 1 })
+                _destroyers.Add(new Destroyer(at, e == Effect.LineH ? new(d, 0) : new(0, d)));
+    }
+
+    void Blasts(float dt)
+    {
+        for (int i = _blasts.Count - 1; i >= 0; i--)
+        {
+            var (at, t) = _blasts[i];
+            if ((t += dt) < cfg.BombDelay) { _blasts[i] = (at, t); continue; }
+            _blasts.RemoveAt(i);
+            int k = cfg.BombRadius;
+            for (int r = -k; r <= k; r++)
+                for (int c = -k; c <= k; c++)
+                    Kill(new(at.Row + r, at.Col + c));
+        }
+    }
+
+    // Destroyers kill each cell when they reach its centre and vanish once past the edge (spec 20-22).
+    void Flights(float dt)
+    {
+        foreach (var d in _destroyers.ToList())
+        {
+            d.Dist += cfg.DestroyerSpeed * dt;
+            Cell at = d.From;
+            while (d.Done < (int)d.Dist && Board.InBounds(at))
+            {
+                d.Done++;
+                at = new(d.From.Row + (int)d.Dir.Y * d.Done, d.From.Col + (int)d.Dir.X * d.Done);
+                Kill(at);
+            }
+            if (!Board.InBounds(at)) _destroyers.Remove(d);
+        }
+    }
+
     bool AllIdle()
     {
+        if (_destroyers.Count > 0 || _blasts.Count > 0) return false;
         for (int r = 0; r < Board.Size; r++)
             for (int c = 0; c < Board.Size; c++)
                 if (Board[r, c] is not { State: PieceState.Idle }) return false;
