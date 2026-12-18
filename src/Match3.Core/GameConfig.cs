@@ -11,8 +11,8 @@ public record GameConfig
     public int PointsPerPiece { get; init; } = 10;
     public float SwapTime { get; init; } = 0.15f; // seconds
     public float DeathTime { get; init; } = 0.2f; // seconds
-    public float FallAcceleration { get; init; } = 50f; // cells/s^2, used from R4
-    public float FallMaxSpeed { get; init; } = 10f; // cells/s
+    public float FallAcceleration { get; init; } = 60f; // cells/s^2: 1-cell fall ~0.18 s
+    public float FallMaxSpeed { get; init; } = 15f; // cells/s
 
     // Missing keys keep their defaults.
     public static GameConfig Load(string path) => JsonSerializer.Deserialize<GameConfig>(File.ReadAllText(path)) ?? new();

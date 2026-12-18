@@ -196,10 +196,12 @@ public class SimulationTests
         Assert.False(s.TrySwap(new(0, 0), new(1, 0)));
     }
 
+    static GameSession Session(Board b) => new(Cfg, Sim(b));
+
     [Fact]
     public void MatchOfThreeScores30()
     {
-        var s = Sim(TestBoards.Full("RRR"));
+        var s = Session(TestBoards.Full("RRR"));
         s.Tick(0.01f);
         Assert.Equal(30, s.Score);
     }
@@ -207,27 +209,70 @@ public class SimulationTests
     [Fact]
     public void SecondCascadePassScoresDouble()
     {
-        var s = Sim(TestBoards.Full("", "", "", "", "G", "R", "R", "RGG"));
+        var s = Session(TestBoards.Full("", "", "", "", "G", "R", "R", "RGG"));
         s.Tick(0.01f);
         Assert.Equal(30, s.Score);
-        for (int i = 0; i < 1000 && s.Score == 30; i++) s.Tick(0.01f);
+        Matched? second = null;
+        for (int i = 0; i < 1000 && s.Score == 30; i++)
+        {
+            s.Tick(0.01f);
+            second = s.Sim.Events.OfType<Matched>().FirstOrDefault();
+        }
         Assert.Equal(30 + 3 * 10 * 2, s.Score);
+        Assert.Equal(2, second!.Chain);
     }
 
     [Fact]
     public void ChainResetsAfterSettling()
     {
         var b = TestBoards.Full("RRR");
-        var s = Sim(b);
-        Settle(s);
+        var s = Session(b);
+        for (int i = 0; i < 1000; i++) { s.Tick(0.01f); if (i > 0 && AllIdle(b)) break; }
+        Assert.True(AllIdle(b));
         int before = s.Score;
         var fresh = TestBoards.Full("RRG", "BBR");
         for (int r = 0; r < TestBoards.Size; r++)
             for (int c = 0; c < TestBoards.Size; c++)
                 b[r, c] = fresh[r, c];
-        s.TrySwap(new(0, 2), new(1, 2));
-        Run(s, Cfg.SwapTime + 0.01f);
+        s.Sim.TrySwap(new(0, 2), new(1, 2));
+        for (float t = 0; t < Cfg.SwapTime + 0.01f; t += 0.01f) s.Tick(0.01f);
         Assert.Equal(before + 30, s.Score);
+    }
+
+    [Fact]
+    public void ProgressIsHalfwayMidSwapAndMidDeath()
+    {
+        var b = TestBoards.Full("RRG", "BBR");
+        Piece r = b[1, 2]!;
+        var s = Sim(b);
+        s.TrySwap(new(0, 2), new(1, 2));
+        s.Tick(Cfg.SwapTime / 2);
+        Assert.Equal(0.5f, r.Progress, 0.01f);
+        s.Tick(Cfg.SwapTime / 2);
+        Assert.Equal(PieceState.Dying, r.State);
+        Assert.Equal(0f, r.Progress);
+        s.Tick(Cfg.DeathTime / 2);
+        Assert.Equal(0.5f, r.Progress, 0.01f);
+    }
+
+    [Fact]
+    public void FallAcceleratesAndLandedFires()
+    {
+        var b = TestBoards.Full("", "", "", "", "", "", "", "RRR");
+        var s = Sim(b);
+        Run(s, Cfg.DeathTime + 0.01f);
+        Piece p = b[7, 0]!;
+        Assert.Equal(PieceState.Falling, p.State);
+        float y0 = p.Offset.Y; s.Tick(0.01f);
+        float y1 = p.Offset.Y; s.Tick(0.01f);
+        Assert.True(p.Offset.Y - y1 > y1 - y0);
+        bool landed = false;
+        for (int i = 0; i < 1000 && !landed; i++)
+        {
+            s.Tick(0.01f);
+            landed = s.Events.OfType<Landed>().Any();
+        }
+        Assert.True(landed);
     }
 
     static bool AllFull(Board b)

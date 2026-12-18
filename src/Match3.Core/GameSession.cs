@@ -5,15 +5,24 @@ public class GameSession
     public Simulation Sim { get; }
     public float TimeLeft { get; private set; }
     public bool IsOver => TimeLeft <= 0;
-
+    public int Score { get; private set; }
+    readonly GameConfig _cfg;
 
     public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
+        : this(cfg, NewSim(cfg, rng, types["gem"])) { }
+
+    public GameSession(GameConfig cfg, Simulation sim)
     {
+        _cfg = cfg;
         TimeLeft = cfg.Duration;
+        Sim = sim;
+    }
+
+    static Simulation NewSim(GameConfig cfg, Random rng, PieceType gem)
+    {
         var board = new Board(cfg.BoardSize);
-        var gem = types["gem"];
         Generator.Fill(board, rng, cfg.Colors, gem);
-        Sim = new Simulation(board, rng, cfg, gem);
+        return new Simulation(board, rng, cfg, gem);
     }
 
     public bool TrySwap(Cell a, Cell b) => !IsOver && Sim.TrySwap(a, b);
@@ -24,5 +33,7 @@ public class GameSession
         if (IsOver) return;
         TimeLeft = Math.Max(0, TimeLeft - dt);
         Sim.Tick(dt);
+        foreach (var e in Sim.Events)
+            if (e is Matched m) Score += _cfg.PointsPerPiece * m.Cells.Count * m.Chain;
     }
 }

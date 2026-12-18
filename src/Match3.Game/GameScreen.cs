@@ -78,12 +78,12 @@ public class GameScreen(Match3Game game) : IScreen
         sb.Begin();
 
         // Spec 12-13: score and time left.
-        game.DrawTextCentered($"Score: {Session.Sim.Score}", 36, new Vector2(200, 50), Color.White);
+        game.DrawTextCentered($"Score: {Session.Score}", 36, new Vector2(200, 50), Color.White);
         game.DrawTextCentered($"Time: {MathF.Ceiling(Session.TimeLeft)}", 36, new Vector2(600, 50), Color.White);
         if (!Session.IsOver) return;
         sb.Draw(game.Pixel, new Rectangle(0, 0, 800, 900), Color.Black * 0.7f);
         game.DrawTextCentered("Game Over", 72, new Vector2(400, 340), Color.White);
-        game.DrawTextCentered($"Score: {Session.Sim.Score}", 40, new Vector2(400, 430), Color.White);
+        game.DrawTextCentered($"Score: {Session.Score}", 40, new Vector2(400, 430), Color.White);
         game.DrawButton(OkButton, "Ok");
     }
 }

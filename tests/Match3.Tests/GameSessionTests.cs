@@ -27,10 +27,10 @@ public class GameSessionTests
         var (a, b) = Matcher.FindMove(s.Sim.Board)!.Value;
         Assert.False(s.TrySwap(a, b));
         var before = s.Sim.Board[a];
-        int score = s.Sim.Score;
+        int score = s.Score;
         s.Tick(1f);
         Assert.Same(before, s.Sim.Board[a]);
-        Assert.Equal(score, s.Sim.Score);
+        Assert.Equal(score, s.Score);
         Assert.Equal(0f, s.TimeLeft);
     }
 }

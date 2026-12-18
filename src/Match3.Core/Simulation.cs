@@ -14,9 +14,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, PieceType spawn
     public Board Board { get; } = board;
     readonly Random _rng = rng;
     readonly List<Swap> _swaps = [];
-    readonly Dictionary<Cell, float> _dying = []; // time spent dying; dying pieces never move
-
-    public int Score { get; private set; }
+    public List<SimEvent> Events { get; } = []; // what happened during the last Tick
     int _chain; // match passes since the board was last fully idle
 
     public bool TrySwap(Cell a, Cell b)
@@ -31,29 +29,54 @@ public class Simulation(Board board, Random rng, GameConfig cfg, PieceType spawn
 
     public void Tick(float dt)
     {
-        foreach (var (cell, t) in _dying.ToList())
-            if ((_dying[cell] = t + dt) >= cfg.DeathTime) { Board[cell] = null; _dying.Remove(cell); }
-
+        Events.Clear();
+        Deaths(dt);
         Gravity();
+        Falls(dt);
+        // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
+        Swaps(dt);
+        Matches();
+    }
 
+    void Deaths(float dt)
+    {
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (Board[r, c] is { State: PieceState.Dying } p && (p.Progress += dt / cfg.DeathTime) >= 1)
+                {
+                    Board[r, c] = null;
+                    Events.Add(new Destroyed(new(r, c)));
+                }
+    }
+
+    void Falls(float dt)
+    {
         for (int r = 0; r < Board.Size; r++)
             for (int c = 0; c < Board.Size; c++)
                 if (Board[r, c] is { State: PieceState.Falling } p)
                 {
-                    p.Offset.Y = Math.Min(0, p.Offset.Y + cfg.FallMaxSpeed * dt);
-                    if (p.Offset.Y == 0) p.State = PieceState.Idle;
+                    p.Velocity = Math.Min(cfg.FallMaxSpeed, p.Velocity + cfg.FallAcceleration * dt);
+                    p.Offset.Y = Math.Min(0, p.Offset.Y + p.Velocity * dt);
+                    if (p.Offset.Y < 0) continue;
+                    p.State = PieceState.Idle;
+                    p.Velocity = 0;
+                    Events.Add(new Landed(new(r, c)));
                 }
+    }
 
-        // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
+    void Swaps(float dt)
+    {
         foreach (var s in _swaps.ToList())
         {
             s.T += dt;
             float k = Math.Max(0, 1 - s.T / cfg.SwapTime);
             Board[s.A]!.Offset = Delta(s.A, s.B) * k;
             Board[s.B]!.Offset = Delta(s.B, s.A) * k;
+            Board[s.A]!.Progress = Board[s.B]!.Progress = 1 - k;
             if (s.T < cfg.SwapTime) continue;
 
             Board[s.A]!.State = Board[s.B]!.State = PieceState.Idle;
+            Board[s.A]!.Progress = Board[s.B]!.Progress = 0;
             if (!s.Returning && !Matcher.FindRuns(Board).Any(r => r.Cells.Contains(s.A) || r.Cells.Contains(s.B)))
             {
                 s.Returning = true;
@@ -62,14 +85,13 @@ public class Simulation(Board board, Random rng, GameConfig cfg, PieceType spawn
             }
             else _swaps.Remove(s);
         }
+    }
 
+    void Matches()
+    {
         var matched = Matcher.FindRuns(Board).SelectMany(run => run.Cells).Distinct().ToList();
-        foreach (var cell in matched)
-        {
-            Board[cell]!.State = PieceState.Dying;
-            _dying[cell] = 0;
-        }
-        if (matched.Count > 0) Score += cfg.PointsPerPiece * matched.Count * ++_chain;
+        foreach (var cell in matched) Board[cell]!.State = PieceState.Dying;
+        if (matched.Count > 0) Events.Add(new Matched(matched, ++_chain));
         else if (AllIdle())
         {
             _chain = 0;
