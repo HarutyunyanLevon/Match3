@@ -16,6 +16,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public SpriteBatch Batch { get; private set; } = null!;
     public FontSystem Fonts { get; } = new();
     public Texture2D Pixel { get; private set; } = null!;
+    public Texture2D[] ShapeTextures { get; private set; } = null!;
     public IScreen Screen { get; set; } = null!;
     public MouseState Mouse { get; private set; }
     public bool Clicked { get; private set; }
@@ -32,6 +33,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         Batch = new SpriteBatch(GraphicsDevice);
         Pixel = new Texture2D(GraphicsDevice, 1, 1);
         Pixel.SetData([Color.White]);
+        ShapeTextures = Shapes.Create(GraphicsDevice);
         Fonts.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "Poppins-Bold.ttf")));
         Screen = new MenuScreen(this);
     }
