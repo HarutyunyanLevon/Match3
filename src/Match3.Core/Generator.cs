@@ -10,8 +10,8 @@ public static class Generator
     {
         do
         {
-            for (int r = 0; r < Board.Size; r++)
-                for (int c = 0; c < Board.Size; c++)
+            for (int r = 0; r < board.Size; r++)
+                for (int c = 0; c < board.Size; c++)
                 {
                     PieceColor color;
                     do color = RandomColor(rng, colors);

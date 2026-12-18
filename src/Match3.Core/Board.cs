@@ -1,21 +1,23 @@
 namespace Match3.Core;
 
-public class Board
+// Size x Size cells, 3 layers each. Gameplay uses Main only; layers are for drawing and click hit-testing.
+public class Board(int size)
 {
-    public const int Size = 8;
-    readonly Piece?[,] _cells = new Piece?[Size, Size];
+    public int Size { get; } = size;
+    readonly Piece?[,,] _cells = new Piece?[size, size, Enum.GetValues<Layer>().Length];
 
-    public Piece? this[int row, int col]
+    public Piece? this[int row, int col, Layer layer]
     {
-        get => _cells[row, col];
-        set => _cells[row, col] = value;
+        get => _cells[row, col, (int)layer];
+        set => _cells[row, col, (int)layer] = value;
     }
 
-    public Piece? this[Cell c]
-    {
-        get => _cells[c.Row, c.Col];
-        set => _cells[c.Row, c.Col] = value;
-    }
+    public Piece? this[Cell c, Layer layer] { get => this[c.Row, c.Col, layer]; set => this[c.Row, c.Col, layer] = value; }
+    public Piece? this[int row, int col] { get => this[row, col, Layer.Main]; set => this[row, col, Layer.Main] = value; }
+    public Piece? this[Cell c] { get => this[c, Layer.Main]; set => this[c, Layer.Main] = value; }
 
-    public static bool InBounds(Cell c) => c.Row is >= 0 and < Size && c.Col is >= 0 and < Size;
+    // Top-most non-empty layer: a click hits only this piece.
+    public Piece? Top(Cell c) => this[c, Layer.Cover] ?? this[c, Layer.Main] ?? this[c, Layer.Bottom];
+
+    public bool InBounds(Cell c) => c.Row >= 0 && c.Row < Size && c.Col >= 0 && c.Col < Size;
 }

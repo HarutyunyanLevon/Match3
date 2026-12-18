@@ -9,10 +9,10 @@ public class GeneratorTests
     {
         for (int seed = 0; seed < 1000; seed++)
         {
-            var board = new Board();
+            var board = new Board(TestBoards.Size);
             Generator.Fill(board, new Random(seed), 5, TestBoards.Gem);
-            for (int r = 0; r < Board.Size; r++)
-                for (int c = 0; c < Board.Size; c++)
+            for (int r = 0; r < TestBoards.Size; r++)
+                for (int c = 0; c < TestBoards.Size; c++)
                     Assert.NotNull(board[r, c]);
             Assert.Empty(Matcher.FindRuns(board));
             Assert.NotNull(Matcher.FindMove(board));

@@ -4,13 +4,14 @@ namespace Match3.Tests;
 
 static class TestBoards
 {
+    public static readonly int Size = new GameConfig().BoardSize;
     public static readonly PieceType Gem = new("gem", Layer.Main, true, true, true, true, true, 1);
     public static readonly Dictionary<string, PieceType> Types = new() { ["gem"] = Gem };
 
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.
     public static Board Parse(params string[] rows)
     {
-        var board = new Board();
+        var board = new Board(TestBoards.Size);
         for (int r = 0; r < rows.Length; r++)
             for (int c = 0; c < rows[r].Length; c++)
             {
@@ -31,8 +32,8 @@ static class TestBoards
     public static Board Full(params string[] rows)
     {
         var board = Parse(rows);
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
                 if (board[r, c] == null)
                     for (int k = 0; k < 5; k++)
                     {
@@ -44,8 +45,8 @@ static class TestBoards
 
     public static bool Contains(Board board, Piece piece)
     {
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
                 if (board[r, c] == piece) return true;
         return false;
     }

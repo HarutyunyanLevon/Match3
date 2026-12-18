@@ -2,9 +2,10 @@ using System.Text.Json;
 
 namespace Match3.Core;
 
-// Every gameplay value. Board size stays Board.Size (const) for now.
+// Every gameplay value.
 public record GameConfig
 {
+    public int BoardSize { get; init; } = 8; // cells per side
     public int Colors { get; init; } = 5; // must not exceed PieceColor values / view shape colours
     public float Duration { get; init; } = 60f; // seconds
     public int PointsPerPiece { get; init; } = 10;

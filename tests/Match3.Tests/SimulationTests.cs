@@ -26,8 +26,8 @@ public class SimulationTests
 
     static bool AllIdle(Board b)
     {
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
                 if (b[r, c] is not { State: PieceState.Idle }) return false;
         return true;
     }
@@ -222,8 +222,8 @@ public class SimulationTests
         Settle(s);
         int before = s.Score;
         var fresh = TestBoards.Full("RRG", "BBR");
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
                 b[r, c] = fresh[r, c];
         s.TrySwap(new(0, 2), new(1, 2));
         Run(s, Cfg.SwapTime + 0.01f);
@@ -232,8 +232,8 @@ public class SimulationTests
 
     static bool AllFull(Board b)
     {
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
                 if (b[r, c] == null) return false;
         return true;
     }

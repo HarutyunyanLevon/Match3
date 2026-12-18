@@ -8,7 +8,7 @@ public static class Matcher
     public static List<Run> FindRuns(Board board)
     {
         var runs = new List<Run>();
-        for (int i = 0; i < Board.Size; i++)
+        for (int i = 0; i < board.Size; i++)
         {
             Scan(board, runs, i, true);
             Scan(board, runs, i, false);
@@ -19,12 +19,12 @@ public static class Matcher
     // First adjacent swap (right or down) that would create a match, or null if there is none.
     public static (Cell, Cell)? FindMove(Board board)
     {
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
+        for (int r = 0; r < board.Size; r++)
+            for (int c = 0; c < board.Size; c++)
                 foreach (var b in new[] { new Cell(r, c + 1), new Cell(r + 1, c) })
                 {
                     var a = new Cell(r, c);
-                    if (!Board.InBounds(b) || board[a] is not { Type.Swappable: true } || board[b] is not { Type.Swappable: true }) continue;
+                    if (!board.InBounds(b) || board[a] is not { Type.Swappable: true } || board[b] is not { Type.Swappable: true }) continue;
                     (board[a], board[b]) = (board[b], board[a]);
                     bool match = FindRuns(board).Count > 0;
                     (board[a], board[b]) = (board[b], board[a]);
@@ -37,10 +37,10 @@ public static class Matcher
     {
         var run = new List<Cell>();
         (PieceType, PieceColor?)? key = null;
-        for (int j = 0; j <= Board.Size; j++)
+        for (int j = 0; j <= board.Size; j++)
         {
             var cell = horizontal ? new Cell(line, j) : new Cell(j, line);
-            var p = j < Board.Size ? board[cell] : null;
+            var p = j < board.Size ? board[cell] : null;
             (PieceType, PieceColor?)? k = p is { State: PieceState.Idle, Type.Matchable: true } ? (p.Type, p.Color) : null;
             if (k != null && k == key) { run.Add(cell); continue; }
             if (run.Count >= 3) runs.Add(new Run(run, horizontal));

@@ -1,4 +1,5 @@
 {
+  "BoardSize": 8,
   "Colors": 5,
   "Duration": 60,
   "PointsPerPiece": 10,

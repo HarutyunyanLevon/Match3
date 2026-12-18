@@ -10,7 +10,7 @@ public class GameSession
     public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
     {
         TimeLeft = cfg.Duration;
-        var board = new Board();
+        var board = new Board(cfg.BoardSize);
         var gem = types["gem"];
         Generator.Fill(board, rng, cfg.Colors, gem);
         Sim = new Simulation(board, rng, cfg, gem);
