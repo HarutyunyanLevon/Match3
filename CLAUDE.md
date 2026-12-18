@@ -8,7 +8,9 @@ Status: planning. No game code yet. Architecture and tech stack are decided in g
 ## Environment
 
 - Windows 11, .NET SDKs installed: 9.0, 10.0.
-- Not a git repo yet.
+- Git repo, current branch `day1`. No GitHub remote yet.
+- Solution: `Match3.slnx` → `src/Match3.Core`, `src/Match3.Game` (MonoGame.Framework.DesktopGL 3.8.6.1, FontStashSharp.MonoGame 1.6.2, raw assets in `Assets/`), `tests/Match3.Tests` (xUnit).
+- Build/test: `dotnet build`, `dotnet test`. Run: `dotnet run --project src/Match3.Game`.
 
 ## Branch plan
 
