@@ -1,0 +1,106 @@
+# Match3 — Game Forest test task
+
+Test task for a programmer position at Game Forest: a Match-3 game in **C#**.
+Deadline: **7 days**. Any third-party library or framework is allowed **except Unity and Godot**.
+
+Status: planning. No game code yet. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
+
+## Environment
+
+- Windows 11, .NET SDKs installed: 9.0, 10.0.
+- Not a git repo yet.
+
+## Branch plan
+
+| Branch | Meaning |
+|--------|---------|
+| `day1` | Whatever is done by end of day 1 (snapshot). |
+| `day2` | Finished project: **every requirement below met**. This is the baseline submission. |
+| `day7` | day2 plus extra features added on top during the remaining days. |
+
+Rule: never break the requirements on later branches. Extras must not change the spec's behaviour (e.g. the 60 s timer, bonus rules) unless behind an option.
+
+## Requirements (the spec, translated)
+
+### Screens and flow
+1. On launch: **Main Menu** with a single **Play** button.
+2. Play opens the **Game Screen**.
+13. Player has **60 seconds**. Remaining time is visible on the Game Screen. When it runs out the game ends.
+14. On game end: **"Game Over"** message with a single **Ok** button → back to Main Menu.
+
+### Board
+3. Field is **8x8** square cells.
+4. Exactly one element per cell.
+5. **Five** element types: differently coloured geometric shapes (squares, circles, ...).
+6. Elements are placed randomly.
+7. Any 3+ in a row (horizontal or vertical) disappear. Elements above fall into the gaps; where nothing is above, new elements just appear.
+
+### Input
+8. Mouse click selects any element.
+9. Selected element is visually distinct (spins, bounces, changes colour, glows, ...).
+10. Second click selects another element:
+    - adjacent horizontally/vertically → the two swap;
+    - not adjacent → selection resets;
+    - if the swap causes no element to disappear → they swap back.
+11. **All element movements are animated.**
+
+### Score
+12. Points for every destroyed element. Score is visible on the Game Screen.
+
+### Line bonus
+15. A match of **exactly 4** in a row creates a **Line** bonus.
+16. It appears in place of one of the matched elements: **the one that was moved last**.
+17. Same colour as the matched elements.
+18. Direction is either vertical or horizontal.
+19. When a Line takes part in a match it fires: the element is destroyed and two **Destroyers** fly out in opposite directions (along its direction), each flying straight to the board edge.
+20. Every element a Destroyer passes over is destroyed.
+21. **Destroyer movement is animated.**
+22. A Destroyer passing over another bonus triggers that bonus.
+
+### Bomb bonus
+23. A match of **5 or more** in a row creates a **Bomb**.
+24. It appears in place of the element **that was moved last**.
+25. An intersection of a horizontal and a vertical match (3+ each) creates a **Bomb at the intersection**.
+26. Same colour as the matched elements.
+27. When a Bomb takes part in a match it fires: the element is destroyed, then **after 250 ms** everything in the **3x3** square centred on it is destroyed.
+28. Any other bonus inside the blast area is triggered.
+
+### Spec ambiguities (most now resolved in Decisions)
+- Line direction: spec doesn't say. Common convention: horizontal match → vertical line? or the swap direction? Decide.
+- "Moved last" for cascade matches (no player move involved): which cell gets the bonus?
+- Points per element: value not given; do bonus-destroyed elements score the same?
+- Initial board: should it start with no ready matches (common) or let them clear (spec 7 literally)?
+- No possible moves: reshuffle? (spec silent)
+- Can input happen during cascades / destroyer flight?
+- Timer ending mid-cascade: finish the cascade first or stop immediately?
+- L/T shapes vs. plain 4/5 lines when both apply: which bonus wins?
+
+## Decisions
+
+- **day1 scope**: core loop only. Menu, 8x8 board, select/swap/swap-back, match-3, gravity, refill, animations, score, 60 s timer, Game Over. No bonuses.
+- **day2**: all 28 requirements.
+- **day7**: a complete, polished match-3 game built on top of day2.
+- **Delivery**: GitHub repo link given to the interviewer.
+- **day7 direction**: stay arcade (60 s mode), go deep on polish: bonus+bonus combos, juice, sound, high scores, modes, plus more piece types.
+- **Visuals**: day1/day2 use code-drawn shapes; day7 switches to sprite art + particles.
+- **Tests**: xUnit tests for the logic layer (matching, gravity, bonus creation/triggering) from day1.
+- **Line direction**: perpendicular to the match (horizontal 4 → vertical Line, and vice versa).
+- **Board start**: no ready matches and at least one possible move. Reshuffle when no moves are left.
+- **Input during cascades**: allowed (pieces that are idle can be swapped while others fall), hard stop at 0 s. Levon wants this "if it's easy": fallback is input lock + finish cascade, then Game Over.
+- **Scoring**: 10 points per destroyed element (bonus kills included), cascade multiplier x2, x3, ...
+- **Bonus placement in cascades** (default, not grilled): no "moved last" element, so the bonus goes to the lowest-then-leftmost cell of the match; for L/T the intersection gets a Bomb. Priority: 5-line/intersection Bomb > 4-line Line.
+- **Framework**: MonoGame.
+- **Engine model**: time-based simulation. Board ticks with a fixed timestep; every piece has a state (idle, swapping, falling, dying). Idle pieces stay swappable during cascades. Destroyer flight and the 250 ms Bomb delay are simulated time. Tests drive it by ticking.
+- **Solution layout**: `Match3.Core` (pure logic, no MonoGame reference) + `Match3.Game` (MonoGame) + `Match3.Tests` (xUnit).
+- **.NET**: .NET 10; ship a self-contained publish build.
+- **Matching**: checked every tick among idle pieces only; a piece joins matches the moment it lands.
+- **Screens/UI**: small hand-rolled screen system (Menu, Game, Game Over overlay); UI library only on day7 if needed.
+- **Randomness**: one seeded RNG injected into Core.
+- **Assets**: no MGCB content pipeline. Raw PNG/WAV/TTF copied to output, loaded with `Texture2D.FromFile` / `SoundEffect.FromFile`; text via FontStashSharp. Music = looping SoundEffectInstance.
+- **GitHub layout**: `main` = day7 (latest); `day1`/`day2` kept as history branches. README explains branches and build/run.
+- **Git flow**: each day branch is its own line of work merged forward: `day1` → `day2` → `day7`.
+
+## Working rules
+
+- Keep game logic (board, matching, gravity, bonuses) independent from rendering so it can be unit-tested.
+- Each requirement above should be traceable to code/tests by its number.

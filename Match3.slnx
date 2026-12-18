@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Match3.Core/Match3.Core.csproj" />
+    <Project Path="src/Match3.Game/Match3.Game.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Match3.Tests/Match3.Tests.csproj" />
+  </Folder>
+</Solution>
