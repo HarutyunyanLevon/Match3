@@ -30,6 +30,20 @@ public class Simulation(Board board, Random rng)
 
     public void Tick(float dt)
     {
+        foreach (var (cell, t) in _dying.ToList())
+            if ((_dying[cell] = t + dt) >= Timings.Death) { Board[cell] = null; _dying.Remove(cell); }
+
+        Gravity();
+
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (Board[r, c] is { State: PieceState.Falling } p)
+                {
+                    p.Offset.Y = Math.Min(0, p.Offset.Y + Timings.FallSpeed * dt);
+                    if (p.Offset.Y == 0) p.State = PieceState.Idle;
+                }
+
+        // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
         foreach (var s in _swaps.ToList())
         {
             s.T += dt;
@@ -47,19 +61,6 @@ public class Simulation(Board board, Random rng)
             }
             else _swaps.Remove(s);
         }
-
-        foreach (var (cell, t) in _dying.ToList())
-            if ((_dying[cell] = t + dt) >= Timings.Death) { Board[cell] = null; _dying.Remove(cell); }
-
-        Gravity();
-
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
-                if (Board[r, c] is { State: PieceState.Falling } p)
-                {
-                    p.Offset.Y = Math.Min(0, p.Offset.Y + Timings.FallSpeed * dt);
-                    if (p.Offset.Y == 0) p.State = PieceState.Idle;
-                }
 
         var matched = Matcher.FindRuns(Board).SelectMany(run => run.Cells).Distinct().ToList();
         foreach (var cell in matched)

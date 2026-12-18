@@ -155,6 +155,45 @@ public class SimulationTests
         Assert.NotNull(Matcher.FindMove(b));
     }
 
+    [Fact]
+    public void SwapElsewhereWhileACascadeRuns()
+    {
+        var b = TestBoards.Full("", "", "", ".....GGB", ".......G", "", "", "RRR");
+        Piece g1 = b[3, 5]!, g2 = b[3, 6]!, g3 = b[4, 7]!;
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Assert.Equal(PieceState.Dying, b[7, 0]!.State);
+        Assert.True(s.TrySwap(new(3, 7), new(4, 7)));
+        Settle(s);
+        Assert.False(TestBoards.Contains(b, g1) || TestBoards.Contains(b, g2) || TestBoards.Contains(b, g3));
+        Assert.True(AllFull(b));
+        Assert.Empty(Matcher.FindRuns(b));
+    }
+
+    [Fact]
+    public void SwapMatchIsKeptWhenTheCellBelowEmptiesMidSwap()
+    {
+        // column 2 rows 5-7 die; B<->G at row 4 makes GGG while the G's column below empties
+        var b = TestBoards.Full("", "", "", "", "GGBG", "..R", "..R", "..R");
+        Piece g1 = b[4, 0]!, g2 = b[4, 1]!, g3 = b[4, 3]!;
+        var s = Sim(b);
+        Run(s, 0.1f);
+        Assert.True(s.TrySwap(new(4, 2), new(4, 3)));
+        Settle(s);
+        Assert.False(TestBoards.Contains(b, g1) || TestBoards.Contains(b, g2) || TestBoards.Contains(b, g3));
+        Assert.Empty(Matcher.FindRuns(b));
+    }
+
+    [Fact]
+    public void CannotSwapFallingOrDyingPiece()
+    {
+        Assert.False(Sim(TestBoards.Parse("rG")).TrySwap(new(0, 0), new(0, 1)));
+        var b = TestBoards.Full("RRR");
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Assert.False(s.TrySwap(new(0, 0), new(1, 0)));
+    }
+
     static bool AllFull(Board b)
     {
         for (int r = 0; r < Board.Size; r++)
