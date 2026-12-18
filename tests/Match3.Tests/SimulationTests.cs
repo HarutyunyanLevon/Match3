@@ -12,18 +12,41 @@ public class SimulationTests
         for (float t = 0; t < seconds; t += 0.01f) s.Tick(0.01f);
     }
 
-    [Fact]
-    public void MatchingSwapEndsSwappedAndIdle()
+    // Ticks until every cell holds an idle piece (at least one tick).
+    static void Settle(Simulation s)
     {
-        var b = TestBoards.Parse("RRG", "BBR");
+        for (int i = 0; i < 1000; i++)
+        {
+            s.Tick(0.01f);
+            if (AllIdle(s.Board)) return;
+        }
+        Assert.Fail("board never settled");
+    }
+
+    static bool AllIdle(Board b)
+    {
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (b[r, c] is not { State: PieceState.Idle }) return false;
+        return true;
+    }
+
+    [Fact]
+    public void MatchingSwapStaysSwappedAndDestroysTheRun()
+    {
+        var b = TestBoards.Full("RRG", "BBR");
         Piece g = b[0, 2]!, r = b[1, 2]!;
         var s = Sim(b);
         Assert.True(s.TrySwap(new(0, 2), new(1, 2)));
-        Run(s, 0.5f);
+        Run(s, Timings.Swap + 0.01f);
         Assert.Same(r, b[0, 2]);
         Assert.Same(g, b[1, 2]);
-        Assert.Equal(PieceState.Idle, r.State);
+        Assert.Equal(PieceState.Dying, r.State);
         Assert.Equal(PieceState.Idle, g.State);
+        Piece r0 = b[0, 0]!;
+        Settle(s);
+        Assert.False(TestBoards.Contains(b, r));
+        Assert.False(TestBoards.Contains(b, r0));
     }
 
     [Fact]
@@ -40,7 +63,7 @@ public class SimulationTests
     [Fact]
     public void NonMatchingSwapReturns()
     {
-        var b = TestBoards.Parse("RGB");
+        var b = TestBoards.Full("RGB");
         Piece r = b[0, 0]!, g = b[0, 1]!;
         var s = Sim(b);
         Assert.True(s.TrySwap(new(0, 0), new(0, 1)));
@@ -59,7 +82,7 @@ public class SimulationTests
     [Fact]
     public void OffsetsAnimateToZero()
     {
-        var b = TestBoards.Parse("RRG", "BBR");
+        var b = TestBoards.Full("RRG", "BBR");
         Piece r = b[1, 2]!;
         var s = Sim(b);
         s.TrySwap(new(0, 2), new(1, 2));
@@ -67,7 +90,7 @@ public class SimulationTests
         s.Tick(Timings.Swap / 2);
         Assert.NotEqual(Vector2.Zero, r.Offset);
         Assert.True(r.Offset.Y is > 0 and < 1);
-        Run(s, 0.5f);
+        Run(s, 0.1f);
         Assert.Equal(Vector2.Zero, r.Offset);
         Assert.Equal(Vector2.Zero, b[1, 2]!.Offset);
     }
@@ -87,5 +110,56 @@ public class SimulationTests
         var s = Sim(TestBoards.Parse("R."));
         Assert.False(s.TrySwap(new(0, 0), new(0, -1)));
         Assert.False(s.TrySwap(new(0, 0), new(0, 1)));
+    }
+
+    [Fact]
+    public void MatchedRowDiesThenColumnsFallAndRefill()
+    {
+        var b = TestBoards.Full(".......", ".......", ".......", ".......", ".......", ".......", "YYYYYYY", "RRRGBGB");
+        Piece r = b[7, 0]!, above = b[6, 0]!, top = b[0, 0]!;
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Assert.Equal(PieceState.Dying, r.State);
+        Assert.Equal(PieceState.Dying, above.State); // Y row matches too
+        Assert.Equal(PieceState.Idle, top.State);    // waits above dying pieces
+        Assert.Same(top, b[0, 0]);
+        Run(s, Timings.Death);
+        Assert.False(TestBoards.Contains(b, r));
+        Assert.Same(top, b[2, 0]);                   // moved down two cells in the grid at once
+        Assert.Equal(PieceState.Falling, top.State);
+        Assert.True(top.Offset.Y < 0);               // still drawn above its new cell
+        Assert.True(AllFull(b));                     // new pieces spawned above the board
+        Settle(s);
+        Assert.True(AllIdle(b));                     // full board, nothing floats
+    }
+
+    [Fact]
+    public void FallingPiecesCascadeIntoASecondMatch()
+    {
+        // column 0 rows 5-7 match; the G above drops into row 7 next to G G
+        var b = TestBoards.Full("", "", "", "", "G", "R", "R", "RGG");
+        Piece g = b[4, 0]!, g1 = b[7, 1]!, g2 = b[7, 2]!;
+        var s = Sim(b);
+        Settle(s);
+        Assert.False(TestBoards.Contains(b, g));
+        Assert.False(TestBoards.Contains(b, g1));
+        Assert.False(TestBoards.Contains(b, g2));
+    }
+
+    [Fact]
+    public void DeadBoardIsReshuffled()
+    {
+        var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
+        var b = TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2);
+        Sim(b).Tick(0.01f);
+        Assert.NotNull(Matcher.FindMove(b));
+    }
+
+    static bool AllFull(Board b)
+    {
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (b[r, c] == null) return false;
+        return true;
     }
 }

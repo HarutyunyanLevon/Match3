@@ -23,4 +23,27 @@ static class TestBoards
             }
         return board;
     }
+
+    // Parse, then fill every empty cell with a Y/P checker (or the next colour that makes no run), so the board is full and still.
+    public static Board Full(params string[] rows)
+    {
+        var board = Parse(rows);
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (board[r, c] == null)
+                    for (int k = 0; k < 5; k++)
+                    {
+                        board[r, c] = new Piece((PieceColor)((k + 3 + (r + c) % 2) % 5)); // Y/P checker first
+                        if (!Matcher.FindRuns(board).Any(run => run.Cells.Contains(new(r, c)))) break;
+                    }
+        return board;
+    }
+
+    public static bool Contains(Board board, Piece piece)
+    {
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (board[r, c] == piece) return true;
+        return false;
+    }
 }

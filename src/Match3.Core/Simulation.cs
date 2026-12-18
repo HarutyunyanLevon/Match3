@@ -12,8 +12,11 @@ public class Simulation(Board board, Random rng)
     }
 
     public Board Board { get; } = board;
-    readonly Random _rng = rng; // used by refill in step 6
+    readonly Random _rng = rng;
     readonly List<Swap> _swaps = [];
+    readonly Dictionary<Cell, float> _dying = []; // time spent dying; dying pieces never move
+
+    public event Action<int>? Matched; // pieces that started dying in one match pass (for scoring)
 
     public bool TrySwap(Cell a, Cell b)
     {
@@ -44,6 +47,62 @@ public class Simulation(Board board, Random rng)
             }
             else _swaps.Remove(s);
         }
+
+        foreach (var (cell, t) in _dying.ToList())
+            if ((_dying[cell] = t + dt) >= Timings.Death) { Board[cell] = null; _dying.Remove(cell); }
+
+        Gravity();
+
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (Board[r, c] is { State: PieceState.Falling } p)
+                {
+                    p.Offset.Y = Math.Min(0, p.Offset.Y + Timings.FallSpeed * dt);
+                    if (p.Offset.Y == 0) p.State = PieceState.Idle;
+                }
+
+        var matched = Matcher.FindRuns(Board).SelectMany(run => run.Cells).Distinct().ToList();
+        foreach (var cell in matched)
+        {
+            Board[cell]!.State = PieceState.Dying;
+            _dying[cell] = 0;
+        }
+        if (matched.Count > 0) Matched?.Invoke(matched.Count);
+        else if (AllIdle() && Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng);
+    }
+
+    // Per column: pieces drop into gaps below them right away in the grid and are drawn above (Offset.Y < 0)
+    // until they fall in. Dying/swapping pieces block; empty top cells get new pieces from above the board.
+    void Gravity()
+    {
+        for (int c = 0; c < Board.Size; c++)
+        {
+            int empty = -1; // lowest unfilled empty row above the last blocker
+            for (int r = Board.Size - 1; r >= 0; r--)
+            {
+                var p = Board[r, c];
+                if (p == null) { if (empty < 0) empty = r; }
+                else if (p.State is PieceState.Dying or PieceState.Swapping) empty = -1;
+                else if (empty >= 0)
+                {
+                    Board[r, c] = null;
+                    Board[empty, c] = p;
+                    p.Offset.Y -= empty - r;
+                    p.State = PieceState.Falling;
+                    empty--;
+                }
+            }
+            for (int r = empty; r >= 0; r--)
+                Board[r, c] = new Piece(Generator.RandomColor(_rng)) { State = PieceState.Falling, Offset = new(0, -(empty + 1)) };
+        }
+    }
+
+    bool AllIdle()
+    {
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                if (Board[r, c] is not { State: PieceState.Idle }) return false;
+        return true;
     }
 
     // Swaps the two pieces in the grid and starts them sliding from their old cells.
