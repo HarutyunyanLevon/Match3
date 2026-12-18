@@ -6,7 +6,7 @@ A 60-second Match-3 game in C# with MonoGame, made as a test task for Game Fores
 
 | Branch | Meaning |
 |--------|---------|
-| `day1` | Core loop: menu, 8x8 board, swap/match/gravity, score, 60 s timer, Game Over. No bonuses. |
+| `day1` | Full spec (1–28) on the rewritten architecture: core loop plus Line and Bomb bonuses. |
 | `day2` | Every requirement of the task met (adds Line and Bomb bonuses). Baseline submission. |
 | `day7` | day2 plus polish and extra features. |
 | `main` | Latest (= day7). |
@@ -25,7 +25,7 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 ## Layout
 
 - `src/Match3.Core` — pure logic, no MonoGame:
-  - `GameConfig` — every gameplay value (board size, colours, duration, points, swap/death/fall timings), loaded from `Assets/config.json`.
+  - `GameConfig` — every gameplay value (board size, colours, duration, points, swap/death/fall timings, bonus run lengths, destroyer speed, bomb delay/radius), loaded from `Assets/config.json`.
   - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer + behaviour flags: matchable, fallable, swappable, clickable, colored, hp).
   - `Board` — each cell has three layers (`Bottom`, `Main`, `Cover`); gameplay uses `Main`, a click hits `Board.Top(cell)`.
   - `Simulation` — fixed-step phases (deaths, gravity, falls, swaps, matches); each tick fills `Events` (`Matched`, `Destroyed`, `Landed`). `Piece.Progress` drives swap/death animation.
@@ -36,9 +36,15 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 ## Tweaking
 
 - `src/Match3.Game/Assets/config.json` — edit values, missing keys keep their defaults. If you change a default in `GameConfig`, change the json too.
-- `src/Match3.Game/Assets/pieces.csv` — one row per piece type: `id,layer,matchable,fallable,swappable,clickable,colored,hp` (flags are `1`/`0`).
+- `src/Match3.Game/Assets/pieces.csv` — one row per piece type: `id,layer,matchable,fallable,swappable,clickable,colored,hp,effect` (flags are `1`/`0`; effect is `none`, `line_h`, `line_v` or `bomb`).
 
-## Spec checklist (day1: items 1–14)
+## Bonuses
+
+- Made in `Simulation.Matches`: exactly 4 in a row → **Line** perpendicular to the run; 5+ in a row, or a horizontal and vertical run crossing (L/T) → **Bomb** (Bomb wins). Same colour as the run. It lands on the cell a player swap moved a piece into; in cascades on the crossing, else the lowest-then-leftmost cell.
+- Fired when destroyed (match, Destroyer or blast). A Line sends two Destroyers to the board edges, killing every cell they pass; a Bomb kills the 3x3 around it after 250 ms. Bonuses hit this way fire too.
+- Look: the gem shape plus a stripe in the Line's direction, or a ring for a Bomb; Destroyers are glowing bars with a trail; a blast is a growing square flash.
+
+## Spec checklist (items 1–28)
 
 | # | Requirement | Where |
 |---|-------------|-------|
@@ -54,3 +60,10 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 | 12 | Score per destroyed element, shown | `GameSession.cs` (from `Matched` events), `GameScreen.cs`, `GameSessionTests` |
 | 13 | 60 s timer, shown, hard stop | `GameSession.cs`, `GameSessionTests` |
 | 14 | Game Over with Ok → Main Menu | `GameScreen.cs` |
+| 15–18 | Exactly 4 → Line on the moved piece's cell, same colour, perpendicular | `Simulation.Bonus`, `SwapCreatesBonusOnTheMovedCell`, `CascadeCreatesBonus` |
+| 19–21 | Line fires two Destroyers to the edges, destroying what they pass, animated | `Simulation.Kill`/`Flights`, `Destroyer.cs`, `GameScreen.cs`, `MatchedLineKillsItsLineOverTime` |
+| 22 | Destroyer triggers bonuses it passes | `Simulation.Kill`, `DestroyerTriggersBombItPasses` |
+| 23–24, 26 | 5+ → Bomb on the moved piece's cell, same colour | `Simulation.Bonus`, `SwapCreatesBonusOnTheMovedCell` |
+| 25 | H x V crossing → Bomb at the crossing | `Simulation.Bonus`, `CascadeCreatesBonus` |
+| 27 | Bomb: 3x3 destroyed after 250 ms | `Simulation.Blasts`, `GameConfig.BombDelay`/`BombRadius`, `BombBlasts3x3AfterDelay` |
+| 28 | Bonuses in the blast fire | `Simulation.Kill`, `BombBlastTriggersLineInside` |

@@ -3,7 +3,7 @@
 Test task for a programmer position at Game Forest: a Match-3 game in **C#**.
 Deadline: **7 days**. Any third-party library or framework is allowed **except Unity and Godot**.
 
-Status: spec 1–14 + architecture rewrite done on day1; next: bonuses 15–28 after Levon's review. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
+Status: day1 complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
 ## Environment
 
@@ -66,15 +66,13 @@ Rule: never break the requirements on later branches. Extras must not change the
 27. When a Bomb takes part in a match it fires: the element is destroyed, then **after 250 ms** everything in the **3x3** square centred on it is destroyed.
 28. Any other bonus inside the blast area is triggered.
 
-### Spec ambiguities (most now resolved in Decisions)
-- Line direction: spec doesn't say. Common convention: horizontal match → vertical line? or the swap direction? Decide.
-- "Moved last" for cascade matches (no player move involved): which cell gets the bonus?
-- Points per element: value not given; do bonus-destroyed elements score the same?
-- Initial board: should it start with no ready matches (common) or let them clear (spec 7 literally)?
-- No possible moves: reshuffle? (spec silent)
-- Can input happen during cascades / destroyer flight?
-- Timer ending mid-cascade: finish the cascade first or stop immediately?
-- L/T shapes vs. plain 4/5 lines when both apply: which bonus wins?
+### Spec ambiguities (all resolved, see Decisions)
+- Line direction → perpendicular to the match.
+- "Moved last" in cascades → intersection, else lowest-then-leftmost cell.
+- Points → 10 per destroyed element, bonus kills included, cascade multiplier.
+- Initial board → no ready matches, at least one move; reshuffle when no moves.
+- Input during cascades → allowed for idle pieces; hard stop at 0 s.
+- L/T vs 4/5 lines → Bomb > Line.
 
 ## Decisions
 

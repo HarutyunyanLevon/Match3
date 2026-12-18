@@ -14,6 +14,8 @@ Built on the rewrite (GameConfig, pieces.csv, layers, Simulation phases + events
 
 ## Steps
 
+Status: B1–B5 done (tag `day1-spec`).
+
 | # | Step | Done when |
 |---|------|-----------|
 | B1 | `Effect` column + 3 rows; match by colour; config values | tests: line matches gems of its colour; loader |

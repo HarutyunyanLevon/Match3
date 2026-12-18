@@ -151,8 +151,8 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         // No crossing means the group is a single run. Placement: the piece moved last, else lowest-then-leftmost (16, 24).
         var run = group[0];
         var at = cells.Where(_moved.Contains).Append(cells.OrderByDescending(c => c.Row).ThenBy(c => c.Col).First()).First();
-        if (run.Cells.Count >= 5) return (at, types["bomb"]);
-        if (run.Cells.Count == 4) return (at, types[run.IsHorizontal ? "line_v" : "line_h"]);
+        if (run.Cells.Count >= cfg.BombRun) return (at, types["bomb"]);
+        if (run.Cells.Count == cfg.LineRun) return (at, types[run.IsHorizontal ? "line_v" : "line_h"]);
         return (at, null);
     }
 

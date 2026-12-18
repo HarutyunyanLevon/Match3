@@ -7,6 +7,8 @@
   "DeathTime": 0.2,
   "FallAcceleration": 60,
   "FallMaxSpeed": 15,
+  "LineRun": 4,
+  "BombRun": 5,
   "DestroyerSpeed": 20,
   "BombDelay": 0.25,
   "BombRadius": 1
