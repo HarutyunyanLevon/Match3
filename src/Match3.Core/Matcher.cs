@@ -16,6 +16,23 @@ public static class Matcher
         return runs;
     }
 
+    // First adjacent swap (right or down) that would create a match, or null if there is none.
+    public static (Cell, Cell)? FindMove(Board board)
+    {
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                foreach (var b in new[] { new Cell(r, c + 1), new Cell(r + 1, c) })
+                {
+                    var a = new Cell(r, c);
+                    if (!Board.InBounds(b) || board[a] == null || board[b] == null) continue;
+                    (board[a], board[b]) = (board[b], board[a]);
+                    bool match = FindRuns(board).Count > 0;
+                    (board[a], board[b]) = (board[b], board[a]);
+                    if (match) return (a, b);
+                }
+        return null;
+    }
+
     static void Scan(Board board, List<Run> runs, int line, bool horizontal)
     {
         var run = new List<Cell>();
