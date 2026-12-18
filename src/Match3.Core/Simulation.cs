@@ -16,7 +16,8 @@ public class Simulation(Board board, Random rng)
     readonly List<Swap> _swaps = [];
     readonly Dictionary<Cell, float> _dying = []; // time spent dying; dying pieces never move
 
-    public event Action<int>? Matched; // pieces that started dying in one match pass (for scoring)
+    public int Score { get; private set; }
+    int _chain; // match passes since the board was last fully idle
 
     public bool TrySwap(Cell a, Cell b)
     {
@@ -68,8 +69,12 @@ public class Simulation(Board board, Random rng)
             Board[cell]!.State = PieceState.Dying;
             _dying[cell] = 0;
         }
-        if (matched.Count > 0) Matched?.Invoke(matched.Count);
-        else if (AllIdle() && Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng);
+        if (matched.Count > 0) Score += 10 * matched.Count * ++_chain;
+        else if (AllIdle())
+        {
+            _chain = 0;
+            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng);
+        }
     }
 
     // Per column: pieces drop into gaps below them right away in the grid and are drawn above (Offset.Y < 0)

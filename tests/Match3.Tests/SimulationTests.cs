@@ -194,6 +194,40 @@ public class SimulationTests
         Assert.False(s.TrySwap(new(0, 0), new(1, 0)));
     }
 
+    [Fact]
+    public void MatchOfThreeScores30()
+    {
+        var s = Sim(TestBoards.Full("RRR"));
+        s.Tick(0.01f);
+        Assert.Equal(30, s.Score);
+    }
+
+    [Fact]
+    public void SecondCascadePassScoresDouble()
+    {
+        var s = Sim(TestBoards.Full("", "", "", "", "G", "R", "R", "RGG"));
+        s.Tick(0.01f);
+        Assert.Equal(30, s.Score);
+        for (int i = 0; i < 1000 && s.Score == 30; i++) s.Tick(0.01f);
+        Assert.Equal(30 + 3 * 10 * 2, s.Score);
+    }
+
+    [Fact]
+    public void ChainResetsAfterSettling()
+    {
+        var b = TestBoards.Full("RRR");
+        var s = Sim(b);
+        Settle(s);
+        int before = s.Score;
+        var fresh = TestBoards.Full("RRG", "BBR");
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                b[r, c] = fresh[r, c];
+        s.TrySwap(new(0, 2), new(1, 2));
+        Run(s, Timings.Swap + 0.01f);
+        Assert.Equal(before + 30, s.Score);
+    }
+
     static bool AllFull(Board b)
     {
         for (int r = 0; r < Board.Size; r++)
