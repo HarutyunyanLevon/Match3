@@ -80,3 +80,41 @@ Filters hide lines, they do not delete them. The last 500 lines are kept.
 | 6 | Self-check: all tests, spec unchanged with the window closed, README | Levon reviews |
 
 Not included: frozen timer, slow motion, single-step, board copy/load, filters for falls and score, replay.
+
+## Round 2 (Levon's answers, 2026-12-19)
+
+Where this differs from the text above, this wins.
+
+**Speed and pause**
+- Keys 1–4 → 1x, 1/2, 1/3, 1/4; 5–8 → 5/4, 6/4, 7/4, 8/4. Space = the Pause button; resuming returns to the previous speed.
+- Speed scales everything, the 60 s timer included. Pressing 1–8 while paused keeps the pause; the speed applies on resume.
+- Speed is a text label. Generate keeps it, closing the window returns to 1x.
+- Single step while paused: `.` runs one 1/60 s tick at the current speed.
+- `E` ends the game at once (Game Over).
+- Hotkeys work only while the window is open and the seed field is not active. Enter or a click outside leaves the field.
+
+**Info**
+- An Info button shows/hides the list of all shortcuts.
+- The Game Screen has a small "F1: debug mode" label.
+- FPS counter in the window: FPS and the slowest frame of the last second in ms.
+
+**Destroy everything** button
+- Like a real hit: every piece dies, every bonus fires, points count (x1 when nothing was chaining). Runs in the next tick, so on resume or single step if paused.
+
+**Log**
+- Every new game (Play or Generate) clears the log, then logs the seed and the board once. The board is no longer printed after placements or when it settles. A bad seed clears nothing.
+- Print board button, Clear log button.
+- Every line starts with the game time, `[12.35]`.
+- The log keeps the whole game; the console shows the last 500 visible lines.
+- Save log button: `logs/match3-<date>-<seed>.txt` next to the game, all lines ignoring the filters, with seed, score, time and the current board at the top. The console prints the full path.
+
+**Placing**: right-click a board piece to pick its type and colour.
+
+Later: show a possible move.
+
+| # | Step |
+|---|------|
+| 7 | Core: log changes, `DestroyAll`, `End` |
+| 8 | Game: speed, hotkeys, single step, info, F1 label, FPS |
+| 9 | Game: log buttons, saving, destroy everything, right-click pick |
+| 10 | Self-check, README |
