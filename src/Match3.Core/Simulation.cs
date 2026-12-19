@@ -79,19 +79,38 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
                 }
     }
 
+    // A column is a stack: going bottom to top, a piece never gets closer than one cell to the one below, so lower pieces land first.
     void Falls(float dt)
     {
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
-                if (Board[r, c] is { State: PieceState.Falling } p)
+        for (int c = 0; c < Board.Size; c++)
+        {
+            float below = Board.Size, belowSpeed = 0; // drawn row and speed of the next piece down, at first the floor
+            for (int r = Board.Size - 1; r >= 0; r--)
+            {
+                if (Board[r, c] is not { } p) continue;
+                float y = p.State == PieceState.Swapping ? r : r + p.Offset.Y;
+                if (p.State == PieceState.Falling)
                 {
                     p.Velocity = Math.Min(cfg.FallMaxSpeed, p.Velocity + cfg.FallAcceleration * dt);
-                    p.Offset.Y = Math.Min(0, p.Offset.Y + p.Velocity * dt);
-                    if (p.Offset.Y < 0) continue;
-                    p.State = PieceState.Idle;
-                    p.Velocity = 0;
-                    Events.Add(new Landed(new(r, c)));
+                    float next = y + p.Velocity * dt, limit = Math.Min(r, below - 1);
+                    if (next > limit)
+                    {
+                        p.Velocity = Math.Min(p.Velocity, belowSpeed);
+                        next = Math.Max(y, limit); // held back, but never moved up
+                    }
+                    y = next;
+                    p.Offset.Y = y - r;
+                    if (y >= r)
+                    {
+                        p.State = PieceState.Idle;
+                        p.Offset.Y = p.Velocity = 0;
+                        Events.Add(new Landed(new(r, c)));
+                    }
                 }
+                below = y;
+                belowSpeed = p.Velocity;
+            }
+        }
     }
 
     void Swaps(float dt)
@@ -204,15 +223,34 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
                     empty--;
                 }
             }
+            // New pieces stack up from just above the board, or above the piece below if that is still up there.
+            float top = empty + 1 < Board.Size ? Math.Min(0, empty + 1 + Board[empty + 1, c]!.Offset.Y) : 0;
             for (int r = empty; r >= 0; r--)
-                Board[r, c] = new Piece(spawn, Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, -(empty + 1)) };
+                Board[r, c] = new Piece(spawn, Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, --top - r) };
         }
     }
 
-    // The one way a piece is destroyed: it starts dying, scores, and fires its effect (spec 19, 22, 27, 28).
+    // The cell a grid cell's piece is drawn in: its centre is inside. May be above the board; swapping pieces count by their grid cell.
+    Cell DrawnAt(Cell at) => Board[at] is { State: not PieceState.Swapping } p ? at with { Row = (int)MathF.Floor(at.Row + p.Offset.Y + 0.5f) } : at;
+
+    // Destroyers and blasts kill the piece drawn in the cell, which while falling belongs to a lower grid cell.
+    void Hit(Cell at)
+    {
+        if (!Board.InBounds(at)) return;
+        for (int r = 0; r < Board.Size; r++)
+        {
+            var from = new Cell(r, at.Col);
+            if (Board[from] is not { State: not PieceState.Dying } || DrawnAt(from) != at) continue;
+            Kill(from);
+            return;
+        }
+    }
+
+    // The one way a piece is destroyed: it starts dying where it is drawn, scores, and fires its effect from there (spec 19, 22, 27, 28).
     void Kill(Cell at)
     {
-        if (!Board.InBounds(at) || Board[at] is not { } p || p.State == PieceState.Dying) return;
+        if (Board[at] is not { } p || p.State == PieceState.Dying) return;
+        var drawn = DrawnAt(at);
         foreach (var s in _swaps.Where(s => s.A == at || s.B == at).ToList())
         {
             _swaps.Remove(s);
@@ -221,17 +259,17 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             other.Offset = Vector2.Zero;
             other.Progress = 0;
         }
+        if (p.State == PieceState.Swapping) p.Offset = Vector2.Zero;
         p.State = PieceState.Dying;
-        p.Offset = Vector2.Zero;
         p.Progress = p.Velocity = 0;
-        Events.Add(new Killed(at, _chain));
+        Events.Add(new Killed(drawn, _chain));
         var e = p.Type.Effect;
         if (e == Effect.None) return;
-        Events.Add(new Fired(at, e));
-        if (e == Effect.Bomb) _blasts.Add((at, 0));
+        Events.Add(new Fired(drawn, e));
+        if (e == Effect.Bomb) _blasts.Add((drawn, 0));
         else
             foreach (int d in new[] { -1, 1 })
-                _destroyers.Add(new Destroyer(at, e == Effect.LineH ? new(d, 0) : new(0, d)));
+                _destroyers.Add(new Destroyer(drawn, e == Effect.LineH ? new(d, 0) : new(0, d)));
     }
 
     void Blasts(float dt)
@@ -244,11 +282,11 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             int k = cfg.BombRadius;
             for (int r = -k; r <= k; r++)
                 for (int c = -k; c <= k; c++)
-                    Kill(new(at.Row + r, at.Col + c));
+                    Hit(new(at.Row + r, at.Col + c));
         }
     }
 
-    // Destroyers kill each cell when they reach its centre and vanish once past the edge (spec 20-22).
+    // Destroyers hit each cell when they reach its centre and vanish once past the edge (spec 20-22).
     void Flights(float dt)
     {
         foreach (var d in _destroyers.ToList())
@@ -259,7 +297,8 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             {
                 d.Done++;
                 at = new(d.From.Row + (int)d.Dir.Y * d.Done, d.From.Col + (int)d.Dir.X * d.Done);
-                Kill(at);
+                Hit(at);
+                if (d.Dir.Y < 0) Hit(at with { Row = at.Row + 1 }); // a piece falling past it may have just crossed into the cell behind
             }
             if (!Board.InBounds(at)) _destroyers.Remove(d);
         }

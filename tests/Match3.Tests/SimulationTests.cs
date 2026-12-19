@@ -275,6 +275,72 @@ public class SimulationTests
         Assert.True(landed);
     }
 
+    // A column is a stack: pieces keep their order, never overlap and land bottom first. Killed pieces die where they are drawn.
+    [Theory]
+    [InlineData(0), InlineData(1), InlineData(2), InlineData(3), InlineData(4)]
+    [InlineData(5), InlineData(6), InlineData(7), InlineData(8), InlineData(9)]
+    public void FallingPiecesNeverOverlapOrLandEarly(int seed)
+    {
+        var g = new GameSession(Cfg, new Random(seed), TestBoards.Types);
+        var b = g.Sim.Board;
+        var player = new Random(seed + 1000);
+        for (int tick = 1; !g.IsOver; tick++)
+        {
+            if (tick % 20 == 0) SwapRandomMatch(g, player);
+            var before = new Dictionary<Piece, float>(); // drawn rows
+            for (int r = 0; r < TestBoards.Size; r++)
+                for (int c = 0; c < TestBoards.Size; c++)
+                    if (b[r, c] is { State: PieceState.Idle or PieceState.Falling } p) before[p] = r + p.Offset.Y;
+            g.Tick(1 / 60f);
+            for (int r = 0; r < TestBoards.Size; r++)
+                for (int c = 0; c < TestBoards.Size; c++)
+                    if (b[r, c] is { State: PieceState.Dying } p && before.TryGetValue(p, out float y)) // a match may land it first, one step of falling
+                        Assert.True(Math.Abs(r + p.Offset.Y - y) < Cfg.FallMaxSpeed / 60 + 0.001f, $"tick {tick}: ({r}, {c}) jumped from row {y} when killed");
+            foreach (var at in g.Sim.Events.OfType<Landed>().Select(e => e.Cell))
+                Assert.False(at.Row + 1 < TestBoards.Size && b[at.Row + 1, at.Col] is { State: PieceState.Falling }, $"tick {tick}: {at} landed early");
+            for (int c = 0; c < TestBoards.Size; c++)
+                for (int r = 1; r < TestBoards.Size; r++)
+                {
+                    if (b[r - 1, c] is not { State: not PieceState.Swapping } upper) continue;
+                    int below = r;
+                    while (below < TestBoards.Size && b[below, c] == null) below++;
+                    if (below == TestBoards.Size || b[below, c] is not { State: not PieceState.Swapping } lower) continue;
+                    float gap = below + lower.Offset.Y - (r - 1 + upper.Offset.Y);
+                    Assert.True(gap > 0.999f, $"tick {tick}: col {c} rows {r - 1}/{below} are {gap} apart");
+                }
+        }
+    }
+
+    static void SwapRandomMatch(GameSession g, Random player)
+    {
+        var b = g.Sim.Board;
+        var moves = new List<(Cell, Cell)>();
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
+                foreach (var to in new[] { new Cell(r, c + 1), new Cell(r + 1, c) })
+                {
+                    var from = new Cell(r, c);
+                    if (!b.InBounds(to) || b[from] is not { State: PieceState.Idle } || b[to] is not { State: PieceState.Idle }) continue;
+                    (b[from], b[to]) = (b[to], b[from]);
+                    if (Matcher.FindRuns(b).Any(run => run.Cells.Contains(from) || run.Cells.Contains(to))) moves.Add((from, to));
+                    (b[from], b[to]) = (b[to], b[from]);
+                }
+        if (moves.Count == 0) return;
+        var (x, y) = moves[player.Next(moves.Count)];
+        g.TrySwap(x, y);
+    }
+
+    [Fact]
+    public void NewPiecesStackAboveOnesStillWaitingAboveTheBoard()
+    {
+        var b = TestBoards.Full();
+        b[0, 0] = b[1, 0] = null;
+        b[2, 0] = new Piece(TestBoards.Gem, PieceColor.Red) { State = PieceState.Falling, Offset = new(0, -5) }; // drawn at row -3
+        Sim(b).Tick(0);
+        Assert.Equal(-4, 1 + b[1, 0]!.Offset.Y);
+        Assert.Equal(-5, b[0, 0]!.Offset.Y);
+    }
+
     static bool AllFull(Board b)
     {
         for (int r = 0; r < TestBoards.Size; r++)
@@ -387,6 +453,96 @@ public class SimulationTests
         for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(_, Effect.LineV)); }
         Assert.True(fired);
         Assert.False(TestBoards.Contains(b, bottom));
+    }
+
+    // RRR at the row's left matches and fires its bonus (at column 2); column 3 falls, drawn `up` rows above its cells.
+    static Board WithFallingColumn(PieceType bonus, int row, int up)
+    {
+        var b = WithBonus(TestBoards.Full([.. Enumerable.Repeat("", row), "RRR"]), bonus, row, 2);
+        for (int r = 0; r < TestBoards.Size; r++)
+            (b[r, 3]!.State, b[r, 3]!.Offset) = (PieceState.Falling, new(0, -up));
+        return b;
+    }
+
+    // The second tick is long enough for the bonus to hit column 3, and hits come before falls.
+    static Simulation FireAtColumn3(Board b)
+    {
+        var s = Sim(b);
+        s.Tick(0.001f);
+        s.Tick(Cfg.BombDelay);
+        return s;
+    }
+
+    [Fact]
+    public void DestroyerMissesPieceDrawnAboveItsRow()
+    {
+        var b = WithFallingColumn(TestBoards.LineH, 5, 4); // lowest piece is drawn in row 3
+        FireAtColumn3(b);
+        Assert.Equal(PieceState.Dying, b[5, 4]!.State); // it did fly past
+        for (int r = 0; r < TestBoards.Size; r++) Assert.NotEqual(PieceState.Dying, b[r, 3]!.State);
+    }
+
+    [Fact]
+    public void UpwardDestroyerHitsEveryPieceFallingTowardsIt() // spec 20
+    {
+        for (float up = 2; up < 3; up += 0.05f)
+        {
+            var b = WithBonus(TestBoards.Full("", "", "", "", "", "", "", ".RRR"), TestBoards.LineV, 7, 3);
+            var visible = new List<Piece>();
+            for (int r = 0; r < 7; r++)
+            {
+                var p = b[r, 3]!;
+                (p.State, p.Offset, p.Velocity) = (PieceState.Falling, new(0, -up), Cfg.FallMaxSpeed);
+                if (r - up >= 0) visible.Add(p);
+            }
+            var s = Sim(b);
+            for (int i = 0; i < 60; i++) s.Tick(1 / 60f);
+            Assert.DoesNotContain(visible, p => TestBoards.Contains(b, p));
+        }
+    }
+
+    [Fact]
+    public void BlastMissesPieceDrawnAboveTheBoard()
+    {
+        var b = WithFallingColumn(TestBoards.Bomb, 0, 1);
+        FireAtColumn3(b);
+        Assert.NotEqual(PieceState.Dying, b[0, 3]!.State); // drawn in row -1
+        Assert.Equal(PieceState.Dying, b[1, 3]!.State);    // drawn in row 0
+    }
+
+    [Theory]
+    [InlineData("line_h")]
+    [InlineData("bomb")]
+    public void HitsThePieceDrawnInTheCellWhereItIsDrawn(string bonus)
+    {
+        var b = WithFallingColumn(TestBoards.Types[bonus], 5, 2);
+        Piece drawn = b[7, 3]!, assigned = b[5, 3]!;
+        var s = FireAtColumn3(b);
+        Assert.Equal(PieceState.Dying, drawn.State);
+        Assert.Equal(-2, drawn.Offset.Y, 0.01f); // no jump
+        Assert.Contains(s.Events, e => e is Killed(var at, _) && at == new Cell(5, 3));
+        Assert.NotEqual(PieceState.Dying, assigned.State);
+    }
+
+    [Theory]
+    [InlineData("line_v")]
+    [InlineData("bomb")]
+    public void FallingBonusFiresFromWhereItIsDrawn(string bonus)
+    {
+        var b = WithBonus(WithFallingColumn(TestBoards.LineH, 5, 2), TestBoards.Types[bonus], 7, 3);
+        (b[7, 3]!.State, b[7, 3]!.Offset) = (PieceState.Falling, new(0, -2));
+        Piece inBlast = b[6, 4]!, below = b[7, 4]!;
+        var s = FireAtColumn3(b);
+        var from = new Cell(5, 3);
+        Assert.Contains(s.Events, e => e is Fired(var at, _) && at == from);
+        if (bonus == "line_v")
+        {
+            Assert.Equal(2, s.Destroyers.Count(d => d.From == from && d.Dir.X == 0));
+            return;
+        }
+        s.Tick(Cfg.BombDelay);
+        Assert.Equal(PieceState.Dying, inBlast.State);
+        Assert.NotEqual(PieceState.Dying, below.State); // would be inside a blast centred on its grid cell
     }
 
     [Fact]
