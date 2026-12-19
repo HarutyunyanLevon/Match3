@@ -32,6 +32,14 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         return true;
     }
 
+    // Replaces the resting piece (or fills the empty cell) on the type's layer; the next Tick finds any match.
+    public bool Place(Cell at, PieceType type, PieceColor? color)
+    {
+        if (!Board.InBounds(at) || Board[at, type.Layer] is { State: not PieceState.Idle }) return false;
+        Board[at, type.Layer] = new Piece(type, color);
+        return true;
+    }
+
     public void Tick(float dt)
     {
         Events.Clear();
@@ -94,6 +102,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             else
             {
                 if (!s.Returning) _moved.AddRange([s.A, s.B]);
+                Events.Add(s.Returning ? new SwappedBack(s.A, s.B) : new Swapped(s.A, s.B));
                 _swaps.Remove(s);
             }
         }
@@ -120,8 +129,15 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         }
         else if (AllIdle())
         {
+            bool settled = _chain > 0;
             _chain = 0;
-            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng, cfg.Colors, spawn);
+            if (Matcher.FindMove(Board) == null)
+            {
+                Generator.Fill(Board, _rng, cfg.Colors, spawn);
+                Events.Add(new Reshuffled());
+                settled = true;
+            }
+            if (settled) Events.Add(new Settled()); // after the reshuffle, so listeners see the final board
         }
     }
 

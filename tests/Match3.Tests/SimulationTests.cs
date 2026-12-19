@@ -396,4 +396,120 @@ public class SimulationTests
         for (int i = 0; i < 100; i++) s.Tick(0.01f);
         Assert.True(s.Score >= TestBoards.Size * 10, $"score {s.Score}");
     }
+
+    // D1: swap/reshuffle/settled events, Place.
+    static List<SimEvent> Collect(Simulation s, float seconds)
+    {
+        var events = new List<SimEvent>();
+        for (float t = 0; t < seconds; t += 0.01f) { s.Tick(0.01f); events.AddRange(s.Events); }
+        return events;
+    }
+
+    [Fact]
+    public void MatchingSwapEmitsSwappedOnce()
+    {
+        var s = Sim(TestBoards.Full("RRG", "BBR"));
+        s.TrySwap(new(0, 2), new(1, 2));
+        var events = Collect(s, Cfg.SwapTime + 0.01f);
+        Assert.Equal(new Swapped(new(0, 2), new(1, 2)), Assert.Single(events.OfType<Swapped>()));
+        Assert.Empty(events.OfType<SwappedBack>());
+    }
+
+    [Fact]
+    public void FailedSwapEmitsOnlySwappedBackAfterTheReturn()
+    {
+        var s = Sim(TestBoards.Full("RGB"));
+        s.TrySwap(new(0, 0), new(0, 1));
+        Assert.Empty(Collect(s, 0.2f)); // still sliding home
+        Assert.Equal([new SwappedBack(new(0, 0), new(0, 1))], Collect(s, 0.3f));
+    }
+
+    [Fact]
+    public void DeadBoardEmitsReshuffledThenSettled()
+    {
+        var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
+        var s = Sim(TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2));
+        s.Tick(0.01f);
+        Assert.Equal([new Reshuffled(), new Settled()], s.Events);
+        s.Tick(0.01f);
+        Assert.Empty(s.Events);
+    }
+
+    [Fact]
+    public void SettledFiresOnceWhenTheCascadeEnds()
+    {
+        var s = Sim(TestBoards.Full("RRR"));
+        for (int i = 0; i < 1000 && !s.Events.OfType<Settled>().Any(); i++) s.Tick(0.01f);
+        Assert.Single(s.Events.OfType<Settled>());
+        Assert.True(AllIdle(s.Board));
+        Assert.Empty(Collect(s, 0.1f));
+    }
+
+    [Fact]
+    public void PlaceReplacesIdlePieceAndFillsEmptyCell()
+    {
+        var b = TestBoards.Parse("R.");
+        var s = Sim(b);
+        Assert.True(s.Place(new(0, 0), TestBoards.Bomb, PieceColor.Blue));
+        Assert.True(s.Place(new(0, 1), TestBoards.Gem, PieceColor.Green));
+        Assert.Equal(("bomb", PieceColor.Blue), (b[0, 0]!.Type.Id, b[0, 0]!.Color));
+        Assert.Equal(("gem", PieceColor.Green), (b[0, 1]!.Type.Id, b[0, 1]!.Color));
+    }
+
+    [Fact]
+    public void PlaceWritesOnlyTheTypesLayer()
+    {
+        var b = TestBoards.Parse("r"); // a falling Main piece does not block the Cover layer
+        Piece main = b[0, 0]!;
+        var cover = TestBoards.Gem with { Id = "cover", Layer = Layer.Cover };
+        Assert.True(Sim(b).Place(new(0, 0), cover, null));
+        Assert.Same(main, b[0, 0]);
+        Assert.Same(cover, b[new Cell(0, 0), Layer.Cover]!.Type);
+    }
+
+    [Fact]
+    public void PlaceRefusesMovingOrDyingPieceAndOutOfBounds()
+    {
+        static void Refused(Simulation s, PieceState state)
+        {
+            Piece p = s.Board[0, 0]!;
+            Assert.Equal(state, p.State);
+            Assert.False(s.Place(new(0, 0), TestBoards.Gem, PieceColor.Blue));
+            Assert.Same(p, s.Board[0, 0]);
+        }
+        Refused(Sim(TestBoards.Parse("r")), PieceState.Falling);
+        var swapping = Sim(TestBoards.Full("RGB"));
+        swapping.TrySwap(new(0, 0), new(0, 1));
+        Refused(swapping, PieceState.Swapping);
+        var dying = Sim(TestBoards.Full("RRR"));
+        dying.Tick(0.01f);
+        Refused(dying, PieceState.Dying);
+        Assert.False(dying.Place(new(-1, 0), TestBoards.Gem, PieceColor.Blue));
+        Assert.False(dying.Place(new(0, TestBoards.Size), TestBoards.Gem, PieceColor.Blue));
+    }
+
+    [Fact]
+    public void PlacedPieceCompletingARunMatches()
+    {
+        var b = TestBoards.Full("RRG");
+        var s = Sim(b);
+        Assert.True(s.Place(new(0, 2), TestBoards.Gem, PieceColor.Red));
+        Assert.Equal(PieceState.Idle, b[0, 2]!.State); // Place itself only writes the board
+        s.Tick(0.01f);
+        Assert.Single(s.Events.OfType<Matched>());
+        Assert.All(new[] { 0, 1, 2 }, c => Assert.Equal(PieceState.Dying, b[0, c]!.State));
+    }
+
+    [Fact]
+    public void PlacedBombCompletingARunFires()
+    {
+        var b = TestBoards.Full("RRG");
+        Piece near = b[1, 3]!;
+        var s = Sim(b);
+        Assert.True(s.Place(new(0, 2), TestBoards.Bomb, PieceColor.Red));
+        s.Tick(0.01f);
+        Assert.Contains(new Fired(new(0, 2), Effect.Bomb), s.Events);
+        Run(s, Cfg.BombDelay + 0.01f);
+        Assert.Equal(PieceState.Dying, near.State);
+    }
 }
