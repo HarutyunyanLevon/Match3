@@ -1,6 +1,6 @@
 # Falling fix, refactor, generation and reshuffle plan
 
-Status: waiting for Levon's approval. No code changed yet.
+Status: approved by Levon 2026-12-19, in progress.
 
 ## What is wrong now
 
