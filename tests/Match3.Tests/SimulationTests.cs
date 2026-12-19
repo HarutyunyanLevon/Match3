@@ -483,6 +483,25 @@ public class SimulationTests
     }
 
     [Fact]
+    public void UpwardDestroyerHitsEveryPieceFallingTowardsIt() // spec 20
+    {
+        for (float up = 2; up < 3; up += 0.05f)
+        {
+            var b = WithBonus(TestBoards.Full("", "", "", "", "", "", "", ".RRR"), TestBoards.LineV, 7, 3);
+            var visible = new List<Piece>();
+            for (int r = 0; r < 7; r++)
+            {
+                var p = b[r, 3]!;
+                (p.State, p.Offset, p.Velocity) = (PieceState.Falling, new(0, -up), Cfg.FallMaxSpeed);
+                if (r - up >= 0) visible.Add(p);
+            }
+            var s = Sim(b);
+            for (int i = 0; i < 60; i++) s.Tick(1 / 60f);
+            Assert.DoesNotContain(visible, p => TestBoards.Contains(b, p));
+        }
+    }
+
+    [Fact]
     public void BlastMissesPieceDrawnAboveTheBoard()
     {
         var b = WithFallingColumn(TestBoards.Bomb, 0, 1);

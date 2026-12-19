@@ -271,6 +271,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
                 d.Done++;
                 at = new(d.From.Row + (int)d.Dir.Y * d.Done, d.From.Col + (int)d.Dir.X * d.Done);
                 Hit(at);
+                if (d.Dir.Y < 0) Hit(at with { Row = at.Row + 1 }); // a piece falling past it may have just crossed into the cell behind
             }
             if (!Board.InBounds(at)) _destroyers.Remove(d);
         }
