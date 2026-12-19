@@ -1,4 +1,5 @@
 using FontStashSharp;
+using Match3.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -18,12 +19,19 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public Texture2D Pixel { get; private set; } = null!;
     public Texture2D[] ShapeTextures { get; private set; } = null!;
     public IScreen Screen { get; set; } = null!;
-    public MouseState Mouse { get; private set; }
+    public Point Mouse { get; private set; } // in game space (800x900), also while the debug window shrinks the game
     public bool Clicked { get; private set; }
+    public GraphicsDeviceManager Graphics { get; }
+    public DebugWindow Debug { get; }
+    public GameLog Log { get; } = new();
+    private MouseState _mouse;
+    private KeyboardState _keys, _prevKeys;
+    private RenderTarget2D? _target; // the game at full size while the debug window is open
 
     public Match3Game()
     {
-        _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = Layout.WindowWidth, PreferredBackBufferHeight = Layout.WindowHeight };
+        Graphics = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = Layout.WindowWidth, PreferredBackBufferHeight = Layout.WindowHeight };
+        Debug = new DebugWindow(this);
         IsMouseVisible = true;
         Window.Title = "Match3";
     }
@@ -40,27 +48,43 @@ public class Match3Game : Microsoft.Xna.Framework.Game
 
     protected override void Update(GameTime gameTime)
     {
-        var prev = Mouse;
-        Mouse = Microsoft.Xna.Framework.Input.Mouse.GetState();
-        Clicked = IsActive && Mouse.LeftButton == ButtonState.Pressed && prev.LeftButton == ButtonState.Released;
+        var prev = _mouse;
+        _mouse = Microsoft.Xna.Framework.Input.Mouse.GetState();
+        (_prevKeys, _keys) = (_keys, Keyboard.GetState());
+        // Points outside the view land outside 800x900, so they hit no button or cell.
+        var view = Debug.IsOpen ? Layout.DebugGameView : Layout.GameView;
+        Mouse = new Point(_mouse.X * Layout.WindowWidth / view.Width, _mouse.Y * Layout.WindowHeight / view.Height);
+        Clicked = IsActive && _mouse.LeftButton == ButtonState.Pressed && prev.LeftButton == ButtonState.Released;
         Screen.Update(gameTime);
         base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)
     {
+        if (Debug.IsOpen) GraphicsDevice.SetRenderTarget(_target ??= new(GraphicsDevice, Layout.WindowWidth, Layout.WindowHeight));
         GraphicsDevice.Clear(Layout.Background);
         Batch.Begin();
         Screen.Draw(Batch);
         Batch.End();
+        if (Debug.IsOpen)
+        {
+            GraphicsDevice.SetRenderTarget(null);
+            GraphicsDevice.Clear(Layout.Background);
+            Batch.Begin();
+            Batch.Draw(_target, Layout.DebugGameView, Color.White);
+            Batch.End();
+            Debug.Render();
+        }
         base.Draw(gameTime);
     }
 
-    public bool ButtonClicked(Rectangle r) => Clicked && r.Contains(Mouse.Position);
+    public bool KeyPressed(Keys key) => _keys.IsKeyDown(key) && _prevKeys.IsKeyUp(key);
+
+    public bool ButtonClicked(Rectangle r) => Clicked && r.Contains(Mouse);
 
     public void DrawButton(Rectangle r, string text)
     {
-        Batch.Draw(Pixel, r, r.Contains(Mouse.Position) ? Layout.ButtonHover : Layout.Button);
+        Batch.Draw(Pixel, r, r.Contains(Mouse) ? Layout.ButtonHover : Layout.Button);
         DrawTextCentered(text, Layout.ButtonFont, r.Center.ToVector2(), Layout.Text);
     }
 

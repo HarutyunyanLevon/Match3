@@ -1,17 +1,18 @@
 using Match3.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Effect = Match3.Core.Effect;
 
 namespace Match3.Game;
 
-public class GameScreen(Match3Game game) : IScreen
+public class GameScreen(Match3Game game, int seed) : IScreen
 {
     private static readonly Rectangle OkButton = Layout.OkButton;
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
 
     private static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
-    public GameSession Session { get; } = new(Cfg, Random.Shared, PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
+    public GameSession Session { get; } = new(Cfg, new Random(seed), PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
     private readonly List<(Cell At, float Age)> _blasts = []; // bomb flashes, spec 27
     private const int CellSize = Layout.CellSize;
     private int N => Session.Sim.Board.Size;
@@ -26,13 +27,19 @@ public class GameScreen(Match3Game game) : IScreen
     {
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         _time += dt;
-        Session.Tick(dt);
+        if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(seed);
+        if (!game.Debug.Paused) Tick(dt);
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
         {
-            if (game.ButtonClicked(OkButton)) game.Screen = new MenuScreen(game);
+            if (game.ButtonClicked(OkButton))
+            {
+                game.Debug.Close();
+                game.Screen = new MenuScreen(game);
+            }
             return;
         }
+        if (game.Debug.Paused) return;
         for (int i = _blasts.Count - 1; i >= 0; i--)
             if ((_blasts[i] = (_blasts[i].At, _blasts[i].Age + dt)).Age > Cfg.BombDelay + Layout.BlastFlashTime) _blasts.RemoveAt(i);
         foreach (var e in Session.Sim.Events)
@@ -40,7 +47,22 @@ public class GameScreen(Match3Game game) : IScreen
         var board = Session.Sim.Board;
         // Selection dies if the piece moved away or started animating.
         if (_sel is { } s && (board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
-        if (game.Clicked && BoardRect.Contains(game.Mouse.Position)) Click(new Cell((game.Mouse.Y - Top) / CellSize, (game.Mouse.X - Left) / CellSize));
+        if (game.Clicked && BoardRect.Contains(game.Mouse)) Click(new Cell((game.Mouse.Y - Top) / CellSize, (game.Mouse.X - Left) / CellSize));
+    }
+
+    // With the debug window open an error is logged and pauses the game instead of crashing it.
+    private void Tick(float dt)
+    {
+        try
+        {
+            Session.Tick(dt);
+            game.Log.Read(Session);
+        }
+        catch (Exception e) when (game.Debug.IsOpen)
+        {
+            game.Log.Error($"{e.GetType().Name}: {e.Message}");
+            game.Debug.SetPaused(true);
+        }
     }
 
     // Spec 8-10: select, swap with adjacent, otherwise reset.

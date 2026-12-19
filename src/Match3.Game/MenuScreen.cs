@@ -8,7 +8,7 @@ public class MenuScreen(Match3Game game) : IScreen
     private static readonly Rectangle PlayButton = Layout.CenterButton;
     public void Update(GameTime gameTime)
     {
-        if (game.ButtonClicked(PlayButton)) game.Screen = new GameScreen(game);
+        if (game.ButtonClicked(PlayButton)) game.Screen = new GameScreen(game, Random.Shared.Next());
     }
 
     public void Draw(SpriteBatch sb)

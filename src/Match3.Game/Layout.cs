@@ -37,5 +37,10 @@ public static class Layout
     public static readonly Color Destroyer = Color.White, Trail = new Color(255, 255, 255) * 0.35f, BlastFlash = new Color(255, 240, 200) * 0.8f;
     public const float DestroyerLength = 40, DestroyerWidth = 12, TrailLength = 120, BlastFlashTime = 0.2f;
 
+    // Debug window (F1): the game shrinks to the top left, the panel is right of it, the console goes below.
+    public const int DebugWindowWidth = 1200;
+    public static readonly Rectangle GameView = new(0, 0, WindowWidth, WindowHeight), DebugGameView = new(0, 0, WindowWidth * 2 / 3, WindowHeight * 2 / 3);
+    public const int DebugMargin = 20, DebugSpacing = 10, DebugSeedWidth = 160;
+
     public const float DeathPopScale = 1.2f, DeathPopPart = 0.3f;
 }
