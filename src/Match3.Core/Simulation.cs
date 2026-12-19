@@ -114,13 +114,13 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         if (groups.Count > 0)
         {
             _chain++;
-            var matched = new List<Cell>();
+            var matched = new List<(PieceColor?, List<Cell>)>();
             foreach (var group in groups)
             {
                 var cells = group.SelectMany(r => r.Cells).Distinct().ToList();
                 var (at, type) = Bonus(group, cells);
                 foreach (var cell in cells) Kill(cell); // the piece at the bonus cell dies too (and fires if it is a bonus)
-                matched.AddRange(cells);
+                matched.Add((Board[cells[0]]!.Color, cells));
                 if (type == null) continue;
                 Board[at] = new Piece(type, Board[at]!.Color);
                 Events.Add(new Created(at, type));

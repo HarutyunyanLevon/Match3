@@ -30,7 +30,7 @@ public class GameSession
     // Hard stop at 0: once over, the simulation is frozen mid-cascade.
     public void Tick(float dt)
     {
-        if (IsOver) return;
+        if (IsOver) { Sim.Events.Clear(); return; } // the last tick's events must not be read again
         TimeLeft = Math.Max(0, TimeLeft - dt);
         Sim.Tick(dt);
         foreach (var e in Sim.Events)
