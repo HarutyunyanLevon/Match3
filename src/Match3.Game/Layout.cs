@@ -40,10 +40,16 @@ public static class Layout
     // Debug window (F1): the game shrinks to the top left, the panel is right of it, the console goes below.
     public const int DebugWindowWidth = 1200;
     public static readonly Rectangle GameView = new(0, 0, WindowWidth, WindowHeight), DebugGameView = new(0, 0, WindowWidth * 2 / 3, WindowHeight * 2 / 3);
-    public const int DebugMargin = 20, DebugSpacing = 10, DebugSeedWidth = 160;
+    public const int DebugMargin = 20, DebugSpacing = 10, DebugSeedWidth = 160, DebugButtonPadding = 6;
     // Piece palette: rows of square slots, a row label on the left and the type id under each type.
     public const int PaletteTop = 130, PaletteLabelWidth = 90, PaletteSlot = 64, PaletteRowHeight = 100, PalettePerRow = 7;
-    public const int PaletteFont = 20, PaletteCaptionY = 12, PaletteBorder = 4;
+    public const int PaletteFont = 20, PaletteCaptionY = 12, PaletteBorder = 4, PaletteHintY = 30;
+    // Console: a row of filters, the scrolling list fills the rest of the window.
+    public const int ConsoleFilterSpacing = 24, ConsoleCheckSpacing = 6;
+    public const int ConsoleTokenLength = 3, ConsoleTokenWidth = 28; // a board token is 2 characters and a space
+    public const float ConsoleWheelScale = 0.5f; // pixels per wheel unit, a notch is 120 units
+    public static readonly Color ConsoleBackground = new(14, 14, 22);
+    public static readonly Color[] ConsoleColors = [Color.White, new(245, 210, 60), new(255, 100, 100)]; // indexed by (int)LogLevel
 
     public const float DeathPopScale = 1.2f, DeathPopPart = 0.3f;
 }
