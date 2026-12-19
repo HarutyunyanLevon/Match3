@@ -20,6 +20,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public Texture2D[] ShapeTextures { get; private set; } = null!;
     public IScreen Screen { get; set; } = null!;
     public Point Mouse { get; private set; } // in game space (800x900), also while the debug window shrinks the game
+    public Point WindowMouse => _mouse.Position;
     public bool Clicked { get; private set; }
     public GraphicsDeviceManager Graphics { get; }
     public DebugWindow Debug { get; }

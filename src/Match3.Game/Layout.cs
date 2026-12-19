@@ -41,6 +41,9 @@ public static class Layout
     public const int DebugWindowWidth = 1200;
     public static readonly Rectangle GameView = new(0, 0, WindowWidth, WindowHeight), DebugGameView = new(0, 0, WindowWidth * 2 / 3, WindowHeight * 2 / 3);
     public const int DebugMargin = 20, DebugSpacing = 10, DebugSeedWidth = 160;
+    // Piece palette: rows of square slots, a row label on the left and the type id under each type.
+    public const int PaletteTop = 130, PaletteLabelWidth = 90, PaletteSlot = 64, PaletteRowHeight = 100, PalettePerRow = 7;
+    public const int PaletteFont = 20, PaletteCaptionY = 12, PaletteBorder = 4;
 
     public const float DeathPopScale = 1.2f, DeathPopPart = 0.3f;
 }

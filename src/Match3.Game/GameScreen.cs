@@ -11,8 +11,9 @@ public class GameScreen(Match3Game game, int seed) : IScreen
     private static readonly Rectangle OkButton = Layout.OkButton;
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
 
-    private static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
-    public GameSession Session { get; } = new(Cfg, new Random(seed), PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
+    public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
+    public static readonly Dictionary<string, PieceType> Types = PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv"));
+    public GameSession Session { get; } = new(Cfg, new Random(seed), Types);
     private readonly List<(Cell At, float Age)> _blasts = []; // bomb flashes, spec 27
     private const int CellSize = Layout.CellSize;
     private int N => Session.Sim.Board.Size;
@@ -28,6 +29,7 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         _time += dt;
         if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(seed);
+        if (game.Debug.IsOpen) game.Debug.Update();
         if (!game.Debug.Paused) Tick(dt);
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
@@ -39,6 +41,14 @@ public class GameScreen(Match3Game game, int seed) : IScreen
             }
             return;
         }
+        Cell? clicked = game.Clicked && BoardRect.Contains(game.Mouse)
+            ? new Cell((game.Mouse.Y - Top) / CellSize, (game.Mouse.X - Left) / CellSize) : null;
+        if (game.Debug.Picked is { } pick)
+        {
+            _sel = null;
+            if (clicked is { } at) Place(at, pick.Type, pick.Type.Colored ? pick.Color : null);
+            clicked = null; // a placing click never selects or swaps
+        }
         if (game.Debug.Paused) return;
         for (int i = _blasts.Count - 1; i >= 0; i--)
             if ((_blasts[i] = (_blasts[i].At, _blasts[i].Age + dt)).Age > Cfg.BombDelay + Layout.BlastFlashTime) _blasts.RemoveAt(i);
@@ -47,7 +57,7 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         var board = Session.Sim.Board;
         // Selection dies if the piece moved away or started animating.
         if (_sel is { } s && (board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
-        if (game.Clicked && BoardRect.Contains(game.Mouse)) Click(new Cell((game.Mouse.Y - Top) / CellSize, (game.Mouse.X - Left) / CellSize));
+        if (clicked is { } cell) Click(cell);
     }
 
     // With the debug window open an error is logged and pauses the game instead of crashing it.
@@ -63,6 +73,18 @@ public class GameScreen(Match3Game game, int seed) : IScreen
             game.Log.Error($"{e.GetType().Name}: {e.Message}");
             game.Debug.SetPaused(true);
         }
+    }
+
+    private void Place(Cell cell, PieceType type, PieceColor? color)
+    {
+        string piece = color is { } c ? $"{c} {type.Id}" : type.Id, at = $"({cell.Row + 1},{cell.Col + 1})";
+        if (!Session.Sim.Place(cell, type, color))
+        {
+            game.Log.Warning($"Cannot place {piece} at {at}: the piece there is moving or dying");
+            return;
+        }
+        game.Log.Info($"Placed {piece} at {at}");
+        game.Log.Board(Session.Sim.Board);
     }
 
     // Spec 8-10: select, swap with adjacent, otherwise reset.
@@ -110,10 +132,7 @@ public class GameScreen(Match3Game game, int seed) : IScreen
             }
             if (_sel == new Cell(r, c) && layer == Layer.Main) size *= 1 + Layout.PulseAmount * MathF.Sin(_time * Layout.PulseSpeed);
             var center = new Vector2(Left + (c + offset.X + 0.5f) * CellSize, Top + (r + offset.Y + 0.5f) * CellSize);
-            var tex = game.ShapeTextures[p.Color is { } col ? (int)col : Layout.NeutralShape];
-            var tint = p.Color is { } k ? Layout.PieceColors[(int)k] : Layout.Neutral;
-            sb.Draw(tex, center, null, tint * alpha, 0, new Vector2(tex.Width / 2f), size / tex.Width, SpriteEffects.None, 0);
-            DrawMarker(sb, p.Type.Effect, center, size, alpha);
+            DrawPiece(sb, p.Type, p.Color, center, size, alpha);
         }
         // Spec 19-21: destroyers fly as bright bars with a trail.
         foreach (var d in Session.Sim.Destroyers)
@@ -143,6 +162,15 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
         game.DrawButton(OkButton, "Ok");
+    }
+
+    // Shape + tint + bonus marker; the debug palette draws its pictures with it too.
+    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1)
+    {
+        var tex = game.ShapeTextures[color is { } col ? (int)col : Layout.NeutralShape];
+        var tint = color is { } k ? Layout.PieceColors[(int)k] : Layout.Neutral;
+        sb.Draw(tex, center, null, tint * alpha, 0, new Vector2(tex.Width / 2f), size / tex.Width, SpriteEffects.None, 0);
+        DrawMarker(sb, type.Effect, center, size, alpha);
     }
 
     // Line = stripe along its direction, Bomb = ring.
