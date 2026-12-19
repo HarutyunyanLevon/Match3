@@ -203,10 +203,27 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         }
     }
 
-    // The one way a piece is destroyed: it starts dying, scores, and fires its effect (spec 19, 22, 27, 28).
+    // The cell a grid cell's piece is drawn in: its centre is inside. May be above the board; swapping pieces count by their grid cell.
+    Cell DrawnAt(Cell at) => Board[at] is { State: not PieceState.Swapping } p ? at with { Row = (int)MathF.Floor(at.Row + p.Offset.Y + 0.5f) } : at;
+
+    // Destroyers and blasts kill the piece drawn in the cell, which while falling belongs to a lower grid cell.
+    void Hit(Cell at)
+    {
+        if (!Board.InBounds(at)) return;
+        for (int r = 0; r < Board.Size; r++)
+        {
+            var from = new Cell(r, at.Col);
+            if (Board[from] is not { State: not PieceState.Dying } || DrawnAt(from) != at) continue;
+            Kill(from);
+            return;
+        }
+    }
+
+    // The one way a piece is destroyed: it starts dying where it is drawn, scores, and fires its effect from there (spec 19, 22, 27, 28).
     void Kill(Cell at)
     {
-        if (!Board.InBounds(at) || Board[at] is not { } p || p.State == PieceState.Dying) return;
+        if (Board[at] is not { } p || p.State == PieceState.Dying) return;
+        var drawn = DrawnAt(at);
         foreach (var s in _swaps.Where(s => s.A == at || s.B == at).ToList())
         {
             _swaps.Remove(s);
@@ -215,17 +232,17 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             other.Offset = Vector2.Zero;
             other.Progress = 0;
         }
+        if (p.State == PieceState.Swapping) p.Offset = Vector2.Zero;
         p.State = PieceState.Dying;
-        p.Offset = Vector2.Zero;
         p.Progress = p.Velocity = 0;
-        Events.Add(new Killed(at, _chain));
+        Events.Add(new Killed(drawn, _chain));
         var e = p.Type.Effect;
         if (e == Effect.None) return;
-        Events.Add(new Fired(at, e));
-        if (e == Effect.Bomb) _blasts.Add((at, 0));
+        Events.Add(new Fired(drawn, e));
+        if (e == Effect.Bomb) _blasts.Add((drawn, 0));
         else
             foreach (int d in new[] { -1, 1 })
-                _destroyers.Add(new Destroyer(at, e == Effect.LineH ? new(d, 0) : new(0, d)));
+                _destroyers.Add(new Destroyer(drawn, e == Effect.LineH ? new(d, 0) : new(0, d)));
     }
 
     void Blasts(float dt)
@@ -238,11 +255,11 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             int k = cfg.BombRadius;
             for (int r = -k; r <= k; r++)
                 for (int c = -k; c <= k; c++)
-                    Kill(new(at.Row + r, at.Col + c));
+                    Hit(new(at.Row + r, at.Col + c));
         }
     }
 
-    // Destroyers kill each cell when they reach its centre and vanish once past the edge (spec 20-22).
+    // Destroyers hit each cell when they reach its centre and vanish once past the edge (spec 20-22).
     void Flights(float dt)
     {
         foreach (var d in _destroyers.ToList())
@@ -253,7 +270,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             {
                 d.Done++;
                 at = new(d.From.Row + (int)d.Dir.Y * d.Done, d.From.Col + (int)d.Dir.X * d.Done);
-                Kill(at);
+                Hit(at);
             }
             if (!Board.InBounds(at)) _destroyers.Remove(d);
         }
