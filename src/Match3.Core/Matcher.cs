@@ -18,6 +18,23 @@ public static class Matcher
         return runs;
     }
 
+    // Runs sharing a cell (so the same colour) form one group, e.g. an L or T.
+    internal static List<List<Run>> Groups(List<Run> runs)
+    {
+        var groups = new List<List<Run>>();
+        foreach (var run in runs)
+        {
+            var g = new List<Run> { run };
+            foreach (var o in groups.Where(o => o.Any(x => x.Cells.Intersect(run.Cells).Any())).ToList())
+            {
+                g.AddRange(o);
+                groups.Remove(o);
+            }
+            groups.Add(g);
+        }
+        return groups;
+    }
+
     // First adjacent swap (right or down) that would create a match, or null if there is none.
     public static (Cell, Cell)? FindMove(Board board)
     {
