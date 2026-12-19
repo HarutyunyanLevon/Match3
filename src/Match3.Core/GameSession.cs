@@ -4,9 +4,11 @@ public class GameSession
 {
     public Simulation Sim { get; }
     public float TimeLeft { get; private set; }
-    public bool IsOver => TimeLeft <= 0;
+    public float Elapsed => _cfg.Duration - TimeLeft;
+    public bool IsOver => _ended || TimeLeft <= 0;
     public int Score { get; private set; }
     readonly GameConfig _cfg;
+    bool _ended;
 
     public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
         : this(cfg, NewSim(cfg, rng, types)) { }
@@ -26,8 +28,10 @@ public class GameSession
     }
 
     public bool TrySwap(Cell a, Cell b) => !IsOver && Sim.TrySwap(a, b);
+    public void DestroyAll() { if (!IsOver) Sim.DestroyAll(); }
+    public void End() => _ended = true; // TimeLeft stays, so Elapsed is still the time played
 
-    // Hard stop at 0: once over, the simulation is frozen mid-cascade.
+    // Hard stop at 0 or End: once over, the simulation is frozen mid-cascade.
     public void Tick(float dt)
     {
         if (IsOver) { Sim.Events.Clear(); return; } // the last tick's events must not be read again

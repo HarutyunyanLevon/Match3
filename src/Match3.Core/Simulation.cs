@@ -21,6 +21,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
     readonly List<Destroyer> _destroyers = [];
     public IReadOnlyList<Destroyer> Destroyers => _destroyers;
     readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
+    bool _destroyAll;
 
     public bool TrySwap(Cell a, Cell b)
     {
@@ -40,10 +41,14 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         return true;
     }
 
+    // Runs inside the next Tick, because only events of a Tick are scored and logged.
+    public void DestroyAll() => _destroyAll = true;
+
     public void Tick(float dt)
     {
         Events.Clear();
         _moved.Clear();
+        if (_destroyAll) KillAll();
         Deaths(dt);
         Blasts(dt);
         Flights(dt);
@@ -52,6 +57,15 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
         Swaps(dt);
         Matches();
+    }
+
+    void KillAll()
+    {
+        _destroyAll = false;
+        _chain = Math.Max(1, _chain);
+        for (int r = 0; r < Board.Size; r++)
+            for (int c = 0; c < Board.Size; c++)
+                Kill(new(r, c));
     }
 
     void Deaths(float dt)
@@ -129,15 +143,12 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         }
         else if (AllIdle())
         {
-            bool settled = _chain > 0;
             _chain = 0;
             if (Matcher.FindMove(Board) == null)
             {
                 Generator.Fill(Board, _rng, cfg.Colors, spawn);
                 Events.Add(new Reshuffled());
-                settled = true;
             }
-            if (settled) Events.Add(new Settled()); // after the reshuffle, so listeners see the final board
         }
     }
 

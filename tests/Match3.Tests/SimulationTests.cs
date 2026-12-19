@@ -397,7 +397,7 @@ public class SimulationTests
         Assert.True(s.Score >= TestBoards.Size * 10, $"score {s.Score}");
     }
 
-    // D1: swap/reshuffle/settled events, Place.
+    // D1: swap/reshuffle events, Place.
     static List<SimEvent> Collect(Simulation s, float seconds)
     {
         var events = new List<SimEvent>();
@@ -425,24 +425,100 @@ public class SimulationTests
     }
 
     [Fact]
-    public void DeadBoardEmitsReshuffledThenSettled()
+    public void DeadBoardEmitsReshuffledOnce()
     {
         var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
         var s = Sim(TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2));
         s.Tick(0.01f);
-        Assert.Equal([new Reshuffled(), new Settled()], s.Events);
+        Assert.Equal([new Reshuffled()], s.Events);
         s.Tick(0.01f);
         Assert.Empty(s.Events);
     }
 
+    // D7: DestroyAll.
+    static int CountKilled(Simulation s) => s.Events.OfType<Killed>().Count();
+
+    // Every piece is dying now, and the board refills and comes to rest with nothing left in flight.
+    static void AssertAllDyingThenRefills(Simulation s)
+    {
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
+                Assert.Equal(PieceState.Dying, s.Board[r, c]!.State);
+        Settle(s);
+        Run(s, 3f); // longer than any late cascade
+        Assert.True(AllIdle(s.Board));
+        Assert.Empty(s.Destroyers);
+        Assert.Empty(Matcher.FindRuns(s.Board));
+    }
+
     [Fact]
-    public void SettledFiresOnceWhenTheCascadeEnds()
+    public void DestroyAllWaitsForTheTickThenKillsAllAndFiresBonuses()
+    {
+        var b = TestBoards.Full();
+        b[3, 3] = new Piece(TestBoards.Bomb, PieceColor.Red);
+        b[6, 6] = new Piece(TestBoards.LineH, PieceColor.Blue);
+        var s = Sim(b);
+        s.DestroyAll();
+        Assert.True(AllIdle(b));
+        s.Tick(0.01f);
+        Assert.Equal(64, CountKilled(s));
+        Assert.All(s.Events.OfType<Killed>(), k => Assert.Equal(1, k.Chain));
+        Assert.Equal([new Fired(new(3, 3), Effect.Bomb), new Fired(new(6, 6), Effect.LineH)], s.Events.OfType<Fired>());
+        Assert.Equal(2, s.Destroyers.Count);
+        AssertAllDyingThenRefills(s);
+    }
+
+    [Fact]
+    public void DestroyAllMidSwap()
+    {
+        var s = Sim(TestBoards.Full("RRG", "BBR"));
+        s.TrySwap(new(0, 2), new(1, 2));
+        Run(s, Cfg.SwapTime / 2);
+        s.DestroyAll();
+        s.Tick(0.01f);
+        Assert.Equal(64, CountKilled(s));
+        AssertAllDyingThenRefills(s);
+    }
+
+    [Fact]
+    public void DestroyAllMidFall()
+    {
+        var b = TestBoards.Full("", "", "", "", "", "", "", "RRR");
+        var s = Sim(b);
+        Run(s, Cfg.DeathTime + 0.05f);
+        Assert.Equal(PieceState.Falling, b[7, 0]!.State);
+        s.DestroyAll();
+        s.Tick(0.01f);
+        Assert.Equal(64, CountKilled(s));
+        AssertAllDyingThenRefills(s);
+    }
+
+    [Fact]
+    public void DestroyAllWithBombAndDestroyersInFlightSkipsDyingPieces()
+    {
+        var b = TestBoards.Full("RRR");
+        b[0, 0] = new Piece(TestBoards.Bomb, PieceColor.Red);
+        b[0, 1] = new Piece(TestBoards.LineV, PieceColor.Red);
+        var s = Sim(b);
+        s.Tick(0.01f);
+        s.DestroyAll();
+        s.Tick(0.01f);
+        Assert.NotEmpty(s.Destroyers);
+        Assert.Equal(61, CountKilled(s)); // the matched three were dying already
+        AssertAllDyingThenRefills(s);
+    }
+
+    [Fact]
+    public void DestroyAllUsesTheCurrentChainAndTheCascadeContinuesIt()
     {
         var s = Sim(TestBoards.Full("RRR"));
-        for (int i = 0; i < 1000 && !s.Events.OfType<Settled>().Any(); i++) s.Tick(0.01f);
-        Assert.Single(s.Events.OfType<Settled>());
-        Assert.True(AllIdle(s.Board));
-        Assert.Empty(Collect(s, 0.1f));
+        s.Tick(0.01f); // x1
+        for (int c = 0; c < 3; c++) s.Place(new(7, c), TestBoards.Gem, PieceColor.Blue);
+        s.Tick(0.01f); // x2
+        s.DestroyAll();
+        s.Tick(0.01f);
+        Assert.All(s.Events.OfType<Killed>(), k => Assert.Equal(2, k.Chain));
+        Assert.Equal(3, Collect(s, 3f).OfType<Matched>().First().Chain);
     }
 
     [Fact]

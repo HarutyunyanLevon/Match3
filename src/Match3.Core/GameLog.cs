@@ -6,14 +6,20 @@ public enum LogLevel { Info, Warning, Error }
 
 public enum LogFlag { None, Board, Swaps, Matches, Bonuses }
 
-public record LogEntry(LogLevel Level, LogFlag Flag, string Text);
+// Time = game seconds.
+public record LogEntry(float Time, LogLevel Level, LogFlag Flag, string Text)
+{
+    public string Prefix => FormattableString.Invariant($"[{Time:0.00}] {Level}:");
+    public string Line => Prefix + (Flag == LogFlag.Board ? "\n" : " ") + Text; // board rows start on their own line
+}
 
-// Text log of a game for the debug console. Filters hide entries, they never delete them.
+// Text log of a whole game for the debug console. Filters hide entries, they never delete them.
 public class GameLog
 {
-    public const int MaxEntries = 500;
+    public const int MaxVisible = 500;
 
-    readonly Queue<LogEntry> _entries = [];
+    readonly List<LogEntry> _entries = [];
+    float _time; // game time of the last Read
     readonly HashSet<LogLevel> _levels = [.. Enum.GetValues<LogLevel>()];
     readonly HashSet<LogFlag> _flags = [.. Enum.GetValues<LogFlag>()];
 
@@ -21,19 +27,35 @@ public class GameLog
     public IReadOnlySet<LogLevel> Levels => _levels;
     public IReadOnlySet<LogFlag> Flags => _flags;
     public IEnumerable<LogEntry> Visible =>
-        _entries.Where(e => _levels.Contains(e.Level) && (e.Flag == LogFlag.None || _flags.Contains(e.Flag)));
+        _entries.Where(e => _levels.Contains(e.Level) && (e.Flag == LogFlag.None || _flags.Contains(e.Flag))).TakeLast(MaxVisible);
 
     public void Show(LogLevel level, bool on) { if (on ? _levels.Add(level) : _levels.Remove(level)) Version++; }
     public void Show(LogFlag flag, bool on) { if (on ? _flags.Add(flag) : _flags.Remove(flag)) Version++; }
 
-    public void Info(string text, LogFlag flag = LogFlag.None) => Add(new(LogLevel.Info, flag, text));
-    public void Warning(string text, LogFlag flag = LogFlag.None) => Add(new(LogLevel.Warning, flag, text));
-    public void Error(string text, LogFlag flag = LogFlag.None) => Add(new(LogLevel.Error, flag, text));
+    public void Info(string text, LogFlag flag = LogFlag.None) => Add(LogLevel.Info, flag, text);
+    public void Warning(string text, LogFlag flag = LogFlag.None) => Add(LogLevel.Warning, flag, text);
+    public void Error(string text, LogFlag flag = LogFlag.None) => Add(LogLevel.Error, flag, text);
     public void Board(Board board) => Info(BoardText(board), LogFlag.Board);
+
+    public void Clear()
+    {
+        _entries.Clear();
+        _time = 0;
+        Version++;
+    }
+
+    // The whole log for a file, ignoring the filters.
+    public string Export(GameSession session, int seed) => string.Join('\n', [
+        FormattableString.Invariant($"Seed: {seed}"),
+        FormattableString.Invariant($"Score: {session.Score}"),
+        FormattableString.Invariant($"Time left: {session.TimeLeft:0.00}"),
+        "Board:", BoardText(session.Sim.Board), "",
+        .. _entries.Select(e => e.Line), ""]);
 
     // Logs the events of the last tick: call once after each session.Tick.
     public void Read(GameSession session)
     {
+        _time = session.Elapsed;
         foreach (var e in session.Sim.Events)
             switch (e)
             {
@@ -46,14 +68,12 @@ public class GameLog
                 case Created c: Info($"Created {c.Type.Effect} at {At(c.Cell)}", LogFlag.Bonuses); break;
                 case Fired f: Info($"Fired {f.Effect} at {At(f.Cell)}", LogFlag.Bonuses); break;
                 case Reshuffled: Warning("No moves left: board reshuffled"); break;
-                case Settled: Board(session.Sim.Board); break;
             }
     }
 
-    void Add(LogEntry entry)
+    void Add(LogLevel level, LogFlag flag, string text)
     {
-        _entries.Enqueue(entry);
-        if (_entries.Count > MaxEntries) _entries.Dequeue();
+        _entries.Add(new(_time, level, flag, text));
         Version++;
     }
 

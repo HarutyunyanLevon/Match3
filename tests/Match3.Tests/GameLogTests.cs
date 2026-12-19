@@ -1,3 +1,4 @@
+using System.Globalization;
 using Match3.Core;
 
 namespace Match3.Tests;
@@ -14,7 +15,8 @@ public class GameLogTests
         return log;
     }
 
-    static LogEntry Info(LogFlag flag, string text) => new(LogLevel.Info, flag, text);
+    static LogEntry Info(LogFlag flag, string text) => new(0, LogLevel.Info, flag, text);
+    static IEnumerable<LogEntry> Entries(GameLog log) => log.Visible.Select(e => e with { Time = 0 }); // for tests of the texts only
 
     [Fact]
     public void SwapAndMatchLines()
@@ -23,7 +25,7 @@ public class GameLogTests
         s.TrySwap(new(0, 2), new(1, 2));
         Assert.Equal(
             [Info(LogFlag.Swaps, "Swapped (1,3) with (2,3)"), Info(LogFlag.Matches, "Matched Red x1: (1,1) (1,2) (1,3)")],
-            Play(s, Cfg.SwapTime + 0.02f).Visible); // Killed adds no line
+            Entries(Play(s, Cfg.SwapTime + 0.02f))); // Killed adds no line
     }
 
     [Fact]
@@ -31,13 +33,13 @@ public class GameLogTests
     {
         var s = Session(TestBoards.Full("RGB"));
         s.TrySwap(new(0, 0), new(0, 1));
-        Assert.Equal([Info(LogFlag.Swaps, "Swapped back (1,1) with (1,2): no match")], Play(s, 0.5f).Visible);
+        Assert.Equal([Info(LogFlag.Swaps, "Swapped back (1,1) with (1,2): no match")], Entries(Play(s, 0.5f)));
     }
 
     [Fact]
     public void GroupsMatchedTogetherGetALineEach()
     {
-        var lines = Play(Session(TestBoards.Full("RRR", "", "BBB")), 0.01f).Visible.ToList();
+        var lines = Entries(Play(Session(TestBoards.Full("RRR", "", "BBB")), 0.01f)).ToList();
         Assert.Contains(Info(LogFlag.Matches, "Matched Red x1: (1,1) (1,2) (1,3)"), lines);
         Assert.Contains(Info(LogFlag.Matches, "Matched Blue x1: (3,1) (3,2) (3,3)"), lines);
     }
@@ -46,22 +48,19 @@ public class GameLogTests
     public void BonusLines()
     {
         var created = Play(Session(TestBoards.Full("RRRR")), 0.01f);
-        Assert.Contains(Info(LogFlag.Bonuses, "Created LineV at (1,1)"), created.Visible);
+        Assert.Contains(Info(LogFlag.Bonuses, "Created LineV at (1,1)"), Entries(created));
 
         var b = TestBoards.Full("RRR");
         b[0, 1] = new Piece(TestBoards.Bomb, PieceColor.Red);
-        Assert.Contains(Info(LogFlag.Bonuses, "Fired Bomb at (1,2)"), Play(Session(b), 0.01f).Visible);
+        Assert.Contains(Info(LogFlag.Bonuses, "Fired Bomb at (1,2)"), Entries(Play(Session(b), 0.01f)));
     }
 
     [Fact]
-    public void ReshuffleWarnsThenLogsTheBoard()
+    public void ReshuffleWarns()
     {
         var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
         var s = Session(TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2));
-        var log = Play(s, 0.01f);
-        var board = new GameLog();
-        board.Board(s.Sim.Board);
-        Assert.Equal([new(LogLevel.Warning, LogFlag.None, "No moves left: board reshuffled"), board.Visible.Single()], log.Visible);
+        Assert.Equal([new(0, LogLevel.Warning, LogFlag.None, "No moves left: board reshuffled")], Entries(Play(s, 0.01f)));
     }
 
     [Fact]
@@ -129,12 +128,74 @@ public class GameLogTests
     }
 
     [Fact]
-    public void KeepsTheLast500()
+    public void ShowsTheLast500VisibleButKeepsAll()
     {
         var log = new GameLog();
+        log.Warning("old");
         for (int i = 0; i < 501; i++) log.Info($"{i}");
         Assert.Equal(500, log.Visible.Count());
         Assert.Equal("1", log.Visible.First().Text);
         Assert.Equal("500", log.Visible.Last().Text);
+        log.Show(LogLevel.Info, false);
+        Assert.Equal("old", log.Visible.Single().Text);
+    }
+
+    [Fact]
+    public void EntriesCarryTheGameTime()
+    {
+        var s = Session(TestBoards.Full("RRR"));
+        var log = new GameLog();
+        log.Info("start");
+        s.Tick(0.25f);
+        log.Read(s);
+        log.Warning("between ticks");
+        Assert.Equal([0f, 0.25f, 0.25f], log.Visible.Select(e => e.Time));
+    }
+
+    [Fact]
+    public void LineHasTimeAndLevelInAnyCulture()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("de-DE"); // decimal comma
+        try
+        {
+            Assert.Equal("[12.35] Warning: text", new LogEntry(12.35f, LogLevel.Warning, LogFlag.None, "text").Line);
+            Assert.Equal("[0.00] Info:\nR  G \nB  Y ", new LogEntry(0, LogLevel.Info, LogFlag.Board, "R  G \nB  Y ").Line);
+        }
+        finally { CultureInfo.CurrentCulture = culture; }
+    }
+
+    [Fact]
+    public void ClearEmptiesTheLogAndResetsItsTime()
+    {
+        var log = Play(Session(TestBoards.Full("RRR")), 0.1f);
+        int version = log.Version;
+        log.Clear();
+        Assert.Empty(log.Visible);
+        Assert.True(log.Version > version);
+        log.Info("new");
+        Assert.Equal(0, log.Visible.Single().Time);
+    }
+
+    [Fact]
+    public void ExportHasHeaderBoardAndEveryEntryIgnoringFilters()
+    {
+        var s = Session(TestBoards.Full("RRR"));
+        var log = new GameLog();
+        log.Board(s.Sim.Board);
+        string start = log.Visible.Single().Text;
+        s.Tick(0.25f);
+        log.Read(s);
+        for (int i = 0; i < 600; i++) log.Info($"{i}");
+        foreach (var level in Enum.GetValues<LogLevel>()) log.Show(level, false);
+        foreach (var flag in Enum.GetValues<LogFlag>()) log.Show(flag, false);
+        Assert.Empty(log.Visible);
+
+        var now = new GameLog();
+        now.Board(s.Sim.Board);
+        string expected = $"Seed: -7\nScore: 30\nTime left: 59.75\nBoard:\n{now.Visible.Single().Text}\n\n"
+            + $"[0.00] Info:\n{start}\n[0.25] Info: Matched Red x1: (1,1) (1,2) (1,3)\n"
+            + string.Concat(Enumerable.Range(0, 600).Select(i => $"[0.25] Info: {i}\n"));
+        Assert.Equal(expected, log.Export(s, -7));
     }
 }
