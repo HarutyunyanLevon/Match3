@@ -16,9 +16,8 @@ Status: `spec-version` complete: spec 1–28 on the rewritten architecture. Arch
 
 | Branch | Meaning |
 |--------|---------|
-| `spec-version` | Spec only: **every requirement below met** (1–28). Baseline submission, frozen except for bug fixes. Was `day1`. Tag `day1-end` = first cut (spec 1–14, old architecture). |
+| `spec-version` | Spec only: **every requirement below met** (1–28). Baseline submission and default branch, frozen except for bug fixes. Was `day1`. Tag `day1-end` = first cut (spec 1–14, old architecture). |
 | `extra` | All extras, on top of `spec-version`; bug fixes are merged in from it. Replaces the planned `day2` … `day7`. |
-| `main` | Follows `extra`. |
 
 Rule: never break the requirements on `extra`. Extras must not change the spec's behaviour (e.g. the 60 s timer, bonus rules) unless behind an option.
 
@@ -96,7 +95,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Screens/UI**: small hand-rolled screen system (Menu, Game, Game Over overlay); UI library only on `extra`, C# only (no native ImGui): Myra, for the debug window.
 - **Randomness**: one seeded RNG injected into Core.
 - **Assets**: no MGCB content pipeline. Raw PNG/WAV/TTF copied to output, loaded with `Texture2D.FromFile` / `SoundEffect.FromFile`; text via FontStashSharp. Music = looping SoundEffectInstance.
-- **GitHub layout**: `main` = `extra` (latest); `spec-version` is the spec-only baseline. README explains branches and build/run.
+- **GitHub layout**: only two branches, no `main`: `spec-version` (default) is the spec-only game, `extra` is built on top. README explains branches and build/run.
 - **Config**: gameplay values (timer, scoring, timings, speeds, colour count) in `Assets/config.json` → `GameConfig` record with defaults, injected into Core; layout/visual values (window, cell size, HUD, colours) as named C# constants in Game. No magic numbers.
 - **Cell layers**: each cell has 3 layers: Bottom, Main, Cover. Layers are for drawing and click hit-testing: a click hits only the top-most non-empty layer, never passes through. Gameplay then asks that piece's behaviours (matchable, fallable, ...). Cross-layer rules (e.g. a cover locking the main piece) are deferred; day1 only fills Main.
 - **Piece types**: data-driven. `Assets/pieces.csv`, one row per type with behaviour flag columns (layer, matchable, fallable, swappable, clickable, damageable, hp, ...) → `PieceType`. A piece = `{ Type, Color?, State, Offset, Hp, Progress }`. Stay abstract; no box-specific code yet.
@@ -104,7 +103,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Animation**: Core exposes per-piece animation progress (0..1); the view applies easing (swap ease-in-out, dying pop then shrink+fade, accelerating fall). Values from config.
 - **Simulation structure**: one `Simulation` with small phase methods (swaps, deaths, gravity, falls, matches) and a per-tick event list (Matched, Destroyed, Landed); score/sound read events.
 - **Working style**: plan doc first, Levon approves it, then one step at a time (fresh subagent each), commit per step, keep code minimal.
-- **Git flow** (changed 2026-12-19): `spec-version` → merged into `extra` → `main` fast-forwards to `extra`.
+- **Git flow** (changed 2026-12-19): `spec-version` → merged into `extra`. Never the other way.
 
 ## Working rules
 
