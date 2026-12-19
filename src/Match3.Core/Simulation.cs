@@ -23,7 +23,7 @@ public class Simulation
         (Board, _rng, _cfg, _spawn) = (board, rng, cfg, types["gem"]);
         _falling = new(board, rng, cfg, _spawn, Events);
         _swaps = new(board, cfg, Events);
-        _bonuses = new(board, cfg, types, Hit);
+        _bonuses = new(board, cfg, types, Events, Hit);
     }
 
     public bool TrySwap(Cell a, Cell b) => _swaps.TryStart(a, b);

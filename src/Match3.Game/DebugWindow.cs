@@ -162,7 +162,7 @@ public class DebugWindow(Match3Game game)
         border.Inflate(Layout.PaletteBorder, Layout.PaletteBorder);
         if (picked) game.Batch.Draw(game.Pixel, border, Layout.Text);
         game.Batch.Draw(game.Pixel, slot, picked ? Layout.CellSelected : Layout.CellLight);
-        screen.DrawPiece(game.Batch, type, color, slot.Center.ToVector2(), slot.Width - 2 * Layout.PiecePadding);
+        screen.View.DrawPiece(game.Batch, type, color, slot.Center.ToVector2(), slot.Width - 2 * Layout.PiecePadding);
     }
 
     // The i-th palette square (window pixels) of a group that starts at `row` and wraps.

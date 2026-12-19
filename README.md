@@ -67,14 +67,14 @@ Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. P
 | 5 | Five coloured shapes | `PieceColor.cs`, `Shapes.cs` |
 | 6 | Random placement (no ready matches, at least one move) | `Generator.cs`, `GeneratorTests` |
 | 7 | 3+ in a row disappear, fall, refill from above | `Matcher.cs`, `Simulation.cs`, `MatcherTests`, `SimulationTests` |
-| 8–9 | Click selects, selected piece pulses | `GameScreen.cs` |
+| 8–9 | Click selects, selected piece pulses | `GameScreen.cs`, `BoardView.cs` |
 | 10 | Adjacent swap, non-adjacent resets, no match swaps back | `GameScreen.cs`, `Simulation.TrySwap`, `SimulationTests` |
-| 11 | All movement animated | `Simulation.cs` (offsets), `GameScreen.cs` |
+| 11 | All movement animated | `Simulation.cs` (offsets), `BoardView.cs` |
 | 12 | Score per destroyed element, shown | `GameSession.cs` (from `Killed` events), `GameScreen.cs`, `GameSessionTests` |
 | 13 | 60 s timer, shown, hard stop | `GameSession.cs`, `GameSessionTests` |
 | 14 | Game Over with Ok → Main Menu | `GameScreen.cs` |
 | 15–18 | Exactly 4 → Line on the moved piece's cell, same colour, perpendicular | `Simulation.Bonus`, `SwapCreatesBonusOnTheMovedCell`, `CascadeCreatesBonus` |
-| 19–21 | Line fires two Destroyers to the edges, destroying what they pass, animated | `Simulation.Kill`/`Flights`, `Destroyer.cs`, `GameScreen.cs`, `MatchedLineKillsItsLineOverTime` |
+| 19–21 | Line fires two Destroyers to the edges, destroying what they pass, animated | `Simulation.Kill`/`Flights`, `Destroyer.cs`, `BoardView.cs`, `MatchedLineKillsItsLineOverTime` |
 | 22 | Destroyer triggers bonuses it passes | `Simulation.Kill`, `DestroyerTriggersBombItPasses` |
 | 23–24, 26 | 5+ → Bomb on the moved piece's cell, same colour | `Simulation.Bonus`, `SwapCreatesBonusOnTheMovedCell` |
 | 25 | H x V crossing → Bomb at the crossing | `Simulation.Bonus`, `CascadeCreatesBonus` |

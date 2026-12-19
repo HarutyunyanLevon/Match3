@@ -444,6 +444,27 @@ public class SimulationTests
     }
 
     [Fact]
+    public void ExplodedFiresOnceWhenTheBlastHits()
+    {
+        var b = WithBonus(TestBoards.Full("", "", "", "RRR"), TestBoards.Bomb, 3, 1);
+        Piece near = b[4, 2]!;
+        var s = Sim(b);
+        float now = 0, fired = -1;
+        var exploded = new List<(Cell At, float Time)>();
+        for (int i = 0; i < 100; i++)
+        {
+            s.Tick(0.01f);
+            now += 0.01f;
+            if (s.Events.Contains(new Fired(new(3, 1), Effect.Bomb))) fired = now;
+            foreach (var e in s.Events.OfType<Exploded>()) exploded.Add((e.Cell, now));
+            Assert.Equal(exploded.Count > 0, near.State == PieceState.Dying || !TestBoards.Contains(b, near));
+        }
+        var (at, time) = Assert.Single(exploded);
+        Assert.Equal(new Cell(3, 1), at);
+        Assert.InRange(time - fired, Cfg.BombDelay - 0.001f, Cfg.BombDelay + 0.011f); // within a tick
+    }
+
+    [Fact]
     public void BombBlastTriggersLineInside()
     {
         var b = WithBonus(WithBonus(TestBoards.Full("", "", "", "RRR"), TestBoards.Bomb, 3, 1), TestBoards.LineV, 4, 1);

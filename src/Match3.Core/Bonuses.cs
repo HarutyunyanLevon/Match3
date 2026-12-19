@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Match3.Core;
 
 // Which bonus a match creates, and what fired bonuses do: bomb delays and destroyer flight. hit destroys the piece drawn in a cell.
-class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, Action<Cell> hit)
+class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, List<SimEvent> events, Action<Cell> hit)
 {
     readonly List<Destroyer> _destroyers = [];
     readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
@@ -45,6 +45,7 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
             var (at, t) = _blasts[i];
             if ((t += dt) < cfg.BombDelay) { _blasts[i] = (at, t); continue; }
             _blasts.RemoveAt(i);
+            events.Add(new Exploded(at));
             int k = cfg.BombRadius;
             for (int r = -k; r <= k; r++)
                 for (int c = -k; c <= k; c++)
