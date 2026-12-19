@@ -54,6 +54,7 @@ public static class Layout
     // Console: a row of filters, the scrolling list fills the rest of the window.
     public const int ConsoleFilterSpacing = 24, ConsoleCheckSpacing = 6;
     public const int ConsoleTokenLength = 3, ConsoleTokenWidth = 28; // a board token is 2 characters and a space
+    public const string LogFolder = "logs", LogTimeFormat = "yyyy-MM-dd-HHmmss"; // saved logs, next to the game
     public const float ConsoleWheelScale = 0.5f; // pixels per wheel unit, a notch is 120 units
     public static readonly Color ConsoleBackground = new(14, 14, 22);
     public static readonly Color[] ConsoleColors = [Color.White, new(245, 210, 60), new(255, 100, 100)]; // indexed by (int)LogLevel

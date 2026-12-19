@@ -37,10 +37,11 @@ public class GameLog
     public void Error(string text, LogFlag flag = LogFlag.None) => Add(LogLevel.Error, flag, text);
     public void Board(Board board) => Info(BoardText(board), LogFlag.Board);
 
-    public void Clear()
+    // A new game starts at time 0; clearing in the middle of a game keeps its time.
+    public void Clear(float time = 0)
     {
         _entries.Clear();
-        _time = 0;
+        _time = time;
         Version++;
     }
 

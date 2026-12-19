@@ -175,6 +175,9 @@ public class GameLogTests
         Assert.True(log.Version > version);
         log.Info("new");
         Assert.Equal(0, log.Visible.Single().Time);
+        log.Clear(12.35f); // in the middle of a game
+        log.Info("later");
+        Assert.Equal(12.35f, log.Visible.Single().Time);
     }
 
     [Fact]

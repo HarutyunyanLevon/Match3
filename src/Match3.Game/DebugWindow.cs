@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Match3.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -14,6 +15,7 @@ public class DebugWindow(Match3Game game)
 {
     private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, Label SpeedText, Label FpsText, VerticalStackPanel Lines, ScrollViewer Scroll);
     private Ui? _ui; // created on the first F1
+    private GameScreen Current => (GameScreen)game.Screen; // the window is only open on the Game Screen
     public bool IsOpen { get; private set; }
     public bool Paused { get; private set; }
     public (PieceType Type, PieceColor Color)? Picked { get; private set; } // board clicks place this piece
@@ -34,6 +36,7 @@ public class DebugWindow(Match3Game game)
         ("Space", "pause / resume"),
         (".", "one step while paused"),
         ("E", "end the game"),
+        ("Right-click", "pick the type and colour of a board piece"),
         ("Esc", "stop placing"),
     ];
 
@@ -89,14 +92,17 @@ public class DebugWindow(Match3Game game)
         if (game.KeyPressed(Keys.Escape)) Picked = null;
         // Only the seed field takes the keyboard focus; Myra buttons never do, so Space cannot click one as well.
         if (ui.Desktop.FocusedKeyboardWidget == null) Hotkeys();
-        else if (game.KeyPressed(Keys.Enter) || game.Clicked && !ui.Seed.ContainsGlobalPoint(game.WindowMouse))
+        else if (game.KeyPressed(Keys.Enter) || (game.Clicked || game.RightClicked) && !ui.Seed.ContainsGlobalPoint(game.WindowMouse))
             ui.Desktop.FocusedKeyboardWidget = null;
         if (!game.Clicked) return;
         for (int i = 0; i < Types.Length; i++)
-            if (Slot(0, i).Contains(game.WindowMouse)) Picked = (Types[i], Picked?.Color ?? default);
+            if (Slot(0, i).Contains(game.WindowMouse)) Pick(Types[i], null);
         for (int i = 0; i < GameScreen.Cfg.Colors; i++)
             if (Slot(ColorRow, i).Contains(game.WindowMouse)) Picked = (Picked?.Type ?? Types[0], (PieceColor)i);
     }
+
+    // A type without a colour keeps the picked colour, for the next type that has one.
+    public void Pick(PieceType type, PieceColor? color) => Picked = (type, color ?? Picked?.Color ?? default);
 
     private void Hotkeys()
     {
@@ -104,14 +110,14 @@ public class DebugWindow(Match3Game game)
             if (game.KeyPressed(Keys.D1 + i) || game.KeyPressed(Keys.NumPad1 + i)) SetSpeed(i);
         if (game.KeyPressed(Keys.Space)) SetPaused(!Paused);
         _step = game.KeyPressed(Keys.OemPeriod) || game.KeyPressed(Keys.Decimal);
-        if (game.KeyPressed(Keys.E)) ((GameScreen)game.Screen).Session.End();
+        if (game.KeyPressed(Keys.E)) Current.Session.End();
     }
 
     public void Render()
     {
         CountFrame();
         game.Batch.Begin();
-        DrawPalette((GameScreen)game.Screen); // the window is only open on the Game Screen
+        DrawPalette(Current);
         game.Batch.End();
         if (_shownVersion != game.Log.Version) UpdateConsole(_ui!.Value);
         _ui!.Value.Desktop.Render();
@@ -174,24 +180,19 @@ public class DebugWindow(Match3Game game)
     {
         MyraEnvironment.Game = game;
         var seed = new TextBox { Width = Layout.DebugSeedWidth, VerticalAlignment = VerticalAlignment.Center };
-        var generate = new Button { Content = new Label { Text = "Generate" }, Padding = new Thickness(Layout.DebugButtonPadding) };
-        generate.Click += (_, _) => Generate(seed);
-        var pauseText = new Label { Text = "Pause" };
-        var pause = new Button { Content = pauseText, Padding = new Thickness(Layout.DebugButtonPadding) };
-        pause.Click += (_, _) => SetPaused(!Paused);
+        var pause = BuildButton("Pause", () => SetPaused(!Paused));
         var speedText = new Label { SupportsCommands = false, Text = "Speed: 1", VerticalAlignment = VerticalAlignment.Center };
         var fpsText = new Label { VerticalAlignment = VerticalAlignment.Center };
         var shortcuts = BuildShortcuts();
-        var info = new Button { Content = new Label { Text = "Info" }, Padding = new Thickness(Layout.DebugButtonPadding) };
-        info.Click += (_, _) => shortcuts.Visible = !shortcuts.Visible;
 
         var seedRow = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
         seedRow.Widgets.Add(new Label { Text = "Seed", VerticalAlignment = VerticalAlignment.Center });
         seedRow.Widgets.Add(seed);
-        seedRow.Widgets.Add(generate);
+        seedRow.Widgets.Add(BuildButton("Generate", () => Generate(seed)));
         seedRow.Widgets.Add(fpsText);
         var timeRow = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
-        timeRow.Widgets.Add(info);
+        timeRow.Widgets.Add(BuildButton("Shortcuts", () => shortcuts.Visible = !shortcuts.Visible));
+        timeRow.Widgets.Add(BuildButton("Destroy everything", DestroyAll));
         timeRow.Widgets.Add(pause);
         timeRow.Widgets.Add(speedText);
         var panel = new VerticalStackPanel
@@ -216,13 +217,24 @@ public class DebugWindow(Match3Game game)
             Top = Layout.DebugGameView.Bottom, Height = Layout.WindowHeight - Layout.DebugGameView.Bottom,
             Padding = new Thickness(Layout.DebugSpacing), Spacing = Layout.DebugSpacing,
         };
-        console.Widgets.Add(BuildFilters());
+        var filters = BuildFilters();
+        filters.Widgets.Add(BuildButton("Print board", () => game.Log.Board(Current.Session.Sim.Board)));
+        filters.Widgets.Add(BuildButton("Clear log", () => game.Log.Clear(Current.Session.Elapsed)));
+        filters.Widgets.Add(BuildButton("Save log", SaveLog));
+        console.Widgets.Add(filters);
         console.Widgets.Add(scroll);
         root.Widgets.Add(console);
-        return new(new Desktop { Root = root }, seed, pauseText, speedText, fpsText, lines, scroll);
+        return new(new Desktop { Root = root }, seed, (Label)pause.Content, speedText, fpsText, lines, scroll);
     }
 
-    // Hidden until Info is clicked; sits at the bottom of the panel, between the palette and the console.
+    private static Button BuildButton(string text, Action click)
+    {
+        var button = new Button { Content = new Label { Text = text }, Padding = new Thickness(Layout.DebugButtonPadding) };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    // Hidden until Shortcuts is clicked; sits at the bottom of the panel, between the palette and the console.
     private static HorizontalStackPanel BuildShortcuts()
     {
         var list = new HorizontalStackPanel
@@ -242,7 +254,7 @@ public class DebugWindow(Match3Game game)
         var row = new HorizontalStackPanel { Spacing = Layout.ConsoleFilterSpacing };
         void Add(string text, bool on, Action<bool> show)
         {
-            var check = new CheckButton { Content = new Label { Text = text }, IsChecked = on, CheckContentSpacing = Layout.ConsoleCheckSpacing };
+            var check = new CheckButton { Content = new Label { Text = text }, IsChecked = on, CheckContentSpacing = Layout.ConsoleCheckSpacing, VerticalAlignment = VerticalAlignment.Center };
             check.IsCheckedChanged += (_, _) => show(check.IsChecked);
             row.Widgets.Add(check);
         }
@@ -259,7 +271,7 @@ public class DebugWindow(Match3Game game)
     }
 
     // Makes the lines match the log, touching only those that changed. Follows the newest line
-    // if it was in view, otherwise the line at the top of the view stays where it is.
+    // if it was in view or nothing that was is left, otherwise the line at the top of the view stays where it is.
     private void UpdateConsole(Ui ui)
     {
         _shownVersion = game.Log.Version;
@@ -283,7 +295,7 @@ public class DebugWindow(Match3Game game)
 
         var anchor = reading.Find(r => visible.Contains(r.Row.Tag));
         if (anchor.Row != null) y += anchor.Row.ContainerBounds.Top - anchor.Y;
-        ScrollTo(ui.Scroll, atBottom ? int.MaxValue : y);
+        ScrollTo(ui.Scroll, atBottom || anchor.Row == null ? int.MaxValue : y);
     }
 
     private static void ScrollTo(ScrollViewer scroll, int y) => scroll.ScrollPosition = new(0, Math.Clamp(y, 0, scroll.ScrollMaximum.Y));
@@ -295,10 +307,10 @@ public class DebugWindow(Match3Game game)
         {
             SupportsCommands = false, Text = text, Wrap = true, TextColor = Layout.ConsoleColors[(int)entry.Level],
         };
-        if (entry.Flag != LogFlag.Board) return Text($"{entry.Level}: {entry.Text}");
+        if (entry.Flag != LogFlag.Board) return Text(entry.Line);
         // The font is proportional, so each board column is its own fixed-width label.
         var board = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
-        board.Widgets.Add(Text($"{entry.Level}:"));
+        board.Widgets.Add(Text(entry.Prefix));
         var lines = entry.Text.Split('\n');
         for (int c = 0; c < lines[0].Length; c += Layout.ConsoleTokenLength)
         {
@@ -319,10 +331,32 @@ public class DebugWindow(Match3Game game)
             game.Log.Warning($"Bad seed \"{text}\": use a whole number from {int.MinValue} to {int.MaxValue}");
             return;
         }
-        var screen = new GameScreen(game, seed);
-        game.Screen = screen;
+        game.NewGame(seed);
         field.Text = seed.ToString();
-        game.Log.Info($"Generated a new game, seed {seed}");
-        game.Log.Board(screen.Session.Sim.Board);
+    }
+
+    private void DestroyAll()
+    {
+        if (Current.Session.IsOver) return;
+        Current.Session.DestroyAll();
+        game.Log.Info(Paused ? "Destroy everything: happens on resume or step" : "Destroy everything");
+    }
+
+    private void SaveLog()
+    {
+        string folder = Path.Combine(AppContext.BaseDirectory, Layout.LogFolder);
+        string name = Path.Combine(folder, $"match3-{DateTime.Now.ToString(Layout.LogTimeFormat, CultureInfo.InvariantCulture)}-{Current.Seed}");
+        string path = name + ".txt";
+        for (int i = 2; File.Exists(path); i++) path = $"{name}-{i}.txt"; // saved twice in one second
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(path, game.Log.Export(Current.Session, Current.Seed));
+            game.Log.Info($"Saved the log to {path}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            game.Log.Error($"Cannot save the log: {e.Message}");
+        }
     }
 }

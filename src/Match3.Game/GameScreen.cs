@@ -13,6 +13,7 @@ public class GameScreen(Match3Game game, int seed) : IScreen
 
     public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
     public static readonly Dictionary<string, PieceType> Types = PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv"));
+    public int Seed { get; } = seed;
     public GameSession Session { get; } = new(Cfg, new Random(seed), Types);
     private readonly List<(Cell At, float Age)> _blasts = []; // bomb flashes, spec 27
     private const int CellSize = Layout.CellSize;
@@ -28,7 +29,7 @@ public class GameScreen(Match3Game game, int seed) : IScreen
     {
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         _time += dt;
-        if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(seed);
+        if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(Seed);
         if (game.Debug.IsOpen) game.Debug.Update();
         float simTime = game.Debug.SimTime(dt);
         if (simTime > 0) Tick(simTime);
@@ -42,8 +43,11 @@ public class GameScreen(Match3Game game, int seed) : IScreen
             }
             return;
         }
-        Cell? clicked = game.Clicked && BoardRect.Contains(game.Mouse)
+        Cell? hovered = BoardRect.Contains(game.Mouse)
             ? new Cell((game.Mouse.Y - Top) / CellSize, (game.Mouse.X - Left) / CellSize) : null;
+        if (game.Debug.IsOpen && game.RightClicked && hovered is { } h && Session.Sim.Board.Top(h) is { } piece)
+            game.Debug.Pick(piece.Type, piece.Color);
+        var clicked = game.Clicked ? hovered : null;
         if (game.Debug.Picked is { } pick)
         {
             _sel = null;
@@ -89,7 +93,6 @@ public class GameScreen(Match3Game game, int seed) : IScreen
             return;
         }
         game.Log.Info($"Placed {piece} at {at}");
-        game.Log.Board(Session.Sim.Board);
     }
 
     // Spec 8-10: select, swap with adjacent, otherwise reset.

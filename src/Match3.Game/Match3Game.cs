@@ -22,6 +22,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public Point Mouse { get; private set; } // in game space (800x900), also while the debug window shrinks the game
     public Point WindowMouse => _mouse.Position;
     public bool Clicked { get; private set; }
+    public bool RightClicked { get; private set; }
     public GraphicsDeviceManager Graphics { get; }
     public DebugWindow Debug { get; }
     public GameLog Log { get; } = new();
@@ -56,8 +57,19 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         var view = Debug.IsOpen ? Layout.DebugGameView : Layout.GameView;
         Mouse = new Point(_mouse.X * Layout.WindowWidth / view.Width, _mouse.Y * Layout.WindowHeight / view.Height);
         Clicked = IsActive && _mouse.LeftButton == ButtonState.Pressed && prev.LeftButton == ButtonState.Released;
+        RightClicked = IsActive && _mouse.RightButton == ButtonState.Pressed && prev.RightButton == ButtonState.Released;
         Screen.Update(gameTime);
         base.Update(gameTime);
+    }
+
+    // Every new game (Play or Generate) starts here, with a fresh log.
+    public void NewGame(int seed)
+    {
+        var screen = new GameScreen(this, seed);
+        Screen = screen;
+        Log.Clear();
+        Log.Info($"New game, seed {seed}");
+        Log.Board(screen.Session.Sim.Board);
     }
 
     protected override void Draw(GameTime gameTime)
