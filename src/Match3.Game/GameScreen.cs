@@ -30,7 +30,8 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         _time += dt;
         if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(seed);
         if (game.Debug.IsOpen) game.Debug.Update();
-        if (!game.Debug.Paused) Tick(dt);
+        float simTime = game.Debug.SimTime(dt);
+        if (simTime > 0) Tick(simTime);
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
         {
@@ -49,15 +50,10 @@ public class GameScreen(Match3Game game, int seed) : IScreen
             if (clicked is { } at) Place(at, pick.Type, pick.Type.Colored ? pick.Color : null);
             clicked = null; // a placing click never selects or swaps
         }
-        if (game.Debug.Paused) return;
-        for (int i = _blasts.Count - 1; i >= 0; i--)
-            if ((_blasts[i] = (_blasts[i].At, _blasts[i].Age + dt)).Age > Cfg.BombDelay + Layout.BlastFlashTime) _blasts.RemoveAt(i);
-        foreach (var e in Session.Sim.Events)
-            if (e is Fired { Effect: Effect.Bomb } f) _blasts.Add((f.Cell, 0));
         var board = Session.Sim.Board;
         // Selection dies if the piece moved away or started animating.
         if (_sel is { } s && (board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
-        if (clicked is { } cell) Click(cell);
+        if (clicked is { } cell && !game.Debug.Paused) Click(cell);
     }
 
     // With the debug window open an error is logged and pauses the game instead of crashing it.
@@ -67,12 +63,21 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         {
             Session.Tick(dt);
             game.Log.Read(Session);
+            if (!Session.IsOver) UpdateBlasts(dt);
         }
         catch (Exception e) when (game.Debug.IsOpen)
         {
             game.Log.Error($"{e.GetType().Name}: {e.Message}");
             game.Debug.SetPaused(true);
         }
+    }
+
+    private void UpdateBlasts(float dt)
+    {
+        for (int i = _blasts.Count - 1; i >= 0; i--)
+            if ((_blasts[i] = (_blasts[i].At, _blasts[i].Age + dt)).Age > Cfg.BombDelay + Layout.BlastFlashTime) _blasts.RemoveAt(i);
+        foreach (var e in Session.Sim.Events)
+            if (e is Fired { Effect: Effect.Bomb } f) _blasts.Add((f.Cell, 0));
     }
 
     private void Place(Cell cell, PieceType type, PieceColor? color)
@@ -157,6 +162,7 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         // Spec 12-13: score and time left.
         game.DrawTextCentered($"Score: {Session.Score}", Layout.HudFont, Layout.ScorePos, Layout.Text);
         game.DrawTextCentered($"Time: {MathF.Ceiling(Session.TimeLeft)}", Layout.HudFont, Layout.TimePos, Layout.Text);
+        game.DrawTextCentered("F1: debug mode", Layout.HintFont, Layout.HintPos, Layout.Hint);
         if (!Session.IsOver) return;
         sb.Draw(game.Pixel, new Rectangle(0, 0, Layout.WindowWidth, Layout.WindowHeight), Color.Black * Layout.OverlayAlpha);
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);

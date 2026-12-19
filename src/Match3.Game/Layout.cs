@@ -16,11 +16,13 @@ public static class Layout
     public const int TitleFont = 96, ButtonFont = 40, HudFont = 36, GameOverFont = 72, FinalScoreFont = 40;
     public static readonly Vector2 TitlePos = new(WindowWidth / 2f, 280);
     public static readonly Vector2 ScorePos = new(WindowWidth / 4f, HudHeight / 2f), TimePos = new(WindowWidth * 3 / 4f, HudHeight / 2f);
+    public const int HintFont = 22;
+    public static readonly Vector2 HintPos = new(WindowWidth / 2f, 862); // below the board
     public static readonly Vector2 GameOverPos = new(WindowWidth / 2f, 340), FinalScorePos = new(WindowWidth / 2f, 430);
 
     public static readonly Color Background = new(24, 24, 36);
     public static readonly Color CellLight = new(44, 44, 64), CellDark = new(36, 36, 54), CellSelected = new(90, 90, 130);
-    public static readonly Color Button = new(60, 120, 220), ButtonHover = new(90, 170, 255), Text = Color.White;
+    public static readonly Color Button = new(60, 120, 220), ButtonHover = new(90, 170, 255), Text = Color.White, Hint = new(130, 130, 155);
     public const float OverlayAlpha = 0.7f;
     // Indexed by (int)PieceColor; uncoloured pieces use Neutral.
     public static readonly Color[] PieceColors =
@@ -41,6 +43,11 @@ public static class Layout
     public const int DebugWindowWidth = 1200;
     public static readonly Rectangle GameView = new(0, 0, WindowWidth, WindowHeight), DebugGameView = new(0, 0, WindowWidth * 2 / 3, WindowHeight * 2 / 3);
     public const int DebugMargin = 20, DebugSpacing = 10, DebugSeedWidth = 160, DebugButtonPadding = 6;
+    public const int DebugInfoSpacing = 30; // between the keys and what they do
+    // Keys 1-8 pick a speed by its place here.
+    public static readonly (string Text, float Scale)[] DebugSpeeds =
+        [("1", 1), ("1/2", 1 / 2f), ("1/3", 1 / 3f), ("1/4", 1 / 4f), ("5/4", 5 / 4f), ("6/4", 6 / 4f), ("7/4", 7 / 4f), ("8/4", 8 / 4f)];
+    public const float DebugStepTime = 1 / 60f, FpsRefreshTime = 1; // seconds
     // Piece palette: rows of square slots, a row label on the left and the type id under each type.
     public const int PaletteTop = 130, PaletteLabelWidth = 90, PaletteSlot = 64, PaletteRowHeight = 100, PalettePerRow = 7;
     public const int PaletteFont = 20, PaletteCaptionY = 12, PaletteBorder = 4, PaletteHintY = 30;

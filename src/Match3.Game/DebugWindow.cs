@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Match3.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -11,14 +12,30 @@ namespace Match3.Game;
 // The F1 window around the game (docs/plans/debug-window.md). All Myra code lives here.
 public class DebugWindow(Match3Game game)
 {
-    private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, VerticalStackPanel Lines, ScrollViewer Scroll);
+    private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, Label SpeedText, Label FpsText, VerticalStackPanel Lines, ScrollViewer Scroll);
     private Ui? _ui; // created on the first F1
     public bool IsOpen { get; private set; }
     public bool Paused { get; private set; }
     public (PieceType Type, PieceColor Color)? Picked { get; private set; } // board clicks place this piece
+    private int _speed; // index in Layout.DebugSpeeds, kept while paused
+    private bool _step; // "." was pressed this frame
+    private readonly Stopwatch _frameClock = new();
+    private double _fpsTime, _slowest; // seconds, since the last refresh of the FPS text
+    private int _frames;
     private int _shownVersion = -1; // GameLog.Version the console shows
     private static readonly PieceType[] Types = [.. GameScreen.Types.Values];
     private static int ColorRow => (Types.Length - 1) / Layout.PalettePerRow + 1; // below the type rows
+
+    private static readonly (string Keys, string Action)[] Shortcuts =
+    [
+        ("F1", "open / close this window"),
+        ("1 2 3 4", "speed 1, 1/2, 1/3, 1/4"),
+        ("5 6 7 8", "speed 5/4, 6/4, 7/4, 8/4"),
+        ("Space", "pause / resume"),
+        (".", "one step while paused"),
+        ("E", "end the game"),
+        ("Esc", "stop placing"),
+    ];
 
     public void Toggle(int seed)
     {
@@ -27,12 +44,16 @@ public class DebugWindow(Match3Game game)
         IsOpen = true;
         Resize(Layout.DebugWindowWidth);
         _ui.Value.Seed.Text = seed.ToString(); // after the resize: it runs a layout, which must not re-wrap the console at 800
+        (_frames, _fpsTime, _slowest) = (0, 0, 0);
+        _frameClock.Restart();
     }
 
     public void Close()
     {
         if (!IsOpen) return;
         SetPaused(false);
+        SetSpeed(0);
+        _ui!.Value.Desktop.FocusedKeyboardWidget = null;
         Picked = null;
         IsOpen = false;
         Resize(Layout.WindowWidth);
@@ -43,12 +64,33 @@ public class DebugWindow(Match3Game game)
         if (Paused == paused) return;
         Paused = paused;
         _ui!.Value.PauseText.Text = paused ? "Resume" : "Pause";
+        UpdateSpeedText();
         game.Log.Info(paused ? "Paused" : "Resumed");
     }
 
+    private void SetSpeed(int speed)
+    {
+        if (_speed == speed) return;
+        _speed = speed;
+        UpdateSpeedText();
+        game.Log.Info($"Speed: {Layout.DebugSpeeds[speed].Text}");
+    }
+
+    private void UpdateSpeedText() =>
+        _ui!.Value.SpeedText.Text = $"Speed: {Layout.DebugSpeeds[_speed].Text}{(Paused ? " (paused)" : "")}";
+
+    // How much game time this frame runs: none while paused, except for a single step.
+    public float SimTime(float dt) => (!Paused ? dt : _step ? Layout.DebugStepTime : 0) * Layout.DebugSpeeds[_speed].Scale;
+
     public void Update()
     {
+        var ui = _ui!.Value;
+        _step = false;
         if (game.KeyPressed(Keys.Escape)) Picked = null;
+        // Only the seed field takes the keyboard focus; Myra buttons never do, so Space cannot click one as well.
+        if (ui.Desktop.FocusedKeyboardWidget == null) Hotkeys();
+        else if (game.KeyPressed(Keys.Enter) || game.Clicked && !ui.Seed.ContainsGlobalPoint(game.WindowMouse))
+            ui.Desktop.FocusedKeyboardWidget = null;
         if (!game.Clicked) return;
         for (int i = 0; i < Types.Length; i++)
             if (Slot(0, i).Contains(game.WindowMouse)) Picked = (Types[i], Picked?.Color ?? default);
@@ -56,13 +98,36 @@ public class DebugWindow(Match3Game game)
             if (Slot(ColorRow, i).Contains(game.WindowMouse)) Picked = (Picked?.Type ?? Types[0], (PieceColor)i);
     }
 
+    private void Hotkeys()
+    {
+        for (int i = 0; i < Layout.DebugSpeeds.Length; i++)
+            if (game.KeyPressed(Keys.D1 + i) || game.KeyPressed(Keys.NumPad1 + i)) SetSpeed(i);
+        if (game.KeyPressed(Keys.Space)) SetPaused(!Paused);
+        _step = game.KeyPressed(Keys.OemPeriod) || game.KeyPressed(Keys.Decimal);
+        if (game.KeyPressed(Keys.E)) ((GameScreen)game.Screen).Session.End();
+    }
+
     public void Render()
     {
+        CountFrame();
         game.Batch.Begin();
         DrawPalette((GameScreen)game.Screen); // the window is only open on the Game Screen
         game.Batch.End();
         if (_shownVersion != game.Log.Version) UpdateConsole(_ui!.Value);
         _ui!.Value.Desktop.Render();
+    }
+
+    // Real time between draws, not game time.
+    private void CountFrame()
+    {
+        double frame = _frameClock.Elapsed.TotalSeconds;
+        _frameClock.Restart();
+        _frames++;
+        _fpsTime += frame;
+        _slowest = Math.Max(_slowest, frame);
+        if (_fpsTime < Layout.FpsRefreshTime) return;
+        _ui!.Value.FpsText.Text = FormattableString.Invariant($"FPS: {_frames / _fpsTime:0}, slowest {_slowest * 1000:0.0} ms");
+        (_frames, _fpsTime, _slowest) = (0, 0, 0);
     }
 
     private void DrawPalette(GameScreen screen)
@@ -114,19 +179,30 @@ public class DebugWindow(Match3Game game)
         var pauseText = new Label { Text = "Pause" };
         var pause = new Button { Content = pauseText, Padding = new Thickness(Layout.DebugButtonPadding) };
         pause.Click += (_, _) => SetPaused(!Paused);
+        var speedText = new Label { SupportsCommands = false, Text = "Speed: 1", VerticalAlignment = VerticalAlignment.Center };
+        var fpsText = new Label { VerticalAlignment = VerticalAlignment.Center };
+        var shortcuts = BuildShortcuts();
+        var info = new Button { Content = new Label { Text = "Info" }, Padding = new Thickness(Layout.DebugButtonPadding) };
+        info.Click += (_, _) => shortcuts.Visible = !shortcuts.Visible;
 
         var seedRow = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
         seedRow.Widgets.Add(new Label { Text = "Seed", VerticalAlignment = VerticalAlignment.Center });
         seedRow.Widgets.Add(seed);
         seedRow.Widgets.Add(generate);
+        seedRow.Widgets.Add(fpsText);
+        var timeRow = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
+        timeRow.Widgets.Add(info);
+        timeRow.Widgets.Add(pause);
+        timeRow.Widgets.Add(speedText);
         var panel = new VerticalStackPanel
         {
             Left = Layout.DebugGameView.Right + Layout.DebugMargin, Top = Layout.DebugMargin, Spacing = Layout.DebugSpacing,
         };
         panel.Widgets.Add(seedRow);
-        panel.Widgets.Add(pause);
+        panel.Widgets.Add(timeRow);
         var root = new Panel();
         root.Widgets.Add(panel);
+        root.Widgets.Add(shortcuts);
         var lines = new VerticalStackPanel();
         // The built-in wheel step grows with the content, so it is off and the handler scrolls.
         var scroll = new ScrollViewer
@@ -143,7 +219,21 @@ public class DebugWindow(Match3Game game)
         console.Widgets.Add(BuildFilters());
         console.Widgets.Add(scroll);
         root.Widgets.Add(console);
-        return new(new Desktop { Root = root }, seed, pauseText, lines, scroll);
+        return new(new Desktop { Root = root }, seed, pauseText, speedText, fpsText, lines, scroll);
+    }
+
+    // Hidden until Info is clicked; sits at the bottom of the panel, between the palette and the console.
+    private static HorizontalStackPanel BuildShortcuts()
+    {
+        var list = new HorizontalStackPanel
+        {
+            Visible = false, Spacing = Layout.DebugInfoSpacing, VerticalAlignment = VerticalAlignment.Bottom,
+            Left = Layout.DebugGameView.Right + Layout.DebugMargin, Top = Layout.DebugGameView.Bottom - Layout.WindowHeight - Layout.DebugSpacing,
+        };
+        // Commands off: the texts contain "/".
+        list.Widgets.Add(new Label { SupportsCommands = false, Text = string.Join('\n', Shortcuts.Select(s => s.Keys)) });
+        list.Widgets.Add(new Label { SupportsCommands = false, Text = string.Join('\n', Shortcuts.Select(s => s.Action)) });
+        return list;
     }
 
     private HorizontalStackPanel BuildFilters()
