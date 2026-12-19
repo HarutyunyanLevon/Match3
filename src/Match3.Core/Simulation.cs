@@ -57,19 +57,38 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
                 }
     }
 
+    // A column is a stack: going bottom to top, a piece never gets closer than one cell to the one below, so lower pieces land first.
     void Falls(float dt)
     {
-        for (int r = 0; r < Board.Size; r++)
-            for (int c = 0; c < Board.Size; c++)
-                if (Board[r, c] is { State: PieceState.Falling } p)
+        for (int c = 0; c < Board.Size; c++)
+        {
+            float below = Board.Size, belowSpeed = 0; // drawn row and speed of the next piece down, at first the floor
+            for (int r = Board.Size - 1; r >= 0; r--)
+            {
+                if (Board[r, c] is not { } p) continue;
+                float y = p.State == PieceState.Swapping ? r : r + p.Offset.Y;
+                if (p.State == PieceState.Falling)
                 {
                     p.Velocity = Math.Min(cfg.FallMaxSpeed, p.Velocity + cfg.FallAcceleration * dt);
-                    p.Offset.Y = Math.Min(0, p.Offset.Y + p.Velocity * dt);
-                    if (p.Offset.Y < 0) continue;
-                    p.State = PieceState.Idle;
-                    p.Velocity = 0;
-                    Events.Add(new Landed(new(r, c)));
+                    float next = y + p.Velocity * dt, limit = Math.Min(r, below - 1);
+                    if (next > limit)
+                    {
+                        p.Velocity = Math.Min(p.Velocity, belowSpeed);
+                        next = Math.Max(y, limit); // held back, but never moved up
+                    }
+                    y = next;
+                    p.Offset.Y = y - r;
+                    if (y >= r)
+                    {
+                        p.State = PieceState.Idle;
+                        p.Offset.Y = p.Velocity = 0;
+                        Events.Add(new Landed(new(r, c)));
+                    }
                 }
+                below = y;
+                belowSpeed = p.Velocity;
+            }
+        }
     }
 
     void Swaps(float dt)
@@ -177,8 +196,10 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
                     empty--;
                 }
             }
+            // New pieces stack up from just above the board, or above the piece below if that is still up there.
+            float top = empty + 1 < Board.Size ? Math.Min(0, empty + 1 + Board[empty + 1, c]!.Offset.Y) : 0;
             for (int r = empty; r >= 0; r--)
-                Board[r, c] = new Piece(spawn, Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, -(empty + 1)) };
+                Board[r, c] = new Piece(spawn, Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, --top - r) };
         }
     }
 

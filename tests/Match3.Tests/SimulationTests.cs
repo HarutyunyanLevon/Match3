@@ -275,6 +275,64 @@ public class SimulationTests
         Assert.True(landed);
     }
 
+    // A column is a stack: pieces keep their order, never overlap and land bottom first.
+    [Theory]
+    [InlineData(0), InlineData(1), InlineData(2), InlineData(3), InlineData(4)]
+    [InlineData(5), InlineData(6), InlineData(7), InlineData(8), InlineData(9)]
+    public void FallingPiecesNeverOverlapOrLandEarly(int seed)
+    {
+        var g = new GameSession(Cfg, new Random(seed), TestBoards.Types);
+        var b = g.Sim.Board;
+        var player = new Random(seed + 1000);
+        for (int tick = 1; !g.IsOver; tick++)
+        {
+            if (tick % 20 == 0) SwapRandomMatch(g, player);
+            g.Tick(1 / 60f);
+            foreach (var at in g.Sim.Events.OfType<Landed>().Select(e => e.Cell))
+                Assert.False(at.Row + 1 < TestBoards.Size && b[at.Row + 1, at.Col] is { State: PieceState.Falling }, $"tick {tick}: {at} landed early");
+            for (int c = 0; c < TestBoards.Size; c++)
+                for (int r = 1; r < TestBoards.Size; r++)
+                {
+                    if (b[r - 1, c] is not { State: PieceState.Idle or PieceState.Falling } upper) continue;
+                    int below = r;
+                    while (below < TestBoards.Size && b[below, c] == null) below++;
+                    if (below == TestBoards.Size || b[below, c] is not { State: PieceState.Idle or PieceState.Falling } lower) continue;
+                    float gap = below + lower.Offset.Y - (r - 1 + upper.Offset.Y);
+                    Assert.True(gap > 0.999f, $"tick {tick}: col {c} rows {r - 1}/{below} are {gap} apart");
+                }
+        }
+    }
+
+    static void SwapRandomMatch(GameSession g, Random player)
+    {
+        var b = g.Sim.Board;
+        var moves = new List<(Cell, Cell)>();
+        for (int r = 0; r < TestBoards.Size; r++)
+            for (int c = 0; c < TestBoards.Size; c++)
+                foreach (var to in new[] { new Cell(r, c + 1), new Cell(r + 1, c) })
+                {
+                    var from = new Cell(r, c);
+                    if (!b.InBounds(to) || b[from] is not { State: PieceState.Idle } || b[to] is not { State: PieceState.Idle }) continue;
+                    (b[from], b[to]) = (b[to], b[from]);
+                    if (Matcher.FindRuns(b).Any(run => run.Cells.Contains(from) || run.Cells.Contains(to))) moves.Add((from, to));
+                    (b[from], b[to]) = (b[to], b[from]);
+                }
+        if (moves.Count == 0) return;
+        var (x, y) = moves[player.Next(moves.Count)];
+        g.TrySwap(x, y);
+    }
+
+    [Fact]
+    public void NewPiecesStackAboveOnesStillWaitingAboveTheBoard()
+    {
+        var b = TestBoards.Full();
+        b[0, 0] = b[1, 0] = null;
+        b[2, 0] = new Piece(TestBoards.Gem, PieceColor.Red) { State = PieceState.Falling, Offset = new(0, -5) }; // drawn at row -3
+        Sim(b).Tick(0);
+        Assert.Equal(-4, 1 + b[1, 0]!.Offset.Y);
+        Assert.Equal(-5, b[0, 0]!.Offset.Y);
+    }
+
     static bool AllFull(Board b)
     {
         for (int r = 0; r < TestBoards.Size; r++)
