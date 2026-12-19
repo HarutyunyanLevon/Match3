@@ -36,9 +36,13 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 Press **F1** on the Game Screen. Until then the game plays exactly like `spec-version`.
 
 - **Seed / Generate** — new game from the typed seed; an empty field picks a random one. The same seed gives the same starting board.
-- **Pause** — stops the timer and the whole simulation.
-- **Type / Colour** — pick a piece, then click board cells to place it, also while paused. Esc stops placing. Moving pieces can't be replaced.
-- **Console** — info, warnings and errors, with filters for board state, swaps, matches and bonuses. Board state marks: `-` / `|` Line, `*` Bomb.
+- **Pause** (Space) — stops the timer and the whole simulation. `.` runs one step while paused.
+- **Speed** — keys 1–4: 1x, 1/2, 1/3, 1/4; 5–8: 5/4, 6/4, 7/4, 2x. The timer is scaled too.
+- **E** ends the game. The **Shortcuts** button lists all keys; they are ignored while typing a seed.
+- **Destroy everything** — kills every piece like a real hit: bonuses fire, points count.
+- **FPS** — frames per second and the slowest frame of the last second.
+- **Type / Colour** — pick a piece, then click board cells to place it, also while paused. Right-click a board piece to pick it. Esc stops placing. Moving pieces can't be replaced.
+- **Console** — info, warnings and errors, with filters for board state, swaps, matches and bonuses. Board state marks: `-` / `|` Line, `*` Bomb. Every new game clears the log and prints the board once; **Print board**, **Clear log** and **Save log** (`logs/` next to the game, the whole log) do the rest.
 
 Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. Plan: `docs/plans/debug-window.md`.
 

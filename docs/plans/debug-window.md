@@ -1,6 +1,6 @@
 # Branches and debug window plan
 
-Status: steps 0–6 done 2026-12-19, Levon reviews.
+Status: steps 0–10 done 2026-12-19, Levon reviews.
 
 ## Branches
 
