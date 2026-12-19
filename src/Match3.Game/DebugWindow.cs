@@ -193,6 +193,7 @@ public class DebugWindow(Match3Game game)
         var timeRow = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
         timeRow.Widgets.Add(BuildButton("Shortcuts", () => shortcuts.Visible = !shortcuts.Visible));
         timeRow.Widgets.Add(BuildButton("Destroy everything", DestroyAll));
+        timeRow.Widgets.Add(BuildButton("Reshuffle", Reshuffle));
         timeRow.Widgets.Add(pause);
         timeRow.Widgets.Add(speedText);
         var panel = new VerticalStackPanel
@@ -340,6 +341,13 @@ public class DebugWindow(Match3Game game)
         if (Current.Session.IsOver) return;
         Current.Session.DestroyAll();
         game.Log.Info(Paused ? "Destroy everything: happens on resume or step" : "Destroy everything");
+    }
+
+    private void Reshuffle()
+    {
+        if (Current.Session.IsOver || Current.Session.Sim.Reshuffling) return;
+        Current.Session.Reshuffle();
+        game.Log.Info(Paused ? "Reshuffle: happens on resume or step" : "Reshuffle");
     }
 
     private void SaveLog()

@@ -49,8 +49,8 @@ public class BoardView(Match3Game game, Simulation sim)
             if (board[r, c, layer] is not { } p) continue;
             var offset = p.Offset;
             float size = CellSize - 2 * Layout.PiecePadding, alpha = 1, t = p.Progress;
-            // Core moves swaps linearly; redraw them with ease-in-out (smoothstep) on the same remaining path.
-            if (p.State == PieceState.Swapping && t < 1) offset *= (1 - t * t * (3 - 2 * t)) / (1 - t);
+            // Core moves swaps and reshuffles linearly; redraw them with ease-in-out (smoothstep) on the same remaining path.
+            if (p.State is PieceState.Swapping or PieceState.Shuffling && t < 1) offset *= (1 - t * t * (3 - 2 * t)) / (1 - t);
             if (p.State == PieceState.Dying)
             {
                 const float pop = Layout.DeathPopPart;
@@ -79,6 +79,14 @@ public class BoardView(Match3Game game, Simulation sim)
         }
         sb.End();
         sb.Begin();
+    }
+
+    public void DrawReshuffleText(SpriteBatch sb)
+    {
+        if (!sim.Reshuffling) return;
+        var center = BoardRect.Center.ToVector2();
+        DrawBar(sb, center, BoardRect.Width, Layout.ReshuffleBandHeight, 0, Layout.ReshuffleBand);
+        game.DrawTextCentered("No moves, reshuffling", Layout.ReshuffleFont, center, Layout.Text);
     }
 
     // Shape + tint + bonus marker; the debug palette draws its pictures with it too.

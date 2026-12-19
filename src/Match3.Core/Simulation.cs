@@ -40,8 +40,8 @@ public class Simulation
     // Runs inside the next Tick, because only events of a Tick are scored and logged.
     public void DestroyAll() => _destroyAll = true;
 
-    // Waits until the board is at rest.
-    public void Reshuffle() => _reshuffle = true;
+    // Waits until the board is at rest; ignored while one is running.
+    public void Reshuffle() => _reshuffle |= !Reshuffling;
     public bool Reshuffling => _reshuffler.Active;
 
     public void Tick(float dt)

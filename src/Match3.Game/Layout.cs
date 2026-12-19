@@ -30,6 +30,10 @@ public static class Layout
     public static readonly Color Neutral = new(160, 120, 80);
     public const int NeutralShape = 1; // square texture
 
+    // Reshuffle text: a dark band across the board with the text centred in it.
+    public const int ReshuffleFont = 48, ReshuffleBandHeight = 120;
+    public static readonly Color ReshuffleBand = Color.Black * 0.75f;
+
     public const float PulseSpeed = 10, PulseAmount = 0.1f;
     // Bonus markers (spec 15-28), sizes as a fraction of the piece size.
     public static readonly Color Marker = Color.White, RingInner = new(20, 20, 30);

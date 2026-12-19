@@ -108,7 +108,11 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         game.DrawTextCentered($"Score: {Session.Score}", Layout.HudFont, Layout.ScorePos, Layout.Text);
         game.DrawTextCentered($"Time: {MathF.Ceiling(Session.TimeLeft)}", Layout.HudFont, Layout.TimePos, Layout.Text);
         game.DrawTextCentered("F1: debug mode", Layout.HintFont, Layout.HintPos, Layout.Hint);
-        if (!Session.IsOver) return;
+        if (!Session.IsOver)
+        {
+            View.DrawReshuffleText(sb); // not under the Game Over texts
+            return;
+        }
         sb.Draw(game.Pixel, new Rectangle(0, 0, Layout.WindowWidth, Layout.WindowHeight), Color.Black * Layout.OverlayAlpha);
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);

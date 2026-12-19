@@ -649,6 +649,16 @@ public class SimulationTests
     }
 
     [Fact]
+    public void ReshuffleRequestedDuringAReshuffleIsIgnored()
+    {
+        var s = Sim(TestBoards.Dead());
+        s.Tick(0.01f);
+        s.Reshuffle();
+        FinishReshuffle(s);
+        Assert.Empty(Collect(s, 1f));
+    }
+
+    [Fact]
     public void ReshuffleSlidesPiecesFromWhereTheyWere()
     {
         var b = TestBoards.Dead();
