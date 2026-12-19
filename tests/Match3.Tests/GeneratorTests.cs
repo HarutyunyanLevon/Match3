@@ -60,20 +60,57 @@ public class GeneratorTests
         Assert.Contains("MinMoves", Assert.Throws<InvalidOperationException>(() =>
             Generator.Fill(new Board(4), new Random(1), new GameConfig(), TestBoards.Gem)).Message);
 
+    static void AssertPlayable(Board board)
+    {
+        Assert.DoesNotContain(null, Colors(board));
+        Assert.Empty(Matcher.FindRuns(board));
+        Assert.NotNull(Matcher.FindMove(board));
+    }
+
+    static Board Rearranged(Board board, int seed)
+    {
+        Generator.Rearrange(board, new Random(seed), 5);
+        return board;
+    }
+
     [Fact]
-    public void ReshufflingADeadBoardGivesNoRunsAndAMove()
+    public void RearrangeKeepsEveryPieceAndColour()
     {
         for (int seed = 0; seed < 1000; seed++)
+            foreach (var board in new[] { New(seed), TestBoards.Dead() })
+            {
+                var before = TestBoards.Pieces(board).ToDictionary(p => p!, p => p!.Color);
+                Rearranged(board, seed);
+                AssertPlayable(board);
+                Assert.Equal(before.Keys.ToHashSet(), TestBoards.Pieces(board).ToHashSet()!);
+                Assert.All(before, b => Assert.Equal(b.Value, b.Key.Color));
+            }
+    }
+
+    [Fact]
+    public void RearrangeIsDeterministic()
+    {
+        Assert.Equal(Colors(Rearranged(New(1), 7)), Colors(Rearranged(New(1), 7)));
+        Assert.NotEqual(Colors(Rearranged(New(1), 7)), Colors(Rearranged(New(1), 8)));
+    }
+
+    // Boards that can't be played without new colours.
+    [Theory]
+    [InlineData("R", 8)]
+    [InlineData("RG", 8)]
+    [InlineData("RRRRRRRRRRRRRRRG", 8)] // 60 reds + 4 others
+    [InlineData("RGBYP", 3)] // no colour has 3 pieces
+    public void RearrangeRecoloursOddBoards(string pattern, int size)
+    {
+        for (int seed = 0; seed < 500; seed++)
         {
-            // checkerboard of 4 colours in 2x2 tiles has no runs and no moves
-            var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
-            var board = TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2);
-            if (seed == 0) Assert.Null(Matcher.FindMove(board));
-            var piece = board[0, 0];
-            Generator.Fill(board, new Random(seed), new GameConfig(), TestBoards.Gem);
-            Assert.Same(piece, board[0, 0]); // pieces are recoloured in place
-            Assert.Empty(Matcher.FindRuns(board));
-            Assert.NotNull(Matcher.FindMove(board));
+            var board = new Board(size);
+            for (int i = 0; i < size * size; i++)
+                board[i / size, i % size] = new Piece(i % 2 == 0 ? TestBoards.Bomb : TestBoards.LineH,
+                    Enum.GetValues<PieceColor>().First(color => color.ToString()[0] == pattern[i % pattern.Length]));
+            var before = TestBoards.Pieces(board).ToHashSet();
+            AssertPlayable(Rearranged(board, seed));
+            Assert.Equal(before, TestBoards.Pieces(board).ToHashSet());
         }
     }
 }

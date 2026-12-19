@@ -61,6 +61,42 @@ public class GameSessionTests
         Assert.Equal(0.25f, s.Elapsed);
     }
 
+    [Fact]
+    public void ReshuffleStopsTheTimer()
+    {
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        s.Tick(0.25f);
+        s.Reshuffle();
+        s.Tick(0.25f); // starts it
+        Assert.True(s.Sim.Reshuffling);
+        while (s.Sim.Reshuffling)
+        {
+            s.Tick(0.01f);
+            Assert.Equal(0.5f, s.Elapsed);
+        }
+        s.Tick(0.25f);
+        Assert.Equal(0.75f, s.Elapsed);
+        Assert.Equal(59.25f, s.TimeLeft);
+    }
+
+    [Fact]
+    public void EndWorksDuringAReshuffleAndNoneStartsWhenOver()
+    {
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        s.Reshuffle();
+        s.Tick(0.01f);
+        Assert.True(s.Sim.Reshuffling);
+        s.End();
+        Assert.True(s.IsOver);
+
+        s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        s.End();
+        s.Reshuffle();
+        s.Tick(0.01f);
+        s.Sim.Tick(0.01f); // not even a pending request
+        Assert.False(s.Sim.Reshuffling);
+    }
+
     // A whole game at a debug speed, 60 frames/s, with a swap on every 60th step.
     static (int Steps, int Score, string Board) Play(float speed)
     {

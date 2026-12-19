@@ -46,6 +46,16 @@ static class TestBoards
         return board;
     }
 
+    // 4 colours in 2x2 tiles: no runs and no moves.
+    public static Board Dead()
+    {
+        var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
+        return Parse(row1, row1, row2, row2, row1, row1, row2, row2);
+    }
+
+    public static IEnumerable<Piece?> Pieces(Board board) =>
+        from r in Enumerable.Range(0, board.Size) from c in Enumerable.Range(0, board.Size) select board[r, c];
+
     public static bool Contains(Board board, Piece piece)
     {
         for (int r = 0; r < TestBoards.Size; r++)

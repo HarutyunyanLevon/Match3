@@ -58,9 +58,15 @@ public class GameLogTests
     [Fact]
     public void ReshuffleWarns()
     {
-        var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
-        var s = Session(TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2));
-        Assert.Equal([new(0, LogLevel.Warning, LogFlag.None, "No moves left: board reshuffled")], Entries(Play(s, 0.01f)));
+        Assert.Equal([new(0, LogLevel.Warning, LogFlag.None, "No moves left: reshuffling")], Entries(Play(Session(TestBoards.Dead()), 2f)));
+    }
+
+    [Fact]
+    public void RequestedReshuffleIsInfo()
+    {
+        var s = Session(TestBoards.Full("RRG", "BBR"));
+        s.Reshuffle();
+        Assert.Equal([Info(LogFlag.None, "Reshuffling (debug)")], Entries(Play(s, 2f)));
     }
 
     [Fact]

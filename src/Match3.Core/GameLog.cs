@@ -68,7 +68,8 @@ public class GameLog
                     break;
                 case Created c: Info($"Created {c.Type.Effect} at {At(c.Cell)}", LogFlag.Bonuses); break;
                 case Fired f: Info($"Fired {f.Effect} at {At(f.Cell)}", LogFlag.Bonuses); break;
-                case Reshuffled: Warning("No moves left: board reshuffled"); break;
+                case ReshuffleStarted { Requested: true }: Info("Reshuffling (debug)"); break;
+                case ReshuffleStarted: Warning("No moves left: reshuffling"); break;
             }
     }
 

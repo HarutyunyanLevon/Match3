@@ -149,15 +149,6 @@ public class SimulationTests
     }
 
     [Fact]
-    public void DeadBoardIsReshuffled()
-    {
-        var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
-        var b = TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2);
-        Sim(b).Tick(0.01f);
-        Assert.NotNull(Matcher.FindMove(b));
-    }
-
-    [Fact]
     public void SwapElsewhereWhileACascadeRuns()
     {
         var b = TestBoards.Full("", "", "", ".....GGB", ".......G", "", "", "RRR");
@@ -601,15 +592,122 @@ public class SimulationTests
         Assert.Equal([new SwappedBack(new(0, 0), new(0, 1))], Collect(s, 0.3f));
     }
 
-    [Fact]
-    public void DeadBoardEmitsReshuffledOnce()
+    // Runs a reshuffle that has just started to its end; nothing else may happen meanwhile.
+    static void FinishReshuffle(Simulation s)
     {
-        var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
-        var s = Sim(TestBoards.Parse(row1, row1, row2, row2, row1, row1, row2, row2));
+        Assert.True(s.Reshuffling);
+        Assert.All(TestBoards.Pieces(s.Board), p => Assert.Equal((PieceState.Shuffling, Vector2.Zero), (p!.State, p.Offset)));
+        Assert.Empty(Collect(s, Cfg.ReshuffleTextTime + Cfg.ReshuffleSlideTime + 0.05f));
+        Assert.False(s.Reshuffling);
+        Assert.All(TestBoards.Pieces(s.Board), p => Assert.Equal((PieceState.Idle, Vector2.Zero, 0f), (p!.State, p.Offset, p.Progress)));
+        Assert.Empty(Matcher.FindRuns(s.Board));
+        Assert.NotNull(Matcher.FindMove(s.Board));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the pending request is used up
+    public void DeadBoardIsReshuffledOnceKeepingItsPieces(bool requested)
+    {
+        var b = TestBoards.Dead();
+        b[3, 3] = new Piece(TestBoards.Bomb, b[3, 3]!.Color);
+        var before = TestBoards.Pieces(b).ToDictionary(p => p!, p => p!.Color);
+        var s = Sim(b);
+        if (requested) s.Reshuffle();
         s.Tick(0.01f);
-        Assert.Equal([new Reshuffled()], s.Events);
-        s.Tick(0.01f);
+        Assert.Equal([new ReshuffleStarted(false)], s.Events);
+        FinishReshuffle(s);
+        Assert.Equal(before.Keys.ToHashSet(), TestBoards.Pieces(b).ToHashSet()!);
+        Assert.All(before, p => Assert.Equal(p.Value, p.Key.Color));
+        Assert.Empty(Collect(s, 1f));
+    }
+
+    [Fact]
+    public void RequestedReshuffleStartsOnAPlayableBoardAtRest()
+    {
+        var s = Sim(TestBoards.Full("RRG", "BBR"));
+        s.Tick(0.01f); // already at rest
         Assert.Empty(s.Events);
+        s.Reshuffle();
+        s.Tick(0.01f);
+        Assert.Equal([new ReshuffleStarted(true)], s.Events);
+        FinishReshuffle(s);
+        Assert.Empty(Collect(s, 1f));
+    }
+
+    [Fact]
+    public void ReshuffleRequestedMidCascadeWaitsForRest()
+    {
+        var s = Sim(TestBoards.Full("RRR"));
+        s.Tick(0.01f);
+        s.Reshuffle();
+        s.Tick(0.01f);
+        Assert.False(s.Reshuffling);
+        for (int i = 0; i < 1000 && !s.Reshuffling; i++) s.Tick(0.01f);
+        Assert.IsType<ReshuffleStarted>(s.Events.Last());
+        FinishReshuffle(s);
+    }
+
+    [Fact]
+    public void ReshuffleSlidesPiecesFromWhereTheyWere()
+    {
+        var b = TestBoards.Dead();
+        var s = Sim(b);
+        Dictionary<Piece, Vector2> Drawn() => (from r in Enumerable.Range(0, TestBoards.Size) from c in Enumerable.Range(0, TestBoards.Size)
+            select (P: b[r, c]!, At: new Vector2(c, r))).ToDictionary(x => x.P, x => x.At + x.P.Offset);
+        var start = Drawn();
+        s.Tick(0.01f);
+        while (b[0, 0]!.Offset == Vector2.Zero && TestBoards.Pieces(b).All(p => p!.Offset == Vector2.Zero))
+        {
+            Assert.True(s.Reshuffling);
+            Assert.Equal(start, Drawn());
+            s.Tick(0.01f);
+        }
+        Assert.Equal(start, Drawn()); // in new cells, drawn at the old ones
+        Assert.All(start.Keys, p => Assert.Equal(0, p.Progress));
+        var full = start.Keys.ToDictionary(p => p, p => p.Offset);
+        float progress = 0;
+        for (s.Tick(0.01f); s.Reshuffling; s.Tick(0.01f))
+        {
+            float now = b[0, 0]!.Progress;
+            Assert.InRange(now, progress + 0.001f, 1);
+            Assert.All(full, p =>
+            {
+                Assert.Equal(now, p.Key.Progress);
+                Assert.True(Vector2.Distance(p.Value * (1 - now), p.Key.Offset) < 0.001f);
+            });
+            progress = now;
+        }
+        Assert.InRange(progress, 0.95f, 1);
+        Assert.True(AllIdle(b));
+    }
+
+    [Fact]
+    public void ReshuffleBlocksInputAndDestroyAllWaits()
+    {
+        var b = TestBoards.Dead();
+        var s = Sim(b);
+        s.Tick(0.01f);
+        s.DestroyAll();
+        while (s.Reshuffling)
+        {
+            Assert.False(s.TrySwap(new(0, 0), new(0, 1)));
+            Assert.False(s.Place(new(0, 0), TestBoards.Gem, PieceColor.Red));
+            s.Tick(0.01f);
+            Assert.Empty(s.Events);
+        }
+        s.Tick(0.01f);
+        Assert.Equal(64, CountKilled(s));
+        AssertAllDyingThenRefills(s);
+    }
+
+    [Fact]
+    public void ReshuffleWithZeroTimesEndsAtOnce()
+    {
+        var s = new Simulation(TestBoards.Dead(), new Random(1), Cfg with { ReshuffleTextTime = 0, ReshuffleSlideTime = 0 }, TestBoards.Types);
+        for (int i = 0; i < 3; i++) s.Tick(0); // start, new cells, end
+        Assert.True(AllIdle(s.Board));
+        Assert.All(TestBoards.Pieces(s.Board), p => Assert.Equal(Vector2.Zero, p!.Offset));
     }
 
     [Fact]
@@ -625,7 +723,7 @@ public class SimulationTests
         Assert.Empty(s.Events);
         Assert.True(s.Place(new(2, 1), TestBoards.Gem, PieceColor.Yellow));
         s.Tick(0.01f);
-        Assert.Equal([new Reshuffled()], s.Events);
+        Assert.Equal([new ReshuffleStarted(false)], s.Events);
     }
 
     // D7: DestroyAll.

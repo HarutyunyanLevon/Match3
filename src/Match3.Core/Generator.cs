@@ -4,17 +4,11 @@ public static class Generator
 {
     public static PieceColor RandomColor(Random rng, int colors) => (PieceColor)rng.Next(colors);
 
-    // Fills empty cells and recolours existing pieces in place (also the reshuffle for dead boards)
-    // so the board has no runs and at least MinMoves moves.
+    // Fills an empty board so it has no runs and at least MinMoves moves.
     public static void Fill(Board board, Random rng, GameConfig cfg, PieceType spawn)
     {
-        var free = new HashSet<Cell>(); // cells no planted move uses
-        foreach (var cell in Cells(board))
-        {
-            var p = board[cell] ??= new Piece(spawn);
-            p.Color = null;
-            if (p.Type.Colored) free.Add(cell);
-        }
+        foreach (var cell in board.Cells) board[cell] = new Piece(spawn);
+        var free = board.Cells.ToHashSet(); // cells no planted move uses
 
         int planted = 0;
         var moves = Moves(board).ToArray();
@@ -30,18 +24,43 @@ public static class Generator
         if (planted < cfg.MinMoves)
             throw new InvalidOperationException($"Only {planted} of MinMoves {cfg.MinMoves} fit on a {board.Size}x{board.Size} board");
 
-        foreach (var cell in Cells(board))
-            if (board[cell] is { Type.Colored: true, Color: null } p)
-            {
-                var colors = FreeColors(board, cell, cfg.Colors);
-                p.Color = colors[rng.Next(colors.Count)];
-            }
+        foreach (var cell in board.Cells)
+            if (board[cell] is { Color: null }) Recolor(board, rng, cfg.Colors, cell);
+    }
+
+    // The reshuffle: moves the pieces of a full board to new cells so it has no runs and at least one move.
+    // Pieces change colour only if no swap gets them out of a run. Nothing here makes a new run, so one pass over the cells is enough.
+    public static void Rearrange(Board board, Random rng, int colors)
+    {
+        var pieces = board.Cells.Select(cell => board[cell]!).ToArray();
+        rng.Shuffle(pieces);
+        var gems = (pieces.GroupBy(p => p.Color).FirstOrDefault(g => g.Count() >= 3) ?? pieces.AsEnumerable()).Take(3).ToList();
+        foreach (var gem in gems) gem.Color = gems[0].Color; // changes nothing unless no colour has 3 pieces
+
+        // The planted cells are never in a line, so every run has another cell that can be changed. That includes the gap:
+        // any colour that makes no run there keeps the move.
+        var moves = Moves(board).ToArray();
+        var planted = moves[rng.Next(moves.Length)].Gems;
+        var rest = board.Cells.Except(planted).ToArray();
+        foreach (var (cell, p) in planted.Concat(rest).Zip(gems.Concat(pieces.Except(gems)))) board[cell] = p;
+
+        bool InRun(Cell cell) => MakesRun(board, cell, board[cell]!.Color);
+        bool SwapOut(Cell a, Cell b)
+        {
+            (board[a], board[b]) = (board[b], board[a]);
+            if (!InRun(a) && !InRun(b)) return true;
+            (board[a], board[b]) = (board[b], board[a]);
+            return false;
+        }
+        rng.Shuffle(rest);
+        foreach (var cell in rest)
+            if (InRun(cell) && !rest.Any(other => SwapOut(cell, other))) Recolor(board, rng, colors, cell);
     }
 
     // Every move shape: swapping Gems[0] into the gap lines it up with the other two, the gap being at either end or in the middle.
     static IEnumerable<(Cell Gap, Cell[] Gems)> Moves(Board board)
     {
-        foreach (var gap in Cells(board))
+        foreach (var gap in board.Cells)
         {
             Cell At(int dr, int dc) => new(gap.Row + dr, gap.Col + dc);
             Cell[] sides = [At(0, 1), At(1, 0), At(0, -1), At(-1, 0)];
@@ -77,7 +96,13 @@ public static class Generator
     static List<PieceColor> FreeColors(Board board, Cell at, int colors) =>
         Enumerable.Range(0, colors).Select(i => (PieceColor)i).Where(color => !MakesRun(board, at, color)).ToList();
 
-    static bool MakesRun(Board board, Cell at, PieceColor color)
+    static void Recolor(Board board, Random rng, int colors, Cell at)
+    {
+        var free = FreeColors(board, at, colors);
+        board[at]!.Color = free[rng.Next(free.Count)];
+    }
+
+    static bool MakesRun(Board board, Cell at, PieceColor? color)
     {
         int Same(int dr, int dc)
         {
@@ -86,12 +111,5 @@ public static class Generator
             return n;
         }
         return Same(0, -1) + 1 + Same(0, 1) >= Matcher.MinRun || Same(-1, 0) + 1 + Same(1, 0) >= Matcher.MinRun;
-    }
-
-    static IEnumerable<Cell> Cells(Board board)
-    {
-        for (int r = 0; r < board.Size; r++)
-            for (int c = 0; c < board.Size; c++)
-                yield return new(r, c);
     }
 }

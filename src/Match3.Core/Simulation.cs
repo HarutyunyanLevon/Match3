@@ -8,22 +8,22 @@ public class Simulation
     public Board Board { get; }
     public List<SimEvent> Events { get; } = []; // what happened during the last Tick
     public IReadOnlyList<Destroyer> Destroyers => _bonuses.Destroyers;
-    readonly Random _rng;
     readonly GameConfig _cfg;
-    readonly PieceType _spawn;
     readonly Falling _falling;
     readonly Swaps _swaps;
     readonly Bonuses _bonuses;
+    readonly Reshuffler _reshuffler;
     int _chain; // match passes since the board was last fully idle
-    bool _destroyAll;
+    bool _destroyAll, _reshuffle; // requests
     bool _rested; // still since the last search for a possible move
 
     public Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types)
     {
-        (Board, _rng, _cfg, _spawn) = (board, rng, cfg, types["gem"]);
-        _falling = new(board, rng, cfg, _spawn, Events);
+        (Board, _cfg) = (board, cfg);
+        _falling = new(board, rng, cfg, types["gem"], Events);
         _swaps = new(board, cfg, Events);
         _bonuses = new(board, cfg, types, Events, Hit);
+        _reshuffler = new(board, rng, cfg);
     }
 
     public bool TrySwap(Cell a, Cell b) => _swaps.TryStart(a, b);
@@ -40,16 +40,21 @@ public class Simulation
     // Runs inside the next Tick, because only events of a Tick are scored and logged.
     public void DestroyAll() => _destroyAll = true;
 
+    // Waits until the board is at rest.
+    public void Reshuffle() => _reshuffle = true;
+    public bool Reshuffling => _reshuffler.Active;
+
     public void Tick(float dt)
     {
         Events.Clear();
-        if (_destroyAll) KillAll();
+        if (_destroyAll && !Reshuffling) KillAll();
         Deaths(dt);
         _bonuses.Tick(dt);
         _falling.Gravity();
         _falling.Fall(dt);
         // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
         _swaps.Tick(dt);
+        _reshuffler.Tick(dt);
         Matches();
     }
 
@@ -94,15 +99,15 @@ public class Simulation
             Events.Add(new Matched(matched, _chain));
         }
         else if (!AllIdle()) _rested = false;
-        else if (!_rested)
+        else if (!_rested || _reshuffle)
         {
             _rested = true;
             _chain = 0;
-            if (Matcher.FindMove(Board) == null)
-            {
-                Generator.Fill(Board, _rng, _cfg, _spawn);
-                Events.Add(new Reshuffled());
-            }
+            bool dead = Matcher.FindMove(Board) == null;
+            if (!dead && !_reshuffle) return;
+            _reshuffle = false;
+            _reshuffler.Start();
+            Events.Add(new ReshuffleStarted(!dead));
         }
     }
 

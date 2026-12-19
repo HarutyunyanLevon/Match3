@@ -13,5 +13,7 @@
   "BombRun": 5,
   "DestroyerSpeed": 20,
   "BombDelay": 0.25,
-  "BombRadius": 1
+  "BombRadius": 1,
+  "ReshuffleTextTime": 0.6,
+  "ReshuffleSlideTime": 0.9
 }

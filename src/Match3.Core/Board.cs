@@ -19,5 +19,7 @@ public class Board(int size)
     // Top-most non-empty layer: a click hits only this piece.
     public Piece? Top(Cell c) => this[c, Layer.Cover] ?? this[c, Layer.Main] ?? this[c, Layer.Bottom];
 
+    public IEnumerable<Cell> Cells => from r in Enumerable.Range(0, Size) from c in Enumerable.Range(0, Size) select new Cell(r, c);
+
     public bool InBounds(Cell c) => c.Row >= 0 && c.Row < Size && c.Col >= 0 && c.Col < Size;
 }

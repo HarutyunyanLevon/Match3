@@ -30,6 +30,7 @@ public class GameSession
 
     public bool TrySwap(Cell a, Cell b) => !IsOver && Sim.TrySwap(a, b);
     public void DestroyAll() { if (!IsOver) Sim.DestroyAll(); }
+    public void Reshuffle() { if (!IsOver) Sim.Reshuffle(); }
     public void End() => _ended = true; // TimeLeft stays, so Elapsed is still the time played
 
     // How many fixed steps of 1 / StepsPerSecond are due after `time` more seconds; the rest carries over.
@@ -45,7 +46,7 @@ public class GameSession
     public void Tick(float dt)
     {
         if (IsOver) { Sim.Events.Clear(); return; } // the last tick's events must not be read again
-        TimeLeft = Math.Max(0, TimeLeft - dt);
+        if (!Sim.Reshuffling) TimeLeft = Math.Max(0, TimeLeft - dt);
         Sim.Tick(dt);
         foreach (var e in Sim.Events)
             if (e is Killed k) Score += _cfg.PointsPerPiece * k.Chain;
