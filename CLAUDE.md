@@ -3,12 +3,12 @@
 Test task for a programmer position at Game Forest: a Match-3 game in **C#**.
 Deadline: **7 days**. Any third-party library or framework is allowed **except Unity and Godot**.
 
-Status: day1 complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
+Status: `spec-version` complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
 ## Environment
 
 - Windows 11, .NET SDKs installed: 9.0, 10.0.
-- Git repo, current branch `day1`. No GitHub remote yet.
+- Git repo, GitHub remote `origin` (HarutyunyanLevon/Match3). New work goes on `extra`.
 - Solution: `Match3.slnx` → `src/Match3.Core`, `src/Match3.Game` (MonoGame.Framework.DesktopGL 3.8.6.1, FontStashSharp.MonoGame 1.6.2, raw assets in `Assets/`), `tests/Match3.Tests` (xUnit).
 - Build/test: `dotnet build`, `dotnet test`. Run: `dotnet run --project src/Match3.Game`.
 
@@ -16,10 +16,11 @@ Status: day1 complete: spec 1–28 on the rewritten architecture. Architecture a
 
 | Branch | Meaning |
 |--------|---------|
-| `day1` | Spec only: **every requirement below met** (1–28). Baseline submission. Tag `day1-end` = first cut (spec 1–14, old architecture). |
-| `day2` … `day7` | Extras added on top of day1 (more piece types, juice, modes, ...). |
+| `spec-version` | Spec only: **every requirement below met** (1–28). Baseline submission, frozen except for bug fixes. Was `day1`. Tag `day1-end` = first cut (spec 1–14, old architecture). |
+| `extra` | All extras, on top of `spec-version`; bug fixes are merged in from it. Replaces the planned `day2` … `day7`. |
+| `main` | Follows `extra`. |
 
-Rule: never break the requirements on later branches. Extras must not change the spec's behaviour (e.g. the 60 s timer, bonus rules) unless behind an option.
+Rule: never break the requirements on `extra`. Extras must not change the spec's behaviour (e.g. the 60 s timer, bonus rules) unless behind an option.
 
 ## Requirements (the spec, translated)
 
@@ -76,11 +77,11 @@ Rule: never break the requirements on later branches. Extras must not change the
 
 ## Decisions
 
-- **day1 scope** (changed 2026-12-18): the full spec, all 28 items. Order: spec 1–14 (done, tag `day1-end`) → architecture rewrite (`docs/plans/rewrite.md`, Levon reviews it) → bonuses 15–28.
-- **day2+**: extras only; a complete, polished match-3 by day7.
+- **spec-version scope** (was `day1`, changed 2026-12-18): the full spec, all 28 items. Order: spec 1–14 (done, tag `day1-end`) → architecture rewrite (`docs/plans/rewrite.md`, Levon reviews it) → bonuses 15–28.
+- **extra**: extras only; a complete, polished match-3 by the deadline. First extra: the debug window (`docs/plans/debug-window.md`).
 - **Delivery**: GitHub repo link given to the interviewer.
-- **day7 direction**: stay arcade (60 s mode), go deep on polish: bonus+bonus combos, juice, sound, high scores, modes, plus more piece types.
-- **Visuals**: day1/day2 use code-drawn shapes; day7 switches to sprite art + particles.
+- **extra direction**: stay arcade (60 s mode), go deep on polish: bonus+bonus combos, juice, sound, high scores, modes, plus more piece types.
+- **Visuals**: `spec-version` uses code-drawn shapes; `extra` switches to sprite art + particles.
 - **Tests**: xUnit tests for the logic layer (matching, gravity, bonus creation/triggering) from day1.
 - **Line direction**: perpendicular to the match (horizontal 4 → vertical Line, and vice versa).
 - **Board start**: no ready matches and at least one possible move. Reshuffle when no moves are left.
@@ -92,10 +93,10 @@ Rule: never break the requirements on later branches. Extras must not change the
 - **Solution layout**: `Match3.Core` (pure logic, no MonoGame reference) + `Match3.Game` (MonoGame) + `Match3.Tests` (xUnit).
 - **.NET**: .NET 10; ship a self-contained publish build.
 - **Matching**: checked every tick among idle pieces only; a piece joins matches the moment it lands.
-- **Screens/UI**: small hand-rolled screen system (Menu, Game, Game Over overlay); UI library only on day7 if needed.
+- **Screens/UI**: small hand-rolled screen system (Menu, Game, Game Over overlay); UI library only on `extra`, C# only (no native ImGui): Myra, for the debug window.
 - **Randomness**: one seeded RNG injected into Core.
 - **Assets**: no MGCB content pipeline. Raw PNG/WAV/TTF copied to output, loaded with `Texture2D.FromFile` / `SoundEffect.FromFile`; text via FontStashSharp. Music = looping SoundEffectInstance.
-- **GitHub layout**: `main` = day7 (latest); `day1`/`day2` kept as history branches. README explains branches and build/run.
+- **GitHub layout**: `main` = `extra` (latest); `spec-version` is the spec-only baseline. README explains branches and build/run.
 - **Config**: gameplay values (timer, scoring, timings, speeds, colour count) in `Assets/config.json` → `GameConfig` record with defaults, injected into Core; layout/visual values (window, cell size, HUD, colours) as named C# constants in Game. No magic numbers.
 - **Cell layers**: each cell has 3 layers: Bottom, Main, Cover. Layers are for drawing and click hit-testing: a click hits only the top-most non-empty layer, never passes through. Gameplay then asks that piece's behaviours (matchable, fallable, ...). Cross-layer rules (e.g. a cover locking the main piece) are deferred; day1 only fills Main.
 - **Piece types**: data-driven. `Assets/pieces.csv`, one row per type with behaviour flag columns (layer, matchable, fallable, swappable, clickable, damageable, hp, ...) → `PieceType`. A piece = `{ Type, Color?, State, Offset, Hp, Progress }`. Stay abstract; no box-specific code yet.
@@ -103,7 +104,7 @@ Rule: never break the requirements on later branches. Extras must not change the
 - **Animation**: Core exposes per-piece animation progress (0..1); the view applies easing (swap ease-in-out, dying pop then shrink+fade, accelerating fall). Values from config.
 - **Simulation structure**: one `Simulation` with small phase methods (swaps, deaths, gravity, falls, matches) and a per-tick event list (Matched, Destroyed, Landed); score/sound read events.
 - **Working style**: plan doc first, Levon approves it, then one step at a time (fresh subagent each), commit per step, keep code minimal.
-- **Git flow**: each day branch is its own line of work merged forward: `day1` → `day2` → `day7`.
+- **Git flow** (changed 2026-12-19): `spec-version` → merged into `extra` → `main` fast-forwards to `extra`.
 
 ## Working rules
 

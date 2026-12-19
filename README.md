@@ -6,10 +6,9 @@ A 60-second Match-3 game in C# with MonoGame, made as a test task for Game Fores
 
 | Branch | Meaning |
 |--------|---------|
-| `day1` | Full spec (1–28) on the rewritten architecture: core loop plus Line and Bomb bonuses. |
-| `day2` | Every requirement of the task met (adds Line and Bomb bonuses). Baseline submission. |
-| `day7` | day2 plus polish and extra features. |
-| `main` | Latest (= day7). |
+| `spec-version` | Full spec (1–28) and nothing else. Baseline submission. |
+| `extra` | `spec-version` plus extra features. |
+| `main` | Latest (= `extra`). |
 
 ## Build, run, test
 
