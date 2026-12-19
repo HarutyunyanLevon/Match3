@@ -106,6 +106,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Simulation structure**: one `Simulation` with small phase methods (swaps, deaths, gravity, falls, matches) and a per-tick event list (Matched, Destroyed, Landed); score/sound read events.
 - **Working style**: plan doc first, Levon approves it, then one step at a time (fresh subagent each), commit per step, keep code minimal.
 - **Git flow** (changed 2026-12-19): `spec-version` → merged into `extra`. Never the other way.
+- **Falling, refactor, generation, reshuffle** (2026-12-19, plan `docs/plans/falling-refactor.md`, not built until Levon approves it): columns fall as stacks; bombs and destroyers hit the piece drawn in the cell; boards are built without retries with at least `MinMoves` moves; a reshuffle moves the same pieces, shows "No moves, reshuffling", and stops the timer (agreed exception to the 60 s rule, `extra` only). Falling and hit fixes go to `spec-version` first.
 
 ## Working rules
 
