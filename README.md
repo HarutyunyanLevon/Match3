@@ -27,13 +27,15 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
   - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer + behaviour flags: matchable, fallable, swappable, clickable, colored, hp).
   - `Board` — each cell has three layers (`Bottom`, `Main`, `Cover`); gameplay uses `Main`, a click hits `Board.Top(cell)`.
   - `Simulation` — fixed-step phases (deaths, gravity, falls, swaps, reshuffle, matches); each tick fills `Events` (see `SimEvent.cs`). `Piece.Progress` drives swap/death/reshuffle animation. When no moves are left the same pieces slide to new cells (`Reshuffler`).
+  - `Falling`, `Swaps`, `Bonuses`, `Reshuffler` — the parts `Simulation` runs. A column falls as a stack: pieces never overlap. Destroyers and bombs hit the piece drawn in a cell.
+  - `Generator` — new boards with planted moves, and the new arrangement for a reshuffle; no retries.
   - `GameSession` — timer (stopped during a reshuffle), score (read from events), game over.
 - `src/Match3.Game` — MonoGame screens, code-drawn shapes, input, easing. `Layout.cs` holds every visual constant (window, cell size, fonts, colours). Font in `Assets/Fonts`.
 - `tests/Match3.Tests` — xUnit tests for Core (a test keeps `config.json` equal to `GameConfig` defaults).
 
 ## Debug window (`extra` only)
 
-Press **F1** on the Game Screen. Until then the game plays exactly like `spec-version`.
+Press **F1** on the Game Screen. Until then the game plays by the rules of `spec-version`; what differs is how boards are generated and the animated reshuffle.
 
 - **Seed / Generate** — new game from the typed seed; an empty field picks a random one. The same seed gives the same starting board.
 - **Pause** (Space) — stops the timer and the whole simulation. `.` runs one step while paused.
@@ -54,7 +56,7 @@ Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. P
 
 ## Bonuses
 
-- Made in `Simulation.Matches`: exactly 4 in a row → **Line** perpendicular to the run; 5+ in a row, or a horizontal and vertical run crossing (L/T) → **Bomb** (Bomb wins). Same colour as the run. It lands on the cell a player swap moved a piece into; in cascades on the crossing, else the lowest-then-leftmost cell.
+- Chosen in `Bonuses.For`: exactly 4 in a row → **Line** perpendicular to the run; 5+ in a row, or a horizontal and vertical run crossing (L/T) → **Bomb** (Bomb wins). Same colour as the run. It lands on the cell a player swap moved a piece into; in cascades on the crossing, else the lowest-then-leftmost cell.
 - Fired when destroyed (match, Destroyer or blast). A Line sends two Destroyers to the board edges, killing every cell they pass; a Bomb kills the 3x3 around it after 250 ms. Bonuses hit this way fire too.
 - Look: the gem shape plus a stripe in the Line's direction, or a ring for a Bomb; Destroyers are glowing bars with a trail; a blast is a growing square flash.
 
@@ -74,10 +76,10 @@ Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. P
 | 12 | Score per destroyed element, shown | `GameSession.cs` (from `Killed` events), `GameScreen.cs`, `GameSessionTests` |
 | 13 | 60 s timer, shown, hard stop | `GameSession.cs`, `GameSessionTests` |
 | 14 | Game Over with Ok → Main Menu | `GameScreen.cs` |
-| 15–18 | Exactly 4 → Line on the moved piece's cell, same colour, perpendicular | `Simulation.Bonus`, `SwapCreatesBonusOnTheMovedCell`, `CascadeCreatesBonus` |
-| 19–21 | Line fires two Destroyers to the edges, destroying what they pass, animated | `Simulation.Kill`/`Flights`, `Destroyer.cs`, `BoardView.cs`, `MatchedLineKillsItsLineOverTime` |
+| 15–18 | Exactly 4 → Line on the moved piece's cell, same colour, perpendicular | `Bonuses.For`, `SwapCreatesBonusOnTheMovedCell`, `CascadeCreatesBonus` |
+| 19–21 | Line fires two Destroyers to the edges, destroying what they pass, animated | `Simulation.Kill`, `Bonuses.Flights`, `Destroyer.cs`, `BoardView.cs`, `MatchedLineKillsItsLineOverTime` |
 | 22 | Destroyer triggers bonuses it passes | `Simulation.Kill`, `DestroyerTriggersBombItPasses` |
-| 23–24, 26 | 5+ → Bomb on the moved piece's cell, same colour | `Simulation.Bonus`, `SwapCreatesBonusOnTheMovedCell` |
-| 25 | H x V crossing → Bomb at the crossing | `Simulation.Bonus`, `CascadeCreatesBonus` |
-| 27 | Bomb: 3x3 destroyed after 250 ms | `Simulation.Blasts`, `GameConfig.BombDelay`/`BombRadius`, `BombBlasts3x3AfterDelay` |
+| 23–24, 26 | 5+ → Bomb on the moved piece's cell, same colour | `Bonuses.For`, `SwapCreatesBonusOnTheMovedCell` |
+| 25 | H x V crossing → Bomb at the crossing | `Bonuses.For`, `CascadeCreatesBonus` |
+| 27 | Bomb: 3x3 destroyed after 250 ms | `Bonuses.Blasts`, `GameConfig.BombDelay`/`BombRadius`, `BombBlasts3x3AfterDelay` |
 | 28 | Bonuses in the blast fire | `Simulation.Kill`, `BombBlastTriggersLineInside` |

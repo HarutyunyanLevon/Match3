@@ -5,7 +5,7 @@ Deadline: **7 days**. Any third-party library or framework is allowed **except U
 
 Status: `spec-version` complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
-On `extra`: debug window done (F1, `docs/plans/debug-window.md`).
+On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refactor, board generation and animated reshuffle (`docs/plans/falling-refactor.md`). Both done.
 
 ## Environment
 
@@ -72,7 +72,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - Line direction → perpendicular to the match.
 - "Moved last" in cascades → intersection, else lowest-then-leftmost cell.
 - Points → 10 per destroyed element, bonus kills included, cascade multiplier.
-- Initial board → no ready matches, at least one move; reshuffle when no moves.
+- Initial board → no ready matches, at least one move (`MinMoves` = 5 on `extra`); reshuffle when no moves.
 - Input during cascades → allowed for idle pieces; hard stop at 0 s.
 - L/T vs 4/5 lines → Bomb > Line.
 
@@ -85,12 +85,12 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Visuals**: `spec-version` uses code-drawn shapes; `extra` switches to sprite art + particles.
 - **Tests**: xUnit tests for the logic layer (matching, gravity, bonus creation/triggering) from day1.
 - **Line direction**: perpendicular to the match (horizontal 4 → vertical Line, and vice versa).
-- **Board start**: no ready matches and at least one possible move. Reshuffle when no moves are left.
+- **Board start**: no ready matches and at least one possible move (`extra`: at least `MinMoves`, planted). Reshuffle when no moves are left.
 - **Input during cascades**: allowed (pieces that are idle can be swapped while others fall), hard stop at 0 s. Levon wants this "if it's easy": fallback is input lock + finish cascade, then Game Over.
 - **Scoring**: 10 points per destroyed element (bonus kills included), cascade multiplier x2, x3, ...
 - **Bonus placement in cascades** (default, not grilled): no "moved last" element, so the bonus goes to the lowest-then-leftmost cell of the match; for L/T the intersection gets a Bomb. Priority: 5-line/intersection Bomb > 4-line Line.
 - **Framework**: MonoGame.
-- **Engine model**: time-based simulation. Board ticks with a fixed timestep; every piece has a state (idle, swapping, falling, dying). Idle pieces stay swappable during cascades. Destroyer flight and the 250 ms Bomb delay are simulated time. Tests drive it by ticking.
+- **Engine model**: time-based simulation. Board ticks with a fixed timestep (`extra`: `StepsPerSecond` = 240, so slow motion stays smooth); every piece has a state (idle, swapping, falling, dying). Idle pieces stay swappable during cascades. Destroyer flight and the 250 ms Bomb delay are simulated time. Tests drive it by ticking.
 - **Solution layout**: `Match3.Core` (pure logic, no MonoGame reference) + `Match3.Game` (MonoGame) + `Match3.Tests` (xUnit).
 - **.NET**: .NET 10; ship a self-contained publish build.
 - **Matching**: checked every tick among idle pieces only; a piece joins matches the moment it lands.
@@ -103,10 +103,10 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Piece types**: data-driven. `Assets/pieces.csv`, one row per type with behaviour flag columns (layer, matchable, fallable, swappable, clickable, damageable, hp, ...) → `PieceType`. A piece = `{ Type, Color?, State, Offset, Hp, Progress }`. Stay abstract; no box-specific code yet.
 - **Colours**: one `gem` type with a colour property; matchable coloured pieces match by colour regardless of type (so a Line matches gems of its colour). Bonuses carry a colour too.
 - **Animation**: Core exposes per-piece animation progress (0..1); the view applies easing (swap ease-in-out, dying pop then shrink+fade, accelerating fall). Values from config.
-- **Simulation structure**: one `Simulation` with small phase methods (swaps, deaths, gravity, falls, matches) and a per-tick event list (Matched, Destroyed, Landed); score/sound read events.
+- **Simulation structure**: `Simulation` runs the phases and owns events, chain and `Kill`; on `extra` the work is split into `Falling`, `Swaps`, `Bonuses` and `Reshuffler`. Per-tick event list (Matched, Destroyed, Landed, ...); score/sound read events.
 - **Working style**: plan doc first, Levon approves it, then one step at a time (fresh subagent each), commit per step, keep code minimal.
 - **Git flow** (changed 2026-12-19): `spec-version` → merged into `extra`. Never the other way.
-- **Falling, refactor, generation, reshuffle** (2026-12-19, plan `docs/plans/falling-refactor.md`, approved): columns fall as stacks; bombs and destroyers hit the piece drawn in the cell; boards are built without retries with at least `MinMoves` moves; a reshuffle moves the same pieces, shows "No moves, reshuffling", and stops the timer (agreed exception to the 60 s rule, `extra` only). Falling and hit fixes go to `spec-version` first.
+- **Falling, refactor, generation, reshuffle** (2026-12-19, plan `docs/plans/falling-refactor.md`; built): columns fall as stacks; bombs and destroyers hit the piece drawn in the cell; boards are built without retries with at least `MinMoves` moves; a reshuffle moves the same pieces, shows "No moves, reshuffling", and stops the timer (agreed exception to the 60 s rule, `extra` only). Falling and hit fixes go to `spec-version` first.
 
 ## Working rules
 

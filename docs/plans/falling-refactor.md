@@ -1,6 +1,8 @@
 # Falling fix, refactor, generation and reshuffle plan
 
-Status: approved by Levon 2026-12-19, in progress.
+Status: steps 1–9 done 2026-12-19, Levon reviews.
+
+Result: the same 300-game measurement now gives zero for all three problems, on both branches. New boards have at least 11 possible moves in 20,000 tries (median 25, was 19).
 
 ## What is wrong now
 
