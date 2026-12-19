@@ -5,6 +5,8 @@ Deadline: **7 days**. Any third-party library or framework is allowed **except U
 
 Status: `spec-version` complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
+On `extra`: debug window done (F1, `docs/plans/debug-window.md`).
+
 ## Environment
 
 - Windows 11, .NET SDKs installed: 9.0, 10.0.

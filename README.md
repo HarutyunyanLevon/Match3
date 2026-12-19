@@ -26,10 +26,21 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
   - `GameConfig` — every gameplay value (board size, colours, duration, points, swap/death/fall timings, bonus run lengths, destroyer speed, bomb delay/radius), loaded from `Assets/config.json`.
   - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer + behaviour flags: matchable, fallable, swappable, clickable, colored, hp).
   - `Board` — each cell has three layers (`Bottom`, `Main`, `Cover`); gameplay uses `Main`, a click hits `Board.Top(cell)`.
-  - `Simulation` — fixed-step phases (deaths, gravity, falls, swaps, matches); each tick fills `Events` (`Matched`, `Destroyed`, `Landed`). `Piece.Progress` drives swap/death animation.
+  - `Simulation` — fixed-step phases (deaths, gravity, falls, swaps, matches); each tick fills `Events` (see `SimEvent.cs`). `Piece.Progress` drives swap/death animation.
   - `GameSession` — timer, score (read from events), game over.
 - `src/Match3.Game` — MonoGame screens, code-drawn shapes, input, easing. `Layout.cs` holds every visual constant (window, cell size, fonts, colours). Font in `Assets/Fonts`.
 - `tests/Match3.Tests` — xUnit tests for Core (a test keeps `config.json` equal to `GameConfig` defaults).
+
+## Debug window (`extra` only)
+
+Press **F1** on the Game Screen. Until then the game plays exactly like `spec-version`.
+
+- **Seed / Generate** — new game from the typed seed; an empty field picks a random one. The same seed gives the same starting board.
+- **Pause** — stops the timer and the whole simulation.
+- **Type / Colour** — pick a piece, then click board cells to place it, also while paused. Esc stops placing. Moving pieces can't be replaced.
+- **Console** — info, warnings and errors, with filters for board state, swaps, matches and bonuses. Board state marks: `-` / `|` Line, `*` Bomb.
+
+Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. Plan: `docs/plans/debug-window.md`.
 
 ## Tweaking
 
@@ -55,7 +66,7 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 | 8–9 | Click selects, selected piece pulses | `GameScreen.cs` |
 | 10 | Adjacent swap, non-adjacent resets, no match swaps back | `GameScreen.cs`, `Simulation.TrySwap`, `SimulationTests` |
 | 11 | All movement animated | `Simulation.cs` (offsets), `GameScreen.cs` |
-| 12 | Score per destroyed element, shown | `GameSession.cs` (from `Matched` events), `GameScreen.cs`, `GameSessionTests` |
+| 12 | Score per destroyed element, shown | `GameSession.cs` (from `Killed` events), `GameScreen.cs`, `GameSessionTests` |
 | 13 | 60 s timer, shown, hard stop | `GameSession.cs`, `GameSessionTests` |
 | 14 | Game Over with Ok → Main Menu | `GameScreen.cs` |
 | 15–18 | Exactly 4 → Line on the moved piece's cell, same colour, perpendicular | `Simulation.Bonus`, `SwapCreatesBonusOnTheMovedCell`, `CascadeCreatesBonus` |
