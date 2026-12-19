@@ -6,9 +6,8 @@ A 60-second Match-3 game in C# with MonoGame, made as a test task for Game Fores
 
 | Branch | Meaning |
 |--------|---------|
-| `spec-version` | Full spec (1–28) and nothing else. Baseline submission. |
-| `extra` | `spec-version` plus extra features. |
-| `main` | Latest (= `extra`). |
+| `spec-version` | The spec-only version of the game: requirements 1–28 and nothing else. Default branch. |
+| `extra` | Extra features built on top of `spec-version`. |
 
 ## Build, run, test
 
