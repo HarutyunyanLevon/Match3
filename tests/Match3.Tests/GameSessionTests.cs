@@ -60,4 +60,46 @@ public class GameSessionTests
         Assert.Equal(PieceState.Idle, s.Sim.Board[a]!.State);
         Assert.Equal(0.25f, s.Elapsed);
     }
+
+    // A whole game at a debug speed, 60 frames/s, with a swap on every 60th step.
+    static (int Steps, int Score, string Board) Play(float speed)
+    {
+        var cfg = new GameConfig();
+        var s = new GameSession(cfg, new Random(1), TestBoards.Types);
+        int step = 0;
+        while (!s.IsOver)
+            for (int n = s.Steps(1 / 60f * speed); n > 0 && !s.IsOver; n--)
+            {
+                if (step++ % 60 == 0 && Matcher.FindMove(s.Sim.Board) is var (a, b)) s.TrySwap(a, b);
+                s.Tick(1f / cfg.StepsPerSecond);
+            }
+        var log = new GameLog();
+        log.Board(s.Sim.Board);
+        return (step, s.Score, log.Visible.Single().Text);
+    }
+
+    [Fact]
+    public void SameSeedAndSwapsGiveTheSameGameAtAnySpeed()
+    {
+        var normal = Play(1);
+        Assert.True(normal.Score > 0);
+        Assert.Equal(normal, Play(1 / 3f));
+        Assert.Equal(normal, Play(8 / 4f));
+    }
+
+    [Fact]
+    public void StepsLoseNoTime()
+    {
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var rng = new Random(1);
+        double time = 0;
+        int steps = 0;
+        for (int i = 0; i < 10_000; i++)
+        {
+            float frame = rng.NextSingle() * 0.03f; // many are shorter than one step
+            time += frame;
+            steps += s.Steps(frame);
+            Assert.InRange(time * 240 - steps, -0.001, 1.001);
+        }
+    }
 }

@@ -9,6 +9,7 @@ public class GameSession
     public int Score { get; private set; }
     readonly GameConfig _cfg;
     bool _ended;
+    double _due; // steps not run yet, less than one between frames
 
     public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
         : this(cfg, NewSim(cfg, rng, types)) { }
@@ -30,6 +31,15 @@ public class GameSession
     public bool TrySwap(Cell a, Cell b) => !IsOver && Sim.TrySwap(a, b);
     public void DestroyAll() { if (!IsOver) Sim.DestroyAll(); }
     public void End() => _ended = true; // TimeLeft stays, so Elapsed is still the time played
+
+    // How many fixed steps of 1 / StepsPerSecond are due after `time` more seconds; the rest carries over.
+    public int Steps(float time)
+    {
+        _due += (double)time * _cfg.StepsPerSecond;
+        int steps = (int)_due;
+        _due -= steps;
+        return steps;
+    }
 
     // Hard stop at 0 or End: once over, the simulation is frozen mid-cascade.
     public void Tick(float dt)

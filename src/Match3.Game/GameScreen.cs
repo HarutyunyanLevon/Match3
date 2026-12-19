@@ -32,7 +32,7 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(Seed);
         if (game.Debug.IsOpen) game.Debug.Update();
         float simTime = game.Debug.SimTime(dt);
-        if (simTime > 0) Tick(simTime);
+        if (simTime > 0) Run(simTime);
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
         {
@@ -60,14 +60,19 @@ public class GameScreen(Match3Game game, int seed) : IScreen
         if (clicked is { } cell && !game.Debug.Paused) Click(cell);
     }
 
+    // Runs the fixed steps that are due. Events only hold the last step, so each step is read at once.
     // With the debug window open an error is logged and pauses the game instead of crashing it.
-    private void Tick(float dt)
+    private void Run(float time)
     {
+        float dt = 1f / Cfg.StepsPerSecond;
         try
         {
-            Session.Tick(dt);
-            game.Log.Read(Session);
-            if (!Session.IsOver) UpdateBlasts(dt);
+            for (int n = Session.Steps(time); n > 0 && !Session.IsOver; n--)
+            {
+                Session.Tick(dt);
+                game.Log.Read(Session);
+                if (!Session.IsOver) UpdateBlasts(dt);
+            }
         }
         catch (Exception e) when (game.Debug.IsOpen)
         {

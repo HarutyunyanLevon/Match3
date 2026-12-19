@@ -16,6 +16,7 @@ public class Simulation
     readonly Bonuses _bonuses;
     int _chain; // match passes since the board was last fully idle
     bool _destroyAll;
+    bool _rested; // still since the last search for a possible move
 
     public Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types)
     {
@@ -32,6 +33,7 @@ public class Simulation
     {
         if (!Board.InBounds(at) || Board[at, type.Layer] is { State: not PieceState.Idle }) return false;
         Board[at, type.Layer] = new Piece(type, color);
+        _rested = false;
         return true;
     }
 
@@ -53,7 +55,7 @@ public class Simulation
 
     void KillAll()
     {
-        _destroyAll = false;
+        _destroyAll = _rested = false;
         _chain = Math.Max(1, _chain);
         for (int r = 0; r < Board.Size; r++)
             for (int c = 0; c < Board.Size; c++)
@@ -77,6 +79,7 @@ public class Simulation
         if (groups.Count > 0)
         {
             _chain++;
+            _rested = false;
             var matched = new List<(PieceColor?, List<Cell>)>();
             foreach (var group in groups)
             {
@@ -90,8 +93,10 @@ public class Simulation
             }
             Events.Add(new Matched(matched, _chain));
         }
-        else if (AllIdle())
+        else if (!AllIdle()) _rested = false;
+        else if (!_rested)
         {
+            _rested = true;
             _chain = 0;
             if (Matcher.FindMove(Board) == null)
             {

@@ -7,6 +7,7 @@ public record GameConfig
 {
     public int BoardSize { get; init; } = 8; // cells per side
     public int Colors { get; init; } = 5; // must not exceed PieceColor values / view shape colours
+    public int StepsPerSecond { get; init; } = 240; // simulation steps per game second, whatever the frame rate or debug speed
     public float Duration { get; init; } = 60f; // seconds
     public int PointsPerPiece { get; init; } = 10;
     public float SwapTime { get; init; } = 0.15f; // seconds

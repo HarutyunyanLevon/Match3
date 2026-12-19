@@ -591,6 +591,22 @@ public class SimulationTests
         Assert.Empty(s.Events);
     }
 
+    [Fact]
+    public void MovesAreSearchedOnceAtRestAndAgainAfterPlace()
+    {
+        var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
+        var b = TestBoards.Parse(row1, row1, "BRRGBYRG", row2, row1, row1, row2, row2); // dead but for the red at (2, 1)
+        var s = Sim(b);
+        s.Tick(0.01f);
+        Assert.Empty(s.Events);
+        b[2, 1]!.Color = PieceColor.Yellow; // behind the simulation's back: not noticed
+        s.Tick(0.01f);
+        Assert.Empty(s.Events);
+        Assert.True(s.Place(new(2, 1), TestBoards.Gem, PieceColor.Yellow));
+        s.Tick(0.01f);
+        Assert.Equal([new Reshuffled()], s.Events);
+    }
+
     // D7: DestroyAll.
     static int CountKilled(Simulation s) => s.Events.OfType<Killed>().Count();
 

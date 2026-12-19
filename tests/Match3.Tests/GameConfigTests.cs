@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Match3.Core;
 
 namespace Match3.Tests;
@@ -7,6 +8,20 @@ public class GameConfigTests
     [Fact]
     public void ConfigJsonMatchesDefaults() =>
         Assert.Equal(new GameConfig(), GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "config.json")));
+
+    [Fact]
+    public void ConfigJsonListsEveryValue() =>
+        Assert.Equal(typeof(GameConfig).GetProperties().Select(p => p.Name),
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "config.json"))).RootElement.EnumerateObject().Select(p => p.Name));
+
+    [Fact]
+    public void StepsPerSecondIsLoaded()
+    {
+        string path = Path.GetTempFileName();
+        File.WriteAllText(path, """{ "StepsPerSecond": 120 }""");
+        Assert.Equal(new GameConfig { StepsPerSecond = 120 }, GameConfig.Load(path));
+        File.Delete(path);
+    }
 }
 
 public class PieceTypesTests
