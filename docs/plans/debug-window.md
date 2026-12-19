@@ -8,13 +8,8 @@ Status: approved 2026-12-19.
 |--------|---------|
 | `spec-version` | `day1` renamed. Spec 1–28 only, frozen except for bug fixes, which are merged into `extra`. |
 | `extra` | Starts from `spec-version`. All extras, replaces `day2` … `day7`. First feature: the debug window. |
-| `main` | Follows `extra`. |
 
-GitHub has only `day1` (first commit, all of it is in `spec-version`) and it is the default branch.
-1. Push `spec-version`, `extra` and `main`.
-2. Levon sets `main` as the default branch in the GitHub settings (GitHub refuses to delete the default branch).
-3. Delete `day1` on GitHub.
-
+Done: `day1` is renamed and deleted on GitHub. `main` was dropped on 2026-12-19 (Levon): only these two branches exist.
 Tags `day1-end` and `day1-spec` keep their names.
 
 ## Debug window
