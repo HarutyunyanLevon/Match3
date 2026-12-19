@@ -1,6 +1,7 @@
 {
   "BoardSize": 8,
   "Colors": 5,
+  "MinMoves": 5,
   "StepsPerSecond": 240,
   "Duration": 60,
   "PointsPerPiece": 10,

@@ -23,7 +23,7 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 ## Layout
 
 - `src/Match3.Core` — pure logic, no MonoGame:
-  - `GameConfig` — every gameplay value (board size, colours, simulation steps per second, duration, points, swap/death/fall timings, bonus run lengths, destroyer speed, bomb delay/radius), loaded from `Assets/config.json`.
+  - `GameConfig` — every gameplay value (board size, colours, minimum moves on a new board, simulation steps per second, duration, points, swap/death/fall timings, bonus run lengths, destroyer speed, bomb delay/radius), loaded from `Assets/config.json`.
   - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer + behaviour flags: matchable, fallable, swappable, clickable, colored, hp).
   - `Board` — each cell has three layers (`Bottom`, `Main`, `Cover`); gameplay uses `Main`, a click hits `Board.Top(cell)`.
   - `Simulation` — fixed-step phases (deaths, gravity, falls, swaps, matches); each tick fills `Events` (see `SimEvent.cs`). `Piece.Progress` drives swap/death animation.
@@ -65,7 +65,7 @@ Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. P
 | 2 | Play opens Game Screen | `MenuScreen.cs` |
 | 3–4 | 8x8 board, one element per cell | `GameConfig.cs`, `Board.cs`, `Simulation.cs` (gravity/refill) |
 | 5 | Five coloured shapes | `PieceColor.cs`, `Shapes.cs` |
-| 6 | Random placement (no ready matches, at least one move) | `Generator.cs`, `GeneratorTests` |
+| 6 | Random placement (no ready matches, at least `MinMoves` moves) | `Generator.cs`, `GeneratorTests` |
 | 7 | 3+ in a row disappear, fall, refill from above | `Matcher.cs`, `Simulation.cs`, `MatcherTests`, `SimulationTests` |
 | 8–9 | Click selects, selected piece pulses | `GameScreen.cs`, `BoardView.cs` |
 | 10 | Adjacent swap, non-adjacent resets, no match swaps back | `GameScreen.cs`, `Simulation.TrySwap`, `SimulationTests` |

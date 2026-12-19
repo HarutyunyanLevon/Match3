@@ -24,7 +24,7 @@ public class GameSession
     static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
     {
         var board = new Board(cfg.BoardSize);
-        Generator.Fill(board, rng, cfg.Colors, types["gem"]);
+        Generator.Fill(board, rng, cfg, types["gem"]);
         return new Simulation(board, rng, cfg, types);
     }
 

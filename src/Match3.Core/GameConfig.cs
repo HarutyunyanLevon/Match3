@@ -6,7 +6,8 @@ namespace Match3.Core;
 public record GameConfig
 {
     public int BoardSize { get; init; } = 8; // cells per side
-    public int Colors { get; init; } = 5; // must not exceed PieceColor values / view shape colours
+    public int Colors { get; init; } = 5; // spec 5; Load accepts only 5
+    public int MinMoves { get; init; } = 5; // possible moves a new board has at least, 1-8
     public int StepsPerSecond { get; init; } = 240; // simulation steps per game second, whatever the frame rate or debug speed
     public float Duration { get; init; } = 60f; // seconds
     public int PointsPerPiece { get; init; } = 10;
@@ -21,5 +22,12 @@ public record GameConfig
     public int BombRadius { get; init; } = 1; // cells from centre: 1 = 3x3, spec 27
 
     // Missing keys keep their defaults.
-    public static GameConfig Load(string path) => JsonSerializer.Deserialize<GameConfig>(File.ReadAllText(path)) ?? new();
+    public static GameConfig Load(string path)
+    {
+        var cfg = JsonSerializer.Deserialize<GameConfig>(File.ReadAllText(path)) ?? new();
+        if (cfg.Colors != 5) throw new InvalidDataException($"Colors must be 5, not {cfg.Colors}");
+        if (cfg.MinMoves is < 1 or > 8) throw new InvalidDataException($"MinMoves must be 1 to 8, not {cfg.MinMoves}");
+        if (cfg.StepsPerSecond < 1) throw new InvalidDataException($"StepsPerSecond must be at least 1, not {cfg.StepsPerSecond}");
+        return cfg;
+    }
 }

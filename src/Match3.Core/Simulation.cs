@@ -100,7 +100,7 @@ public class Simulation
             _chain = 0;
             if (Matcher.FindMove(Board) == null)
             {
-                Generator.Fill(Board, _rng, _cfg.Colors, _spawn);
+                Generator.Fill(Board, _rng, _cfg, _spawn);
                 Events.Add(new Reshuffled());
             }
         }

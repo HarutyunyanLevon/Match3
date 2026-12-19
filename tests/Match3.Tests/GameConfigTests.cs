@@ -22,6 +22,22 @@ public class GameConfigTests
         Assert.Equal(new GameConfig { StepsPerSecond = 120 }, GameConfig.Load(path));
         File.Delete(path);
     }
+
+    [Theory]
+    [InlineData("Colors", 4)]
+    [InlineData("Colors", 6)]
+    [InlineData("MinMoves", 0)]
+    [InlineData("MinMoves", 9)]
+    [InlineData("StepsPerSecond", 0)]
+    public void BadValueIsRejected(string key, int value)
+    {
+        string path = Path.GetTempFileName();
+        File.WriteAllText(path, $$"""{ "{{key}}": {{value}} }""");
+        var error = Assert.Throws<InvalidDataException>(() => GameConfig.Load(path));
+        Assert.StartsWith($"{key} must be", error.Message);
+        Assert.EndsWith($"not {value}", error.Message);
+        File.Delete(path);
+    }
 }
 
 public class PieceTypesTests
