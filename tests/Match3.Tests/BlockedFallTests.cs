@@ -371,7 +371,8 @@ public class BlockedFallTests
                     else if (e is Matched { Groups: var groups } && groups.Exists(g => g.Cells.Count == 4)) seen.Add("4");
                 if (flying > s.Flyers.Count) seen.Add("flown");
                 Assert.All(TestBoards.Pieces(b).OfType<Piece>(), p => Assert.Equal(p.Type.HasColor, p.Color != null));
-                if (s.AllIdle()) Assert.DoesNotContain(Matcher.FindRuns(b), r => r.IsSquare);
+                // Chameleons change after a tick's matches, so a match they make waits for the next tick, and no longer.
+                if (s.AllIdle() && !s.Events.Exists(e => e is Recolored)) Assert.Empty(Matcher.FindRuns(b));
                 busy = s.AllIdle() ? 0 : busy + 1 / 60f;
                 Assert.InRange(busy, 0, 25);
             }
