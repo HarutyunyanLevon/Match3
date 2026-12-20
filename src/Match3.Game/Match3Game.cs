@@ -49,7 +49,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         Batch = new SpriteBatch(GraphicsDevice);
         Pixel = new Texture2D(GraphicsDevice, 1, 1);
         Pixel.SetData([Color.White]);
-        Shapes = new Shapes(GraphicsDevice);
+        Shapes = new Shapes(this);
         Sprites = new Sprites(GraphicsDevice);
         Backdrop = new Backdrop(GraphicsDevice, Layout.BoardRect(GameScreen.Cfg.BoardSize));
         Fonts.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "Poppins-Bold.ttf")));

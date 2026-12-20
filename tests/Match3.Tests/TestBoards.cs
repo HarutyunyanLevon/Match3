@@ -9,7 +9,11 @@ static class TestBoards
     public static readonly PieceType LineH = Gem with { Id = "line_h", Symbol = '-', Effect = Effect.LineH };
     public static readonly PieceType LineV = Gem with { Id = "line_v", Symbol = '|', Effect = Effect.LineV };
     public static readonly PieceType Bomb = Gem with { Id = "bomb", Symbol = '*', Effect = Effect.Bomb };
-    public static readonly Dictionary<string, PieceType> Types = new() { ["gem"] = Gem, ["line_h"] = LineH, ["line_v"] = LineV, ["bomb"] = Bomb };
+    public static readonly PieceType Ice = new("ice", 'I', Layer.Cover, Hp: 2, CanBlock: true, HitByMatch: true, HitByBonus: true);
+    public static readonly PieceType Box = new("box", 'B', Hp: 2, CanBlock: true, HitByNear: true, HitByBonus: true, DropChance: 0.3f);
+    public static readonly PieceType Jelly = new("jelly", 'J', Layer.Bottom, HitByAbove: true);
+    public static readonly PieceType Stone = new("stone", 'T', CanFall: true, HitByBonus: true);
+    public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone }.ToDictionary(t => t.Id);
 
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.
     public static Board Parse(params string[] rows)

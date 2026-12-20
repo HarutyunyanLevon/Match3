@@ -1,11 +1,12 @@
 namespace Match3.Core;
 
 public abstract record SimEvent;
-public record Matched(List<(PieceColor? Color, List<Cell> Cells)> Groups, int Chain) : SimEvent;
+public record Matched(List<(PieceColor? Color, List<Cell> Cells, int Kills)> Groups, int Chain) : SimEvent; // Kills = how many Killed the group caused: the last ones of the tick, group by group
 public record Destroyed(Cell Cell) : SimEvent;
 public record Landed(Cell Cell) : SimEvent;
 public record Created(Cell Cell, PieceType Type) : SimEvent;
-public record Killed(Cell Cell, PieceColor? Color, int Chain) : SimEvent; // a piece started dying (match, destroyer or blast) drawn in Cell; scores
+public record Damaged(Cell Cell, PieceType Type, int Hp) : SimEvent; // a piece was hit and has Hp left
+public record Killed(Cell Cell, PieceType Type, PieceColor? Color, int Chain) : SimEvent; // a piece started dying drawn in Cell; scores
 public record Fired(Cell Cell, Effect Effect, PieceColor? Color) : SimEvent;
 public record Exploded(Cell Cell) : SimEvent; // a bomb's blast hit, BombDelay after it fired
 public record Swapped(Cell A, Cell B) : SimEvent; // a swap finished and stays

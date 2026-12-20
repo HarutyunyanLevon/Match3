@@ -56,11 +56,11 @@ public class EffectsTests
         var points = new FloatingPoints(new GameConfig());
         for (int col = 0; col < 8; col++)
         {
-            points.Read([new Killed(new(3, col), PieceColor.Red, 2)]);
+            points.Read([new Killed(new(3, col), TestBoards.Gem, PieceColor.Red, 2)]);
             points.Step(0.05f);
         }
         Assert.Equal(160, Assert.Single(points.Labels).Points);
-        for (int i = 0; i < 50; i++) points.Read([new Exploded(new(3, 3)), new Killed(new(3, 3), PieceColor.Red, 1)]);
+        for (int i = 0; i < 50; i++) points.Read([new Exploded(new(3, 3)), new Killed(new(3, 3), TestBoards.Gem, PieceColor.Red, 1)]);
         Assert.Equal(Layout.MaxPoints, points.Labels.Count);
     }
 

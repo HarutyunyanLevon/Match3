@@ -188,7 +188,7 @@ public class BoardView(Match3Game game, Simulation sim)
         game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale);
         if (p.Type.Effect == Effect.Bomb)
             game.Shapes.DrawHeat(sb, p.Type, p.Color, center, size, Layout.HeatAmount * (0.5f + 0.5f * MathF.Sin(_time * Layout.HeatSpeed)), scale);
-        else if (p.Type.Effect != Effect.None && p.State != PieceState.Dying && _time / Layout.GlintTime % 1 / Layout.GlintSweep is < 1 and var glint)
+        else if (p.Type.Effect is Effect.LineH or Effect.LineV && p.State != PieceState.Dying && _time / Layout.GlintTime % 1 / Layout.GlintSweep is < 1 and var glint)
             game.Shapes.DrawGlint(sb, p.Type, p.Color, center, size, glint, scale);
     }
 

@@ -36,10 +36,17 @@ public class Shapes
     private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Effect]
     private readonly Texture2D[][] _lights; // same indexes: the part of a bonus that lights up, additive
 
-    public Shapes(GraphicsDevice gd)
+    private static readonly string[] Drawn = ["gem", "line_h", "line_v", "bomb"]; // types with a drawing; the others are a tile
+    private readonly Match3Game _game;
+    private readonly Texture2D _tile;
+
+    public Shapes(Match3Game game)
     {
-        const int size = Layout.CandyTextureSize;
-        Effect[] effects = [Effect.None, Effect.LineH, Effect.LineV, Effect.Bomb]; // in enum order; the others have no look yet
+        const int size = Layout.CandyTextureSize, tile = Layout.CellSize - 2 * Layout.PiecePadding;
+        _game = game;
+        var gd = game.GraphicsDevice;
+        _tile = Texture(gd, tile, tile, p => Vector4.One * Inside(RoundedBox(p, new Vector2(tile / 2f), Layout.TileRadius)));
+        Effect[] effects = [Effect.None, Effect.LineH, Effect.LineV, Effect.Bomb]; // in enum order; only the Drawn types use them
         _textures = BakeAll((form, color, effect, p) => Sample(form, color, effect, p));
         _lights = BakeAll((form, _, effect, p) => effect == Effect.None ? Vector4.Zero : Lights(form, effect, p));
 
@@ -64,8 +71,18 @@ public class Shapes
     }
 
     // size = the candy without its shadow and halo; scale = its squish; angle in radians.
-    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null, float angle = 0) =>
-        Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
+    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null, float angle = 0)
+    {
+        if (Drawn.Contains(type.Id)) Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
+        else DrawTile(sb, type, color, center, size, type.Layer == Layer.Cover ? alpha * Layout.CoverTileAlpha : alpha, scale ?? Vector2.One);
+    }
+
+    private void DrawTile(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha, Vector2 scale)
+    {
+        float zoom = size / _tile.Width;
+        sb.Draw(_tile, center, null, Layout.ColorOf(color) * alpha, 0, _tile.Bounds.Size.ToVector2() / 2, scale * zoom, SpriteEffects.None, 0);
+        _game.DrawTextCentered($"{type.Symbol}", Layout.TileFont, center, Layout.Text, zoom, alpha);
+    }
 
     // Over a bomb: its core and cracks glow by heat = 0..1.
     public void DrawHeat(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float heat, Vector2 scale) =>

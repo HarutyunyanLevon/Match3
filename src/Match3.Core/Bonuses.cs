@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace Match3.Core;
 
-// Which bonus a match creates, and what fired bonuses do: bomb delays and destroyer flight. hit destroys the piece drawn in a cell.
-class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, List<SimEvent> events, Action<Cell> hit)
+// Which bonus a match creates, and what fired bonuses do: bomb delays and destroyer flight. hit damages what is drawn in a cell, each piece of the set only once.
+class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, List<SimEvent> events, Action<Cell, HashSet<Piece>> hit)
 {
     readonly List<Destroyer> _destroyers = [];
     readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
@@ -11,17 +11,18 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
     public bool Active => _destroyers.Count > 0 || _blasts.Count > 0;
 
     // Bomb > Line: H x V crossing -> Bomb at the crossing (25); 5+ -> Bomb (23); exactly 4 -> Line perpendicular to the run (15, 18).
-    public (Cell, PieceType?) For(List<Run> group, List<Cell> cells, IReadOnlyList<Cell> moved)
+    // destroyed = the matched cells whose candy died: only they can hold the bonus.
+    public (Cell, PieceType)? For(List<Run> group, List<Cell> destroyed, IReadOnlyList<Cell> moved)
     {
         var cross = group.Where(r => r.IsHorizontal).SelectMany(r => r.Cells)
             .Intersect(group.Where(r => !r.IsHorizontal).SelectMany(r => r.Cells)).ToList();
-        if (cross.Count > 0) return (cross[0], types["bomb"]);
-        // No crossing means the group is a single run. Placement: the piece moved last, else lowest-then-leftmost (16, 24).
-        var run = group[0];
-        var at = cells.Where(moved.Contains).Append(cells.OrderByDescending(c => c.Row).ThenBy(c => c.Col).First()).First();
-        if (run.Cells.Count >= cfg.BombRun) return (at, types["bomb"]);
-        if (run.Cells.Count == cfg.LineRun) return (at, types[run.IsHorizontal ? "line_v" : "line_h"]);
-        return (at, null);
+        var run = group[0]; // no crossing means the group is a single run
+        string? type = cross.Count > 0 || run.Cells.Count >= cfg.BombRun ? "bomb" : run.Cells.Count != cfg.LineRun ? null : run.IsHorizontal ? "line_v" : "line_h";
+        if (type == null || destroyed.Count == 0) return null;
+        // Placement: the crossing, else the piece moved last, else lowest-then-leftmost (16, 24).
+        var at = cross.Where(destroyed.Contains).Concat(destroyed.Where(moved.Contains))
+            .Append(destroyed.OrderByDescending(c => c.Row).ThenBy(c => c.Col).First()).First();
+        return (at, types[type]);
     }
 
     public void Fire(Cell at, Effect e)
@@ -47,9 +48,10 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
             _blasts.RemoveAt(i);
             events.Add(new Exploded(at));
             int k = cfg.BombRadius;
+            var once = new HashSet<Piece>();
             for (int r = -k; r <= k; r++)
                 for (int c = -k; c <= k; c++)
-                    hit(new(at.Row + r, at.Col + c));
+                    hit(new(at.Row + r, at.Col + c), once);
         }
     }
 
@@ -64,8 +66,8 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
             {
                 d.Done++;
                 at = new(d.From.Row + (int)d.Dir.Y * d.Done, d.From.Col + (int)d.Dir.X * d.Done);
-                hit(at);
-                if (d.Dir.Y < 0) hit(at with { Row = at.Row + 1 }); // a piece falling past it may have just crossed into the cell behind
+                hit(at, d.Hit);
+                if (d.Dir.Y < 0) hit(at with { Row = at.Row + 1 }, d.Hit); // a piece falling past it may have just crossed into the cell behind
             }
             if (!board.InBounds(at)) _destroyers.Remove(d);
         }

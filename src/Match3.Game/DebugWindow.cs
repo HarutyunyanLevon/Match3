@@ -150,9 +150,9 @@ public class DebugWindow(Match3Game game)
         }
         for (int i = 0; i < GameScreen.Cfg.Colors; i++)
             DrawSlot(Slot(ColorRow, i), Types[0], (PieceColor)i, Picked?.Color == (PieceColor)i);
-        var middle = Slot(ColorRow, GameScreen.Cfg.Colors / 2);
+        var free = Slot(ColorRow, GameScreen.Cfg.Colors); // the two empty places after the colours
         if (Picked != null)
-            game.DrawTextCentered("Esc: stop placing", Layout.PaletteFont, new(middle.Center.X, middle.Bottom + Layout.PaletteHintY), Layout.Text);
+            game.DrawTextCentered("Esc: stop placing", Layout.PaletteFont, new(free.Right + Layout.DebugSpacing / 2, free.Center.Y), Layout.Text);
     }
 
     private void DrawLabel(string text, int row) => game.DrawTextCentered(text, Layout.PaletteFont,

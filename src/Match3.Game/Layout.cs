@@ -87,6 +87,10 @@ public static class Layout
     public const float HaloAlpha = 0.75f, HaloWidth = 0.2f, HaloWhiteness = 0.25f;
     public static readonly Color Stripe = new(255, 252, 244), Ember = new(255, 120, 30), Core = new(255, 250, 200);
 
+    // The look of a piece without a drawing: a tile with its symbol. Covers let the candy show through.
+    public const int TileRadius = 14, TileFont = 40;
+    public const float CoverTileAlpha = 0.5f;
+
     // Reshuffle text: a dark band across the board with the text centred in it.
     public const int ReshuffleFont = 48, ReshuffleBandHeight = 120;
     public static readonly Color ReshuffleBand = Shadow * 0.8f;
@@ -132,7 +136,7 @@ public static class Layout
     public const float DebugStepTime = 1 / 60f, FpsRefreshTime = 1; // seconds
     // Piece palette: rows of square slots, a row label on the left and the type id under each type.
     public const int PaletteTop = 130, PaletteLabelWidth = 90, PaletteSlot = 64, PaletteRowHeight = 100, PalettePerRow = 7;
-    public const int PaletteFont = 20, PaletteCaptionY = 12, PaletteBorder = 4, PaletteHintY = 30;
+    public const int PaletteFont = 20, PaletteCaptionY = 12, PaletteBorder = 4;
     // Console: a row of filters, the scrolling list fills the rest of the window.
     public const int ConsoleFilterSpacing = 24, ConsoleCheckSpacing = 6;
     public const int ConsoleTokenLength = 3, ConsoleTokenWidth = 28; // a board token is 2 characters and a space

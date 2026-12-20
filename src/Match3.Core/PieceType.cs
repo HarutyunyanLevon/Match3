@@ -9,6 +9,9 @@ public enum Effect { None, LineH, LineV, Bomb, Color, Fly, Paint }
 
 public enum Act { None, Spread, Recolor }
 
+// What hits a piece: a match on it, a match beside it, a bonus, the Main piece above it dying.
+public enum Cause { Match, Near, Bonus, Above }
+
 // What each column means: docs/plans/mechanics.md.
 public record PieceType(
     string Id, char Symbol, Layer Layer = Layer.Main, int Width = 1, int Height = 1, int Hp = 1,
@@ -16,7 +19,16 @@ public record PieceType(
     bool HitByMatch = false, bool HitByNear = false, bool HitByBonus = false, bool HitByAbove = false,
     Effect Effect = Effect.None, bool FiresOnSwap = false,
     Act Act = Act.None, float ActSeconds = 0, int ActMoves = 0,
-    bool Collect = false, float DropChance = 0);
+    bool Collect = false, float DropChance = 0)
+{
+    public bool HitBy(Cause cause) => cause switch
+    {
+        Cause.Match => HitByMatch,
+        Cause.Near => HitByNear,
+        Cause.Bonus => HitByBonus,
+        _ => HitByAbove,
+    };
+}
 
 public static class PieceTypes
 {

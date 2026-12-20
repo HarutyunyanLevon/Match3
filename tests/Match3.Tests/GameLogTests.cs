@@ -102,6 +102,17 @@ public class GameLogTests
     }
 
     [Fact]
+    public void BoardTextShowsTheSymbolsOfBlockers()
+    {
+        var b = new Board(2);
+        b[0, 0] = new Piece(TestBoards.Box);
+        b[0, 1] = new Piece(TestBoards.Stone);
+        var log = new GameLog();
+        log.Board(b);
+        Assert.Equal("#B #T\n.  . ", log.Visible.Single().Text);
+    }
+
+    [Fact]
     public void FiltersHideButKeepEntries()
     {
         var log = new GameLog();

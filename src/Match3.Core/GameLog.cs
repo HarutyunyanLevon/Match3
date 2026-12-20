@@ -63,7 +63,7 @@ public class GameLog
                 case Swapped s: Info($"Swapped {At(s.A)} with {At(s.B)}", LogFlag.Swaps); break;
                 case SwappedBack s: Info($"Swapped back {At(s.A)} with {At(s.B)}: no match", LogFlag.Swaps); break;
                 case Matched m:
-                    foreach (var (color, cells) in m.Groups)
+                    foreach (var (color, cells, _) in m.Groups)
                         Info($"Matched {color?.ToString() ?? "uncoloured"} x{m.Chain}: {string.Join(' ', cells.Select(At))}", LogFlag.Matches);
                     break;
                 case Created c: Info($"Created {c.Type.Effect} at {At(c.Cell)}", LogFlag.Bonuses); break;
@@ -82,7 +82,7 @@ public class GameLog
     // 1-based, so a person can count the cells on screen.
     static string At(Cell c) => $"({c.Row + 1},{c.Col + 1})";
 
-    // Main layer, one "colour initial + bonus mark" token per cell.
+    // Main layer, one "colour initial + mark" token per cell.
     static string BoardText(Board board)
     {
         var sb = new StringBuilder();
@@ -92,17 +92,12 @@ public class GameLog
             for (int c = 0; c < board.Size; c++)
             {
                 if (c > 0) sb.Append(' ');
-                sb.Append(board[r, c] is { } p ? $"{p.Color?.ToString()[0] ?? '#'}{Mark(p.Type.Effect)}" : ". ");
+                sb.Append(board[r, c] is { } p ? $"{p.Color?.ToString()[0] ?? '#'}{Mark(p.Type)}" : ". ");
             }
         }
         return sb.ToString();
     }
 
-    static char Mark(Effect effect) => effect switch
-    {
-        Effect.LineH => '-',
-        Effect.LineV => '|',
-        Effect.Bomb => '*',
-        _ => ' ',
-    };
+    // Plain candies have none.
+    static char Mark(PieceType type) => type is { Effect: Effect.None, CanMatch: true } ? ' ' : type.Symbol;
 }

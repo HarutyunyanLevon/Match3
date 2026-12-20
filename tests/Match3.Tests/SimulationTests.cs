@@ -541,7 +541,7 @@ public class SimulationTests
         var s = FireAtColumn3(b);
         Assert.Equal(PieceState.Dying, drawn.State);
         Assert.Equal(-2, drawn.Offset.Y, 0.01f); // no jump
-        Assert.Contains(s.Events, e => e is Killed(var at, _, _) && at == new Cell(5, 3));
+        Assert.Contains(s.Events, e => e is Killed(var at, _, _, _) && at == new Cell(5, 3));
         Assert.NotEqual(PieceState.Dying, assigned.State);
     }
 

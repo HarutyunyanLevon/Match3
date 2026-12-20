@@ -19,12 +19,14 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
     public bool TryStart(Cell a, Cell b)
     {
         if (!board.InBounds(a) || !board.InBounds(b) || !a.IsAdjacent(b)) return false;
-        if (board[a] is not { State: PieceState.Idle, Type.CanSwap: true } || board[b] is not { State: PieceState.Idle, Type.CanSwap: true }) return false;
+        if (!Free(a) || !Free(b)) return false;
         var s = new Swap(a, b);
         Exchange(s);
         _swaps.Add(s);
         return true;
     }
+
+    bool Free(Cell c) => board[c] is { State: PieceState.Idle, Type.CanSwap: true } && board[c, Layer.Cover] is not { Type.CanBlock: true };
 
     public void Tick(float dt)
     {
