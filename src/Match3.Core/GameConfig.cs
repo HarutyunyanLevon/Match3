@@ -24,6 +24,8 @@ public record GameConfig
     public float ReshuffleTextTime { get; init; } = 0.6f; // seconds the pieces stand still before they slide
     public float ReshuffleSlideTime { get; init; } = 0.9f; // seconds
 
+    public int PointsOf(Killed k) => PointsPerPiece * k.Chain;
+
     // Missing keys keep their defaults.
     public static GameConfig Load(string path)
     {

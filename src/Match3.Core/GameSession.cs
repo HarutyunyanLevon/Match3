@@ -49,6 +49,6 @@ public class GameSession
         if (!Sim.Reshuffling) TimeLeft = Math.Max(0, TimeLeft - dt);
         Sim.Tick(dt);
         foreach (var e in Sim.Events)
-            if (e is Killed k) Score += _cfg.PointsPerPiece * k.Chain;
+            if (e is Killed k) Score += _cfg.PointsOf(k);
     }
 }

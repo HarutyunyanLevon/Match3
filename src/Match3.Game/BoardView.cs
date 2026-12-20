@@ -21,6 +21,7 @@ public class BoardView(Match3Game game, Simulation sim)
     private readonly List<Beam> _beams = [];
     private readonly List<Swell> _swells = [];
     private readonly Particles _particles = new();
+    private readonly FloatingPoints _points = new(GameScreen.Cfg);
     private readonly Random _rng = new(Layout.EffectSeed);
     private readonly Squish _squish = new(GameScreen.Cfg.FallMaxSpeed);
     private float _time, _shakeAge = Layout.ShakeTime;
@@ -39,6 +40,7 @@ public class BoardView(Match3Game game, Simulation sim)
         _squish.Step(sim, dt);
         for (int i = 0; i < _swells.Count; i++) _swells[i] = _swells[i] with { Age = _swells[i].Age + dt };
         StepEffects(dt);
+        _points.Read(sim.Events);
         foreach (var e in sim.Events)
             switch (e)
             {
@@ -54,6 +56,7 @@ public class BoardView(Match3Game game, Simulation sim)
     {
         _shakeAge += dt;
         _particles.Step(dt);
+        _points.Step(dt);
         Fade(_under, dt);
         Fade(_over, dt);
         // Spec 19-21: beams fly at the destroyers' speed, and on past the edge until their trail has left the board too.
@@ -158,10 +161,11 @@ public class BoardView(Match3Game game, Simulation sim)
             game.Sprites.DrawBeam(sb, b.From + b.Dir * Math.Max(0, b.Length - Layout.TrailLength), b.From + b.Dir * b.Length, b.Color);
         sb.End();
 
-        // Bursts and flashes may fly over the rim.
+        // Bursts, flashes and points may fly over the rim.
         sb.Begin(transformMatrix: shaken);
         DrawFlashes(sb, _over);
         _particles.Draw(sb, game.Sprites.Grain);
+        foreach (var l in _points.Labels) DrawPoints(l);
         sb.End();
         sb.Begin();
     }
@@ -201,6 +205,13 @@ public class BoardView(Match3Game game, Simulation sim)
         game.Shapes.DrawPiece(sb, bomb, s.Color, center, size);
         game.Shapes.DrawHeat(sb, bomb, s.Color, center, size, 1, Vector2.One);
         Sprites.DrawCentered(sb, game.Sprites.Glow, center, size, Sprites.Additive(Layout.Core, t * t * 0.6f));
+    }
+
+    private void DrawPoints(FloatingPoints.Label l)
+    {
+        float t = l.Quiet / Layout.PointsLife;
+        var at = Center(l.At.Y, l.At.X) - new Vector2(0, Layout.PointsRise * t * (2 - t));
+        game.DrawTextCentered($"{l.Points}", Layout.PointsFont, at, l.Color, Hud.Bounce(l.Age, -Layout.PointsBounce), 1 - t * t * t, Layout.PointsOutline);
     }
 
     private static void DrawFlashes(SpriteBatch sb, List<Flash> flashes)

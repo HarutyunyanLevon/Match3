@@ -8,12 +8,12 @@ public class Simulation
     public Board Board { get; }
     public List<SimEvent> Events { get; } = []; // what happened during the last Tick
     public IReadOnlyList<Destroyer> Destroyers => _bonuses.Destroyers;
+    public int Chain { get; private set; } // match passes since the board was last fully idle, at most MaxMultiplier
     readonly GameConfig _cfg;
     readonly Falling _falling;
     readonly Swaps _swaps;
     readonly Bonuses _bonuses;
     readonly Reshuffler _reshuffler;
-    int _chain; // match passes since the board was last fully idle, at most MaxMultiplier
     bool _destroyAll, _reshuffle; // requests
     bool _rested; // still since the last search for a possible move
 
@@ -61,7 +61,7 @@ public class Simulation
     void KillAll()
     {
         _destroyAll = _rested = false;
-        _chain = Math.Max(1, _chain);
+        Chain = Math.Max(1, Chain);
         for (int r = 0; r < Board.Size; r++)
             for (int c = 0; c < Board.Size; c++)
                 Kill(new(r, c));
@@ -83,7 +83,7 @@ public class Simulation
         var groups = Matcher.Groups(Matcher.FindRuns(Board));
         if (groups.Count > 0)
         {
-            _chain = Math.Min(_chain + 1, _cfg.MaxMultiplier);
+            Chain = Math.Min(Chain + 1, _cfg.MaxMultiplier);
             _rested = false;
             var matched = new List<(PieceColor?, List<Cell>)>();
             foreach (var group in groups)
@@ -96,13 +96,13 @@ public class Simulation
                 Board[at] = new Piece(type, Board[at]!.Color);
                 Events.Add(new Created(at, type));
             }
-            Events.Add(new Matched(matched, _chain));
+            Events.Add(new Matched(matched, Chain));
         }
         else if (!AllIdle()) _rested = false;
         else if (!_rested || _reshuffle)
         {
             _rested = true;
-            _chain = 0;
+            Chain = 0;
             bool dead = Matcher.FindMove(Board) == null;
             if (!dead && !_reshuffle) return;
             _reshuffle = false;
@@ -136,7 +136,7 @@ public class Simulation
         if (p.State == PieceState.Swapping) p.Offset = Vector2.Zero;
         p.State = PieceState.Dying;
         p.Progress = p.Velocity = 0;
-        Events.Add(new Killed(drawn, p.Color, _chain));
+        Events.Add(new Killed(drawn, p.Color, Chain));
         var e = p.Type.Effect;
         if (e == Effect.None) return;
         Events.Add(new Fired(drawn, e, p.Color));

@@ -107,12 +107,16 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         DrawTextCentered(text, Layout.ButtonFont, r.Center.ToVector2() - new Vector2(0, Layout.ButtonLipHeight), Layout.Text);
     }
 
-    public void DrawTextCentered(string text, int size, Vector2 center, Color color)
+    public void DrawTextCentered(string text, int size, Vector2 center, Color color, float scale = 1, float alpha = 1, int outline = 0)
     {
         var font = Fonts.GetFont(size);
-        var at = center - font.MeasureString(text) / 2;
+        var middle = font.MeasureString(text) / 2;
+        var zoom = new Vector2(scale); // the glyphs stay in one size, so animating it adds nothing to the font's atlas
+        var shadow = Layout.Shadow * (alpha * alpha); // fades first, or it would darken the fading text
         int blur = Math.Max(1, (int)(size * Layout.TextShadowBlur)); // also moves the glyphs right and down by this much
-        Batch.DrawString(font, text, at + new Vector2(-blur, size * Layout.TextShadowDrop - blur), Layout.Shadow, effect: FontSystemEffect.Blurry, effectAmount: blur);
-        Batch.DrawString(font, text, at, color);
+        Batch.DrawString(font, text, center, shadow, 0, middle - new Vector2(-blur, size * Layout.TextShadowDrop - blur), zoom, effect: FontSystemEffect.Blurry, effectAmount: blur);
+        if (outline > 0)
+            Batch.DrawString(font, text, center, shadow, 0, middle + new Vector2(outline), zoom, effect: FontSystemEffect.Stroked, effectAmount: outline);
+        Batch.DrawString(font, text, center, color * alpha, 0, middle, zoom);
     }
 }

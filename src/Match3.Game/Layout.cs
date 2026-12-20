@@ -21,6 +21,18 @@ public static class Layout
     public static readonly Vector2 ScorePos = new(WindowWidth / 4f, 34), TimePos = new(WindowWidth * 3 / 4f, 34); // labels
     public const int HudValueDrop = 44; // from the label down to its number
     public static readonly Vector2 GameOverPos = new(WindowWidth / 2f, 340), FinalScorePos = new(WindowWidth / 2f, 430);
+    // Timer bar, under the numbers. In the last HurryTime seconds it and the time turn red and beat.
+    public static readonly Rectangle TimeBar = new(WindowWidth / 2 - 320, 125, 640, 20), TimeFill = new(TimeBar.X + 4, TimeBar.Y + 4, TimeBar.Width - 8, TimeBar.Height - 8);
+    public static readonly Color TimeTop = new(130, 236, 255), TimeBottom = new(36, 140, 244), HurryTop = new(255, 130, 120), HurryBottom = new(236, 24, 60), HurryText = new(255, 92, 100);
+    public const float HurryTime = 10, HurryPop = 0.18f, HurryFlash = 0.6f;
+    public const float CountTime = 0.35f, CountPop = 0.14f; // score
+    // Combo text between score and time, from the first colour at x2 to the last at the highest multiplier.
+    public const int ComboFont = 84, ComboOutline = 4;
+    public static readonly Vector2 ComboPos = new(WindowWidth / 2f, 62);
+    public static readonly Color[] ComboColors = [new(255, 236, 150), new(255, 176, 40), new(255, 104, 40), new(255, 50, 90)];
+    public const float ComboMinScale = 0.65f, ComboBounce = 0.4f, ComboFadeTime = 0.4f;
+    public const float BounceDamping = 11, BounceSpeed = 22; // per second, radians per second
+
     public const int HintFont = 22;
     public static readonly Vector2 HintPos = new(WindowWidth / 2f, 874); // below the board panel and its shadow
 
@@ -88,6 +100,12 @@ public static class Layout
     public const float GrainGravity = 750, GrainMinSize = 9, GrainMaxSize = 22, GrainMinLife = 0.3f, GrainMaxLife = 0.6f, GrainMaxSpin = 12;
     public static readonly Color BlastGlow = new(255, 160, 40);
     public static readonly Color[] BlastColors = [Ember, Core, new(255, 190, 40), new(255, 90, 90), new(255, 130, 200)];
+
+    // Floating points (FloatingPoints.cs).
+    public const int PointsFont = 48, PointsOutline = 3, MaxPoints = 16;
+    public const float PointsLife = 0.9f, PointsMergeTime = 0.15f, PointsRise = 44, PointsBounce = 0.6f, PointsWhiteness = 0.6f;
+    public static readonly Vector2 PointsGap = new(1.5f, 0.65f); // cells between two numbers
+    public static readonly Color HitPoints = Core; // blasts and destroyers
 
     // Squish (Squish.cs), as a part of the candy's height; seconds.
     public const float FallStretch = 0.08f, LandSquash = 0.12f, SwapStretch = 0.05f, WobbleTime = 0.25f;

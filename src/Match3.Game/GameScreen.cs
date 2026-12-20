@@ -14,6 +14,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     public int Seed { get; } = seed;
     public GameSession Session { get; } = session;
     public BoardView View { get; } = new(game, session.Sim);
+    private readonly Hud _hud = new(game, session);
     private Cell? _sel;
     private Piece? _selPiece;
     private float _time;
@@ -32,6 +33,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         if (Session.IsOver)
         {
             View.StepEffects(simTime); // the board is frozen, its last effects still finish
+            _hud.Step(simTime);
             if (game.ButtonClicked(OkButton))
             {
                 game.Debug.Close();
@@ -67,6 +69,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
                 Session.Tick(dt);
                 game.Log.Read(Session);
                 View.Step(dt);
+                _hud.Step(dt);
             }
         }
         catch (Exception e) when (game.Debug.IsOpen)
@@ -104,10 +107,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     public void Draw(SpriteBatch sb)
     {
         View.Draw(sb, _sel, _time);
-
-        // Spec 12-13: score and time left.
-        DrawStat("SCORE", Session.Score, Layout.ScorePos);
-        DrawStat("TIME", (int)MathF.Ceiling(Session.TimeLeft), Layout.TimePos);
+        _hud.Draw(sb);
         game.DrawTextCentered("F1: debug mode", Layout.HintFont, Layout.HintPos, Layout.Hint);
         if (!Session.IsOver)
         {
@@ -119,12 +119,5 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
         game.DrawButton(OkButton, "Ok");
-    }
-
-    // A small label with a big number under it.
-    private void DrawStat(string label, int value, Vector2 at)
-    {
-        game.DrawTextCentered(label, Layout.HudLabelFont, at, Layout.LabelText);
-        game.DrawTextCentered($"{value}", Layout.HudFont, at + new Vector2(0, Layout.HudValueDrop), Layout.Text);
     }
 }
