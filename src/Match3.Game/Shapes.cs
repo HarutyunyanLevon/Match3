@@ -64,17 +64,12 @@ public class Shapes
 
     private static Color[] Bake(Form form, Vector3 color, Effect effect)
     {
-        const int size = Layout.CandyTextureSize, ss = Layout.CandySupersample;
+        const int size = Layout.CandyTextureSize;
         var data = new Color[size * size];
         for (int i = 0; i < data.Length; i++)
         {
-            var sum = Vector4.Zero;
-            for (int s = 0; s < ss * ss; s++)
-            {
-                var pixel = new Vector2(i % size + (s % ss + 0.5f) / ss, i / size + (s / ss + 0.5f) / ss);
-                sum += Sample(form, color, effect, (pixel / size * 2 - Vector2.One) * Layout.CandyTextureReach);
-            }
-            data[i] = new Color(sum / (ss * ss));
+            var pixel = new Vector2(i % size + 0.5f, i / size + 0.5f);
+            data[i] = new Color(Sample(form, color, effect, (pixel / size * 2 - Vector2.One) * Layout.CandyTextureReach));
         }
         return data;
     }

@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RollForward>Major</RollForward>
+    <TieredCompilation>false</TieredCompilation> <!-- full speed from the first call: the textures are computed at startup -->
   </PropertyGroup>
 
   <ItemGroup>
