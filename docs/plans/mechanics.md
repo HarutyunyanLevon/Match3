@@ -1,6 +1,6 @@
 # New mechanics, bonuses and levels plan
 
-Status: waiting for Levon's approval. Nothing is built yet. Branch: `extra`.
+Status: approved by Levon 2026-12-20, with diagonal fall added. Being built. Branch: `extra`.
 
 ## Decisions (Levon, 2026-12-20)
 
@@ -14,11 +14,13 @@ Status: waiting for Levon's approval. Nothing is built yet. Branch: `extra`.
 8. **Behaviours** stay in `pieces.csv`, and the debug window gets an editor tab for it with undo, redo, save and reload.
 9. **Code asks the table**, never a piece's name. Each special is one small piece of code that the table switches on.
 
-## Defaults I picked (please check)
+10. **Diagonal fall**: candies slide diagonally into gaps that nothing above can fill.
+
+## Defaults (approved)
 
 | # | Question | Default |
 |---|---|---|
-| a | What fills a gap under a box, where nothing can fall in? | New candies grow in place there. No diagonal sliding. |
+| a | What fills a gap under a box, where nothing can fall in? | A candy beside the blocker slides in diagonally. If none can ever reach the gap, such as under a full row of boxes, new candies grow in place, so the board always fills up. |
 | b | What costs a move? | Only a swap that stays. Swapping back is free. |
 | c | When does a moves game end? | After the last move, once the board is still, so its cascade counts. In a timed game 0 s stays a hard stop. |
 | d | Slime and chameleon in a moves game | They act after a number of moves instead of seconds. Otherwise waiting would change the board. |
@@ -68,6 +70,7 @@ Starting values ("-" = 0 or none):
 
 - **Hit**: every hit takes 1 hp from the top layer of the cell that the cause can damage. Ice takes the hit, and the candy under it survives. One match, blast or flight hits a multicell piece once. Ice takes at most one hit per `DeathTime`, so a match made only of iced candies does not break it at once.
 - **Match bonus under ice**: it goes to a matched cell that was really destroyed. If there is none, no bonus is made.
+- **Diagonal fall**: straight down always goes first. Only when nothing above a gap can fall into it, the falling single-cell piece up-left or up-right of it slides in, one cell at a time, and falls on from there. If both sides could, they take turns, by a rule and not by chance. Candies held by ice never slide, and nothing slides between two blockers that touch only at a corner.
 - **Slime**: when its time comes and no slime was hit since the last time, one random slime takes over a plain candy beside it.
 - **Colour ball**: hit by a bonus instead of swapped, it takes a random colour.
 - **Butterfly**: flies to a random piece the goal still needs, else a random candy, and hits it once. If its target disappears on the way, it picks another.
@@ -104,7 +107,7 @@ cover:
 | `PieceType` | New columns, loader by header |
 | `Board` | A multicell piece sits in all its cells and knows its top-left one. `Pieces` lists each piece once. |
 | `Simulation` | `Kill` becomes `Hit(cell, cause)`: layer, hp, then death and effect. New events `Damaged`, `Collected`, `Recolored`. |
-| `Falling` | Blocked cells, growing in place, spawn weights. For the Wafer: row by row instead of column by column, so a piece rests on the highest thing under any of its cells. |
+| `Falling` | Blocked cells, diagonal slides, growing in place, spawn weights. Row by row instead of column by column, so a piece can change column, and a Wafer can rest on the highest thing under any of its cells. |
 | `Matcher` | Squares; candies held by a blocker match but do not swap; a colour ball swap counts as a move |
 | `Bonuses` | Colour, fly and paint effects; drops |
 | `Actors` (new) | Spread and recolor, by seconds or moves |
@@ -129,15 +132,16 @@ The debug window gets two tabs: **Play** (what is there now) and **Pieces**.
 |---|---|---|
 | 1 | Table columns and loader | The game plays exactly as before, all current tests pass |
 | 2 | `Hit` with layers and hp: ice, box, jelly, stone | Tests for each cause and layer |
-| 3 | Falling, generator, possible moves and reshuffle around blockers | Seeded games with random blockers: no stuck gaps, no overlaps, always rests |
-| 4 | Level files, goals, time or moves, win or lose | Tests for both modes and for bad files |
-| 5 | Menu, HUD and looks; Classic, Ice, Box, Jelly and Stone levels | Screenshots. **Levon can play from here.** |
-| 6 | Editor tab | Undo, redo, save and reload tested; screenshots |
-| 7 | Cherry, Chameleon, Slime, with levels | Tests in both modes, screenshots |
-| 8 | Squares, Butterfly, Paint, Colour ball, drops, with levels | Tests, screenshots |
-| 9 | Cake, with its level | Tests: hit once per match, all four cells clear together |
-| 10 | Wafer, with its level | The overlap test from `falling-refactor.md` on boards with wafers |
-| 11 | Mix level, goals tuned with a simulated player, README, CLAUDE.md | Levon reviews |
+| 3 | Falling, growing in place, generator, possible moves and reshuffle around blockers | Seeded games with random blockers: no stuck gaps, no overlaps, always rests |
+| 4 | Diagonal fall | The same seeded games: no overlaps, no stuck gaps, always rests, growing in place only where no slide can reach |
+| 5 | Level files, goals, time or moves, win or lose | Tests for both modes and for bad files |
+| 6 | Menu, HUD and looks; Classic, Ice, Box, Jelly and Stone levels | Screenshots. **Levon can play from here.** |
+| 7 | Editor tab | Undo, redo, save and reload tested; screenshots |
+| 8 | Cherry, Chameleon, Slime, with levels | Tests in both modes, screenshots |
+| 9 | Squares, Butterfly, Paint, Colour ball, drops, with levels | Tests, screenshots |
+| 10 | Cake, with its level | Tests: hit once per match, all four cells clear together |
+| 11 | Wafer, with its level | The overlap test from `falling-refactor.md` on boards with wafers |
+| 12 | Mix level, goals tuned with a simulated player, README, CLAUDE.md | Levon reviews |
 
 The Wafer is the first to cut if the deadline (about 25 December) gets close.
 
