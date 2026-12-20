@@ -21,7 +21,9 @@ public class Sprites(GraphicsDevice gd)
     public Texture2D Ring { get; } = Texture(gd, Layout.RingTextureSize, Layout.RingTextureSize, p => ShockRing(p.Length() / (Layout.RingTextureSize / 2f)));
     public Texture2D Grain { get; } = Texture(gd, Layout.GrainTextureSize, Layout.GrainTextureSize, p => SugarGrain(p / (Layout.GrainTextureSize / 2f)));
 
-    public void DrawButton(SpriteBatch sb, Rectangle r, bool hover) => DrawBoxed(sb, _button, r, hover ? Color.White : Layout.ButtonIdle);
+    // light = 0..1 of the way from idle to hovered.
+    public void DrawButton(SpriteBatch sb, Vector2 center, Vector2 scale, float light) =>
+        sb.Draw(_button, center, null, Color.Lerp(Layout.ButtonIdle, Color.White, light), 0, _button.Bounds.Size.ToVector2() / 2, scale, SpriteEffects.None, 0);
     public void DrawDialog(SpriteBatch sb) => DrawBoxed(sb, _dialog, Layout.Dialog, Color.White);
     public void DrawSelection(SpriteBatch sb, Rectangle cell) => DrawBoxed(sb, _selection, cell, Color.White);
 

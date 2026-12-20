@@ -63,9 +63,9 @@ public class Shapes
         }
     }
 
-    // size = the candy without its shadow and halo; scale = its squish.
-    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null) =>
-        Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size);
+    // size = the candy without its shadow and halo; scale = its squish; angle in radians.
+    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null, float angle = 0) =>
+        Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
 
     // Over a bomb: its core and cracks glow by heat = 0..1.
     public void DrawHeat(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float heat, Vector2 scale) =>
@@ -84,11 +84,11 @@ public class Shapes
         }
     }
 
-    private static void Draw(SpriteBatch sb, Texture2D[][] textures, PieceType type, PieceColor? color, Vector2 center, Rectangle? part, Color tint, Vector2 size)
+    private static void Draw(SpriteBatch sb, Texture2D[][] textures, PieceType type, PieceColor? color, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0)
     {
         var tex = textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect];
         var origin = new Vector2(tex.Width / 2f) - (part?.Location.ToVector2() ?? Vector2.Zero);
-        sb.Draw(tex, center, part, tint, 0, origin, size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
+        sb.Draw(tex, center, part, tint, angle, origin, size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
     }
 
     private static Color[] Bake(Func<Vector2, Vector4> sample)

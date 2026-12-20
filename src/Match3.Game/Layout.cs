@@ -42,8 +42,10 @@ public static class Layout
     // Backdrop (Backdrop.cs), in pixels.
     public static readonly Color BackgroundTop = new(122, 48, 140), Background = new(44, 28, 96);
     public const int BokehSeed = 7, BokehCount = 20, BokehMin = 30, BokehMax = 130;
-    public const float BokehAlpha = 0.05f;
+    public const float BokehAlpha = 0.05f, BokehSoftness = 0.08f; // softness = part of the radius
+    public const float BokehDrift = 60, BokehSpeed = 0.15f; // pixels each way, radians per second
     public static readonly Color Panel = new(52, 26, 92), PanelRim = new(206, 130, 230), CellLight = new(76, 42, 122), CellDark = new(68, 36, 112);
+    public const int BoardMargin = 36; // room around the cells for the panel's rim and shadow
     public const int PanelMargin = 9, PanelRimWidth = 3, PanelRadius = 26, CellGap = 3, CellRadius = 14;
     public const float PanelRimAlpha = 0.8f;
     // Soft shadow of candies, panels, buttons and text.
@@ -56,9 +58,19 @@ public static class Layout
     public static readonly Color ButtonTop = new(255, 112, 178), ButtonBottom = new(226, 36, 120), ButtonLip = new(150, 14, 84);
     public const int ButtonLipHeight = 4;
     public static readonly Color ButtonIdle = new(225, 225, 225); // dims the button until it is hovered
+    public const float ButtonHoverScale = 0.05f, ButtonHoverTime = 0.1f; // a press wobbles like a landing candy (Squish)
     public static readonly Rectangle Dialog = new((WindowWidth - 480) / 2, 270, 480, 340);
     public const float OverlayAlpha = 0.6f;
+    public const float DialogTime = 0.35f, DialogDrop = 120, DialogOvershoot = 1.3f; // pops in from this many pixels above; overshoot 1.3 = about 6%
+    public const float FadeTime = 0.22f; // each way, between menu and game
     public static readonly Color SelectionGlow = new(255, 110, 220);
+
+    // Menu: letters hop one after another; candies sink behind them, from far (small, dim, slow) to near.
+    public const int TitleOutline = 6, TitleDepth = 5;
+    public const float TitleWhiteness = 0.2f, TitleHop = 34, TitleHopEvery = 4, TitleHopDelay = 0.12f, TitleHopSpeed = 7, TitleHopDamping = 2.6f;
+    public const int MenuCandies = 22, MenuBonusEvery = 3, MenuCandyMargin = 100; // the margin hides them while they wrap around
+    public const float MenuFarSize = 44, MenuNearSize = 120, MenuFarSpeed = 10, MenuNearSpeed = 34, MenuFarAlpha = 0.25f, MenuNearAlpha = 0.7f;
+    public const float MenuSway = 18, MenuTurn = 0.35f, MenuSwaySpeed = 0.5f; // pixels, radians, radians per second
 
     // Indexed by (int)PieceColor; uncoloured pieces use Neutral.
     public static readonly Color[] PieceColors =
@@ -89,7 +101,6 @@ public static class Layout
     public const float SwellScale = 1.25f, SwellGlowSize = 200;
     public const float BlastTime = 0.35f, BlastFlashSize = 330, BlastFlashTime = 0.25f, BlastCoreSize = 170, BlastCoreTime = 0.2f;
     public const float ShakeSize = 4, ShakeTime = 0.2f, ShakeSpeed = 110, ShakeTurn = 9; // speeds in radians per second
-    public const int ShakeMargin = 36; // of the backdrop around the board that shakes with it: the panel's rim and shadow
     public const float HeatSpeed = 4, HeatAmount = 0.45f; // pulse of a bomb's core
     public const float GlintTime = 2.2f, GlintSweep = 0.4f, GlintAlpha = 0.6f; // every GlintTime, for this part of it
     public const int GlintWidth = 64, GlintSlice = 4; // in texture pixels

@@ -79,4 +79,13 @@ public class SquishTests
         squish.Step(sim, 1 / 120f);
         Assert.Equal(before, squish.Of(piece));
     }
+
+    [Fact]
+    public void DialogPopsInFromNothingToItsFullSize()
+    {
+        Assert.Equal(0, GameScreen.PopIn(0), 5);
+        Assert.Equal(1, GameScreen.PopIn(1));
+        Assert.Equal(1, GameScreen.PopIn(5));
+        Assert.InRange(Enumerable.Range(0, 101).Max(i => GameScreen.PopIn(i / 100f)), 1.01f, 1.1f);
+    }
 }

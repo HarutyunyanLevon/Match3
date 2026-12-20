@@ -19,8 +19,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public Texture2D Pixel { get; private set; } = null!;
     public Shapes Shapes { get; private set; } = null!;
     public Sprites Sprites { get; private set; } = null!;
-    public Texture2D MenuBackdrop { get; private set; } = null!;
-    public Texture2D BoardBackdrop { get; private set; } = null!;
+    public Backdrop Backdrop { get; private set; } = null!;
     public IScreen Screen { get; set; } = null!;
     public Point Mouse { get; private set; } // in game space (800x900), also while the debug window shrinks the game
     public Point WindowMouse => _mouse.Position;
@@ -29,6 +28,9 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public GraphicsDeviceManager Graphics { get; }
     public DebugWindow Debug { get; }
     public GameLog Log { get; } = new();
+    public bool Fading => _fade > 0 || _next != null; // no input, and game time stands still
+    private Action? _next; // opens the next screen once the fade-out is done
+    private float _fade; // 0 = none, 1 = only dusk
     private MouseState _mouse;
     private KeyboardState _keys, _prevKeys;
     private RenderTarget2D? _target; // the game at full size while the debug window is open
@@ -48,8 +50,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         Pixel.SetData([Color.White]);
         Shapes = new Shapes(GraphicsDevice);
         Sprites = new Sprites(GraphicsDevice);
-        MenuBackdrop = Backdrop.Bake(GraphicsDevice);
-        BoardBackdrop = Backdrop.Bake(GraphicsDevice, Layout.BoardRect(GameScreen.Cfg.BoardSize));
+        Backdrop = new Backdrop(GraphicsDevice, Layout.BoardRect(GameScreen.Cfg.BoardSize));
         Fonts.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "Poppins-Bold.ttf")));
         Screen = new MenuScreen(this);
     }
@@ -59,13 +60,25 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         var prev = _mouse;
         _mouse = Microsoft.Xna.Framework.Input.Mouse.GetState();
         (_prevKeys, _keys) = (_keys, Keyboard.GetState());
+        StepFade((float)gameTime.ElapsedGameTime.TotalSeconds);
         // Points outside the view land outside 800x900, so they hit no button or cell.
         var view = Debug.IsOpen ? Layout.DebugGameView : Layout.GameView;
         Mouse = new Point(_mouse.X * Layout.WindowWidth / view.Width, _mouse.Y * Layout.WindowHeight / view.Height);
-        Clicked = IsActive && _mouse.LeftButton == ButtonState.Pressed && prev.LeftButton == ButtonState.Released;
-        RightClicked = IsActive && _mouse.RightButton == ButtonState.Pressed && prev.RightButton == ButtonState.Released;
+        Clicked = IsActive && !Fading && _mouse.LeftButton == ButtonState.Pressed && prev.LeftButton == ButtonState.Released;
+        RightClicked = IsActive && !Fading && _mouse.RightButton == ButtonState.Pressed && prev.RightButton == ButtonState.Released;
         Screen.Update(gameTime);
         base.Update(gameTime);
+    }
+
+    // Fades out, opens the next screen, fades in.
+    public void GoTo(Action open) => _next = open;
+
+    private void StepFade(float dt)
+    {
+        _fade = Math.Clamp(_fade + (_next != null ? dt : -dt) / Layout.FadeTime, 0, 1);
+        if (_fade < 1 || _next == null) return;
+        _next();
+        _next = null;
     }
 
     // Every new game (Play or Generate) starts here, with a fresh log.
@@ -83,7 +96,9 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         if (Debug.IsOpen) GraphicsDevice.SetRenderTarget(_target ??= new(GraphicsDevice, Layout.WindowWidth, Layout.WindowHeight));
         GraphicsDevice.Clear(Layout.Background);
         Batch.Begin();
+        Backdrop.Draw(Batch, (float)gameTime.TotalGameTime.TotalSeconds);
         Screen.Draw(Batch);
+        Batch.Draw(Pixel, Layout.GameView, Layout.Background * _fade);
         Batch.End();
         if (Debug.IsOpen)
         {
@@ -97,15 +112,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         base.Draw(gameTime);
     }
 
-    public bool KeyPressed(Keys key) => _keys.IsKeyDown(key) && _prevKeys.IsKeyUp(key);
-
-    public bool ButtonClicked(Rectangle r) => Clicked && r.Contains(Mouse);
-
-    public void DrawButton(Rectangle r, string text)
-    {
-        Sprites.DrawButton(Batch, r, r.Contains(Mouse));
-        DrawTextCentered(text, Layout.ButtonFont, r.Center.ToVector2() - new Vector2(0, Layout.ButtonLipHeight), Layout.Text);
-    }
+    public bool KeyPressed(Keys key) => !Fading && _keys.IsKeyDown(key) && _prevKeys.IsKeyUp(key);
 
     public void DrawTextCentered(string text, int size, Vector2 center, Color color, float scale = 1, float alpha = 1, int outline = 0)
     {

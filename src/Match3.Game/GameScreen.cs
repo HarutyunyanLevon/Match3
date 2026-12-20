@@ -7,17 +7,17 @@ namespace Match3.Game;
 
 public class GameScreen(Match3Game game, int seed, GameSession session) : IScreen
 {
-    private static readonly Rectangle OkButton = Layout.OkButton;
-
     public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
     public static readonly Dictionary<string, PieceType> Types = PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv"));
     public int Seed { get; } = seed;
     public GameSession Session { get; } = session;
     public BoardView View { get; } = new(game, session.Sim);
     private readonly Hud _hud = new(game, session);
+    private readonly CandyButton _ok = new(game, Layout.OkButton, "Ok");
+    private readonly CountUp _finalScore = new();
     private Cell? _sel;
     private Piece? _selPiece;
-    private float _time;
+    private float _time, _overTime; // seconds open, seconds since Game Over
 
     public GameScreen(Match3Game game, int seed) : this(game, seed, new(Cfg, new Random(seed), Types)) { }
 
@@ -27,17 +27,20 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         _time += dt;
         if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(Seed);
         if (game.Debug.IsOpen) game.Debug.Update();
-        float simTime = game.Debug.SimTime(dt);
+        float simTime = game.Fading ? 0 : game.Debug.SimTime(dt); // spec 13: all 60 seconds are played in full view
         if (simTime > 0) Run(simTime);
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
         {
             View.StepEffects(simTime); // the board is frozen, its last effects still finish
             _hud.Step(simTime);
-            if (game.ButtonClicked(OkButton))
+            _overTime += dt;
+            if (_overTime < Layout.DialogTime) return; // a late click meant for the board must not hit Ok
+            _finalScore.Step(Session.Score, dt);
+            if (_ok.Update(dt))
             {
                 game.Debug.Close();
-                game.Screen = new MenuScreen(game);
+                game.GoTo(() => game.Screen = new MenuScreen(game));
             }
             return;
         }
@@ -104,6 +107,13 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             (_sel, _selPiece) = (cell, p);
     }
 
+    // 0 to 1 for t = 0..1, going a little past 1 on the way (ease-out-back).
+    public static float PopIn(float t)
+    {
+        float rest = Math.Min(t, 1) - 1;
+        return 1 + rest * rest * ((Layout.DialogOvershoot + 1) * rest + Layout.DialogOvershoot);
+    }
+
     public void Draw(SpriteBatch sb)
     {
         View.Draw(sb, _sel, _time);
@@ -114,10 +124,17 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             View.DrawReshuffleText(sb); // not under the Game Over texts
             return;
         }
-        sb.Draw(game.Pixel, new Rectangle(0, 0, Layout.WindowWidth, Layout.WindowHeight), Color.Black * Layout.OverlayAlpha);
+        float t = Math.Min(1, _overTime / Layout.DialogTime), pop = PopIn(t);
+        sb.Draw(game.Pixel, Layout.GameView, Color.Black * (Layout.OverlayAlpha * t));
+        sb.End();
+        var center = Layout.Dialog.Center.ToVector2();
+        sb.Begin(transformMatrix: Matrix.CreateTranslation(-center.X, -center.Y, 0) * Matrix.CreateScale(pop, pop, 1)
+            * Matrix.CreateTranslation(center.X, center.Y - Layout.DialogDrop * (1 - pop), 0));
         game.Sprites.DrawDialog(sb);
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
-        game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
-        game.DrawButton(OkButton, "Ok");
+        game.DrawTextCentered($"Score: {_finalScore.Value}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text, _finalScore.Scale);
+        _ok.Draw(sb);
+        sb.End();
+        sb.Begin();
     }
 }

@@ -132,15 +132,12 @@ public class BoardView(Match3Game game, Simulation sim)
     // time = seconds the screen is open, for the pulse of the selected piece.
     public void Draw(SpriteBatch sb, Cell? selected, float time)
     {
-        sb.Draw(game.BoardBackdrop, Vector2.Zero, Color.White);
         sb.End();
-        // The board shakes as a whole over the still backdrop, with enough of it around to cover the panel's still rim.
+        // The board shakes as a whole over the still backdrop.
         var shake = Shake(_shakeAge);
         var shaken = Matrix.CreateTranslation(shake.X, shake.Y, 0);
         sb.Begin(transformMatrix: shaken);
-        var panel = BoardRect;
-        panel.Inflate(Layout.ShakeMargin, Layout.ShakeMargin);
-        sb.Draw(game.BoardBackdrop, panel, panel, Color.White);
+        game.Backdrop.DrawBoard(sb);
         if (selected is { } s)
             game.Sprites.DrawSelection(sb, new Rectangle(Left + s.Col * CellSize, Top + s.Row * CellSize, CellSize, CellSize));
         sb.End();

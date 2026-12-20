@@ -5,24 +5,36 @@ using static System.MathF;
 
 namespace Match3.Game;
 
-// The whole window behind everything that moves, baked once at startup: dusk gradient, soft lights and, if given, the board.
-public static class Backdrop
+// The window behind everything else: dusk gradient, soft lights that drift over it, and the board's panel.
+public class Backdrop(GraphicsDevice gd, Rectangle board)
 {
-    public static Texture2D Bake(GraphicsDevice gd, Rectangle? board = null)
+    private const int LightSize = 2 * Layout.BokehMax;
+    private readonly Texture2D _dusk = Texture(gd, 1, Layout.WindowHeight, p =>
+        new(Vector3.Lerp(Layout.BackgroundTop.ToVector3(), Layout.Background.ToVector3(), p.Y / Layout.WindowHeight + 0.5f), 1));
+    private readonly Texture2D _light = Texture(gd, LightSize, LightSize, p => Vector4.One * (1 - Smooth(1 - Layout.BokehSoftness, 1, p.Length() / Layout.BokehMax)));
+    private readonly Texture2D _board = Texture(gd, board.Width + 2 * Layout.BoardMargin, board.Height + 2 * Layout.BoardMargin, p => Board(p, board.Size.ToVector2() / 2));
+
+    // time = seconds since the start of the program, so the lights drift on through a change of screens.
+    public void Draw(SpriteBatch sb, float time)
     {
-        var size = new Vector2(Layout.WindowWidth, Layout.WindowHeight);
+        sb.Draw(_dusk, Layout.GameView, Color.White);
         var rng = new Random(Layout.BokehSeed);
-        var lights = Enumerable.Range(0, Layout.BokehCount).Select(_ =>
-            (At: new Vector2(rng.Next(Layout.WindowWidth), rng.Next(Layout.WindowHeight)), Radius: (float)rng.Next(Layout.BokehMin, Layout.BokehMax))).ToArray();
-        return Texture(gd, Layout.WindowWidth, Layout.WindowHeight, p =>
+        for (int i = 0; i < Layout.BokehCount; i++)
         {
-            p += size / 2;
-            var c = new Vector4(Vector3.Lerp(Layout.BackgroundTop.ToVector3(), Layout.Background.ToVector3(), p.Y / size.Y), 1);
-            foreach (var (at, radius) in lights) c = Over(c, Vector3.One, Layout.BokehAlpha * Inside(Vector2.Distance(p, at) - radius));
-            if (board is not { } b) return c;
-            c = Panel(c, p - b.Center.ToVector2(), b.Size.ToVector2() / 2 + new Vector2(Layout.PanelMargin));
-            return b.Contains(p) ? BoardCell(c, p - b.Location.ToVector2()) : c;
-        });
+            var at = new Vector2(rng.Next(Layout.WindowWidth), rng.Next(Layout.WindowHeight));
+            float size = 2 * rng.Next(Layout.BokehMin, Layout.BokehMax), turn = time * Layout.BokehSpeed;
+            at += new Vector2(Sin(turn + i), Cos(turn * 0.7f + 2 * i)) * Layout.BokehDrift;
+            Sprites.DrawCentered(sb, _light, at, size, Color.White * Layout.BokehAlpha);
+        }
+    }
+
+    public void DrawBoard(SpriteBatch sb) => sb.Draw(_board, board.Location.ToVector2() - new Vector2(Layout.BoardMargin), Color.White);
+
+    // The panel with its cells; p from its centre.
+    private static Vector4 Board(Vector2 p, Vector2 half)
+    {
+        var c = Panel(Vector4.Zero, p, half + new Vector2(Layout.PanelMargin));
+        return Abs(p.X) < half.X && Abs(p.Y) < half.Y ? BoardCell(c, p + half) : c;
     }
 
     // Rounded panel with a soft shadow and a bright rim; p from its centre.
