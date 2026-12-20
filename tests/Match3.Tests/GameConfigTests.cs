@@ -29,6 +29,7 @@ public class GameConfigTests
     [InlineData("MinMoves", 0)]
     [InlineData("MinMoves", 9)]
     [InlineData("StepsPerSecond", 0)]
+    [InlineData("Moves", 0)]
     public void BadValueIsRejected(string key, int value)
     {
         string path = Path.GetTempFileName();
@@ -74,6 +75,8 @@ public class PieceTypesTests
     [InlineData("drop_chance", "NaN")]
     [InlineData("symbol", "SS")]
     [InlineData("symbol", "")]
+    [InlineData("symbol", ".")]
+    [InlineData("symbol", ":")]
     [InlineData("symbol", "G", "duplicate")]
     [InlineData("id", "gem", "duplicate")]
     public void BadCellIsRejected(string column, string value, string problem = "bad value")
@@ -122,7 +125,7 @@ public class BoardTests
     [Fact]
     public void SessionBoardSizeComesFromConfig()
     {
-        var s = new GameSession(new GameConfig { BoardSize = 6, Colors = 5 }, new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig { BoardSize = 6, Colors = 5 }, new Random(1), TestBoards.Types, TestBoards.Plain);
         Assert.Equal(6, s.Sim.Board.Size);
         Assert.False(s.Sim.Board.InBounds(new(6, 0)));
     }

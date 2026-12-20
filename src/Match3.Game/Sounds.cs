@@ -69,7 +69,7 @@ public class Sounds
         foreach (var e in session.Sim.Events)
             if (SoundOf(e) is { } sound) Play(sound);
         int second = (int)Ceiling(session.TimeLeft);
-        if (second != _second && second > 0 && second <= Layout.HurryTime) Play(second <= LastTicks ? Sound.LastTick : Sound.Tick);
+        if (session.Limit == Limit.Time && second != _second && second > 0 && second <= Layout.HurryTime) Play(second <= LastTicks ? Sound.LastTick : Sound.Tick);
         _second = second;
     }
 

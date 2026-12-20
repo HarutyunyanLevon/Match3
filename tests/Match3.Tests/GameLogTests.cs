@@ -6,7 +6,7 @@ namespace Match3.Tests;
 public class GameLogTests
 {
     static readonly GameConfig Cfg = new();
-    static GameSession Session(Board b) => new(Cfg, new Simulation(b, new Random(1), Cfg, TestBoards.Types));
+    static GameSession Session(Board b, Level? level = null) => new(Cfg, new Simulation(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn), level ?? TestBoards.Plain);
 
     static GameLog Play(GameSession s, float seconds)
     {
@@ -53,6 +53,31 @@ public class GameLogTests
         var b = TestBoards.Full("RRR");
         b[0, 1] = new Piece(TestBoards.Bomb, PieceColor.Red);
         Assert.Contains(Info(LogFlag.Bonuses, "Fired Bomb at (1,2)"), Entries(Play(Session(b), 0.01f)));
+    }
+
+    [Fact]
+    public void DamagedLine()
+    {
+        var b = TestBoards.Full("RRR");
+        b[new Cell(0, 1), Layer.Cover] = new Piece(TestBoards.Ice);
+        Assert.Contains(Info(LogFlag.Matches, "Damaged ice at (1,2): 1 hp left"), Entries(Play(Session(b), 0.01f)));
+    }
+
+    [Fact]
+    public void GoalAndResultLines()
+    {
+        string[] Lines(params (PieceType, int)[] goals)
+        {
+            var s = Session(TestBoards.Full("RRR"), TestBoards.Plain with { Goals = goals });
+            var log = Play(s, 0.01f);
+            if (!s.TakesInput) while (!s.IsOver) s.Tick(0.01f);
+            s.End();
+            log.End(s);
+            return [.. log.Visible.Where(e => e.Flag == LogFlag.None).Select(e => e.Text)];
+        }
+        Assert.Equal(["Goal reached: gem", "Level complete"], Lines((TestBoards.Gem, 3)));
+        Assert.Equal(["Goal reached: gem", "Level lost, still needed: ice 2, box 1"], Lines((TestBoards.Gem, 3), (TestBoards.Ice, 2), (TestBoards.Box, 1)));
+        Assert.Equal(["Game over"], Lines());
     }
 
     [Fact]
@@ -213,7 +238,7 @@ public class GameLogTests
 
         var now = new GameLog();
         now.Board(s.Sim.Board);
-        string expected = $"Seed: -7\nScore: 30\nTime left: 59.75\nBoard:\n{now.Visible.Single().Text}\n\n"
+        string expected = $"Level: Plain\nSeed: -7\nScore: 30\nTime left: 59.75\nMoves left: 25\nBoard:\n{now.Visible.Single().Text}\n\n"
             + $"[0.00] Info:\n{start}\n[0.25] Info: Matched Red x1: (1,1) (1,2) (1,3)\n"
             + string.Concat(Enumerable.Range(0, 600).Select(i => $"[0.25] Info: {i}\n"));
         Assert.Equal(expected, log.Export(s, -7));

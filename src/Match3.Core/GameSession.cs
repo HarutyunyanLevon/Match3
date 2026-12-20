@@ -1,37 +1,62 @@
 namespace Match3.Core;
 
+public enum Limit { Time, Moves }
+
+// Finished: a level without goals ended.
+public enum Result { None, Finished, Won, Lost }
+
 public class GameSession
 {
     public Simulation Sim { get; }
+    public Level Level { get; }
+    // What ends the game. Can change at any time: moves are always counted, the clock runs only while time is the limit.
+    // Changing to moves when none are left ends the game as after a last move: once the board is at rest.
+    public Limit Limit { get; set; }
     public float TimeLeft { get; private set; }
-    public float Elapsed => _cfg.Duration - TimeLeft;
-    public bool IsOver => _ended || TimeLeft <= 0 || Sim.IsStuck;
+    public int MovesLeft { get; private set; }
+    public float Elapsed { get; private set; } // seconds played, in both modes
+    public Result Result { get; private set; } // lost because no move can be made: Sim.IsStuck
+    public bool IsOver => Result != Result.None;
+    public bool TakesInput => !IsOver && !Ending;
     public int Score { get; private set; }
     readonly GameConfig _cfg;
-    bool _ended;
+    readonly Dictionary<string, int> _killed = []; // by type id
     double _due; // steps not run yet, less than one between frames
 
-    public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
-        : this(cfg, NewSim(cfg, rng, types)) { }
+    public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)
+        : this(cfg, NewSim(cfg, rng, types, level), level) { }
 
-    public GameSession(GameConfig cfg, Simulation sim)
+    public GameSession(GameConfig cfg, Simulation sim, Level level)
     {
-        _cfg = cfg;
-        TimeLeft = cfg.Duration;
-        Sim = sim;
+        (_cfg, Sim, Level) = (cfg, sim, level);
+        (TimeLeft, MovesLeft) = (level.Time, level.Moves);
     }
 
-    static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
+    static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)
     {
         var board = new Board(cfg.BoardSize);
+        foreach (var (cell, type) in level.Layout) board[cell, type.Layer] = new Piece(type);
         Generator.Fill(board, rng, cfg, types["gem"]);
-        return new Simulation(board, rng, cfg, types);
+        return new Simulation(board, rng, cfg, types, level.Spawn);
     }
 
-    public bool TrySwap(Cell a, Cell b) => !IsOver && Sim.TrySwap(a, b);
-    public void DestroyAll() { if (!IsOver) Sim.DestroyAll(); }
-    public void Reshuffle() { if (!IsOver) Sim.Reshuffle(); }
-    public void End() => _ended = true; // TimeLeft stays, so Elapsed is still the time played
+    // How many of each goal are still needed.
+    public IEnumerable<(PieceType Type, int Left)> GoalsLeft =>
+        Level.Goals.Select(g => (g.Type, Math.Max(0, g.Wanted - _killed.GetValueOrDefault(g.Type.Id))));
+    bool GoalsReached => Level.Goals.Count > 0 && GoalsLeft.All(g => g.Left == 0);
+
+    // Decided: the game only waits for the board to come to rest.
+    bool Ending => GoalsReached || (Limit == Limit.Moves && MovesLeft == 0);
+
+    // With moves as the limit, every swap in flight may still cost one.
+    public bool TrySwap(Cell a, Cell b) => TakesInput && (Limit == Limit.Time || MovesLeft > Sim.SwapsInFlight) && Sim.TrySwap(a, b);
+    public void DestroyAll() { if (TakesInput) Sim.DestroyAll(); }
+    public void Reshuffle() { if (TakesInput) Sim.Reshuffle(); }
+
+    public void End()
+    {
+        if (!IsOver) Result = GoalsReached ? Result.Won : Level.Goals.Count > 0 ? Result.Lost : Result.Finished;
+    }
 
     // How many fixed steps of 1 / StepsPerSecond are due after `time` more seconds; the rest carries over.
     public int Steps(float time)
@@ -42,13 +67,27 @@ public class GameSession
         return steps;
     }
 
-    // Hard stop at 0 or End: once over, the simulation is frozen mid-cascade.
+    // Hard stop when time runs out or at End: once over, the simulation is frozen mid-cascade.
     public void Tick(float dt)
     {
         if (IsOver) { Sim.Events.Clear(); return; } // the last tick's events must not be read again
-        if (!Sim.Reshuffling) TimeLeft = Math.Max(0, TimeLeft - dt);
+        if (!Sim.Reshuffling)
+        {
+            Elapsed += dt;
+            if (Limit == Limit.Time && !GoalsReached) TimeLeft = Math.Max(0, TimeLeft - dt);
+        }
+        Sim.Ending = Ending;
         Sim.Tick(dt);
-        foreach (var e in Sim.Events)
-            if (e is Killed k) Score += _cfg.PointsOf(k);
+        foreach (var e in Sim.Events.ToArray())
+            if (e is Killed k) Count(k);
+            else if (e is Swapped) MovesLeft = Math.Max(0, MovesLeft - 1);
+        if (Ending ? Sim.AllIdle() : Sim.IsStuck || (Limit == Limit.Time && TimeLeft <= 0)) End();
+    }
+
+    void Count(Killed k)
+    {
+        Score += _cfg.PointsOf(k);
+        int killed = _killed[k.Type.Id] = _killed.GetValueOrDefault(k.Type.Id) + 1;
+        if (Level.Goals.Any(g => g.Type.Id == k.Type.Id && g.Wanted == killed)) Sim.Events.Add(new GoalReached(k.Type));
     }
 }

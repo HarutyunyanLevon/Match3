@@ -13,7 +13,7 @@ namespace Match3.Game;
 // The F1 window around the game (docs/plans/debug-window.md). All Myra code lives here.
 public class DebugWindow(Match3Game game)
 {
-    private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, Label SpeedText, Label FpsText, VerticalStackPanel Lines, ScrollViewer Scroll);
+    private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, Label LimitText, Label SpeedText, Label FpsText, VerticalStackPanel Lines, ScrollViewer Scroll);
     private Ui? _ui; // created on the first F1
     private GameScreen Current => (GameScreen)game.Screen; // the window is only open on the Game Screen
     public bool IsOpen { get; private set; }
@@ -47,6 +47,7 @@ public class DebugWindow(Match3Game game)
         if (IsOpen) { Close(); return; }
         _ui ??= Build();
         IsOpen = true;
+        _ui.Value.LimitText.Text = $"{game.Limit}";
         Resize(Layout.DebugWindowWidth);
         _ui.Value.Seed.Text = seed.ToString(); // after the resize: it runs a layout, which must not re-wrap the console at 800
         (_frames, _fpsTime, _slowest) = (0, 0, 0);
@@ -71,6 +72,15 @@ public class DebugWindow(Match3Game game)
         _ui!.Value.PauseText.Text = paused ? "Resume" : "Pause";
         UpdateSpeedText();
         game.Log.Info(paused ? "Paused" : "Resumed");
+    }
+
+    // Also for the next games. A game that is over keeps its limit.
+    private void SwitchLimit()
+    {
+        game.Limit = game.Limit == Limit.Time ? Limit.Moves : Limit.Time;
+        if (!Current.Session.IsOver) Current.Session.Limit = game.Limit;
+        _ui!.Value.LimitText.Text = $"{game.Limit}";
+        game.Log.Info($"Limit: {game.Limit}");
     }
 
     private void SetSpeed(int speed)
@@ -183,6 +193,7 @@ public class DebugWindow(Match3Game game)
         MyraEnvironment.Game = game;
         var seed = new TextBox { Width = Layout.DebugSeedWidth, VerticalAlignment = VerticalAlignment.Center };
         var pause = BuildButton("Pause", () => SetPaused(!Paused));
+        var limit = BuildButton("", SwitchLimit);
         var speedText = new Label { SupportsCommands = false, Text = "Speed: 1", VerticalAlignment = VerticalAlignment.Center };
         var fpsText = new Label { VerticalAlignment = VerticalAlignment.Center };
         var shortcuts = BuildShortcuts();
@@ -191,12 +202,13 @@ public class DebugWindow(Match3Game game)
         seedRow.Widgets.Add(new Label { Text = "Seed", VerticalAlignment = VerticalAlignment.Center });
         seedRow.Widgets.Add(seed);
         seedRow.Widgets.Add(BuildButton("Generate", () => Generate(seed)));
+        seedRow.Widgets.Add(BuildButton("Shortcuts", () => shortcuts.Visible = !shortcuts.Visible));
         seedRow.Widgets.Add(fpsText);
         var timeRow = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
-        timeRow.Widgets.Add(BuildButton("Shortcuts", () => shortcuts.Visible = !shortcuts.Visible));
         timeRow.Widgets.Add(BuildButton("Destroy everything", DestroyAll));
         timeRow.Widgets.Add(BuildButton("Reshuffle", Reshuffle));
         timeRow.Widgets.Add(pause);
+        timeRow.Widgets.Add(limit);
         timeRow.Widgets.Add(speedText);
         var panel = new VerticalStackPanel
         {
@@ -227,7 +239,7 @@ public class DebugWindow(Match3Game game)
         console.Widgets.Add(filters);
         console.Widgets.Add(scroll);
         root.Widgets.Add(console);
-        return new(new Desktop { Root = root }, seed, (Label)pause.Content, speedText, fpsText, lines, scroll);
+        return new(new Desktop { Root = root }, seed, (Label)pause.Content, (Label)limit.Content, speedText, fpsText, lines, scroll);
     }
 
     private static Button BuildButton(string text, Action click)
@@ -334,20 +346,20 @@ public class DebugWindow(Match3Game game)
             game.Log.Warning($"Bad seed \"{text}\": use a whole number from {int.MinValue} to {int.MaxValue}");
             return;
         }
-        game.NewGame(seed);
+        game.NewGame(Current.Session.Level, seed);
         field.Text = seed.ToString();
     }
 
     private void DestroyAll()
     {
-        if (Current.Session.IsOver) return;
+        if (!Current.Session.TakesInput) return;
         Current.Session.DestroyAll();
         game.Log.Info(Paused ? "Destroy everything: happens on resume or step" : "Destroy everything");
     }
 
     private void Reshuffle()
     {
-        if (Current.Session.IsOver || Current.Session.Sim.Reshuffling) return;
+        if (!Current.Session.TakesInput || Current.Session.Sim.Reshuffling) return;
         Current.Session.Reshuffle();
         game.Log.Info(Paused ? "Reshuffle: happens on resume or step" : "Reshuffle");
     }

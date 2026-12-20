@@ -7,7 +7,7 @@ public class GameSessionTests
     [Fact]
     public void StartsAt60WithFullMatchlessBoard()
     {
-        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         Assert.Equal(60f, s.TimeLeft);
         Assert.False(s.IsOver);
         for (int r = 0; r < TestBoards.Size; r++)
@@ -19,7 +19,7 @@ public class GameSessionTests
     [Fact]
     public void Ticking60sEndsTheGameAndFreezesIt()
     {
-        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         for (int i = 0; i < 120; i++) s.Tick(0.5f);
         Assert.True(s.IsOver);
         Assert.Equal(0f, s.TimeLeft);
@@ -37,7 +37,7 @@ public class GameSessionTests
     [Fact]
     public void DestroyAllScoresEveryPiece()
     {
-        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         s.DestroyAll();
         Assert.Equal(0, s.Score);
         s.Tick(0.01f);
@@ -47,7 +47,7 @@ public class GameSessionTests
     [Fact]
     public void EndStopsTheGameAtOnceAndKeepsTheTimePlayed()
     {
-        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         s.Tick(0.25f);
         var (a, b) = Matcher.FindMove(s.Sim.Board)!.Value;
         s.DestroyAll(); // still pending when the game ends
@@ -64,7 +64,7 @@ public class GameSessionTests
     [Fact]
     public void ReshuffleStopsTheTimer()
     {
-        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         s.Tick(0.25f);
         s.Reshuffle();
         s.Tick(0.25f); // starts it
@@ -82,14 +82,14 @@ public class GameSessionTests
     [Fact]
     public void EndWorksDuringAReshuffleAndNoneStartsWhenOver()
     {
-        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         s.Reshuffle();
         s.Tick(0.01f);
         Assert.True(s.Sim.Reshuffling);
         s.End();
         Assert.True(s.IsOver);
 
-        s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         s.End();
         s.Reshuffle();
         s.Tick(0.01f);
@@ -101,7 +101,7 @@ public class GameSessionTests
     static (int Steps, int Score, string Board) Play(float speed)
     {
         var cfg = new GameConfig();
-        var s = new GameSession(cfg, new Random(1), TestBoards.Types);
+        var s = new GameSession(cfg, new Random(1), TestBoards.Types, LevelTests.Load("01-classic.txt"));
         int step = 0;
         while (!s.IsOver)
             for (int n = s.Steps(1 / 60f * speed); n > 0 && !s.IsOver; n--)
@@ -123,10 +123,28 @@ public class GameSessionTests
         Assert.Equal(normal, Play(8 / 4f));
     }
 
+    // Recorded before there were levels.
+    [Fact]
+    public void ClassicPlaysAsBeforeLevels()
+    {
+        string board = string.Join('\n',
+            [
+                "G  Y  B  P  Y  G  G  R ",
+                "B  G  B  R  G  B  B  B ",
+                "P  Y  B  G  P  P  R  G ",
+                "Y  R  .  Y  Y  G  R  R ",
+                "G  G  P  Y  G  P- G  G-",
+                "R  Y  Y  P  P  G  P  R ",
+                "P  P- Y  G  R  G  G* Y ",
+                "R  G  G  B  P  Y  B  Y ",
+            ]);
+        Assert.Equal((14401, 92340, board), Play(1));
+    }
+
     [Fact]
     public void StepsLoseNoTime()
     {
-        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types);
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
         var rng = new Random(1);
         double time = 0;
         int steps = 0;

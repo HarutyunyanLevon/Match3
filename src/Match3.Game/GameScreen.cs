@@ -9,6 +9,8 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
 {
     public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
     public static readonly Dictionary<string, PieceType> Types = PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv"));
+    public static readonly Level[] Levels = [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Levels"), "*.txt")
+        .Order(StringComparer.Ordinal).Select(path => Level.Load(path, Cfg, Types))];
     public int Seed { get; } = seed;
     public GameSession Session { get; } = session;
     public BoardView View { get; } = new(game, session.Sim);
@@ -19,7 +21,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     private Piece? _selPiece;
     private float _time, _overTime; // seconds open, seconds since Game Over
 
-    public GameScreen(Match3Game game, int seed) : this(game, seed, new(Cfg, new Random(seed), Types)) { }
+    public GameScreen(Match3Game game, Level level, int seed) : this(game, seed, new(Cfg, new Random(seed), Types, level) { Limit = game.Limit }) { }
 
     public void Update(GameTime gameTime)
     {
@@ -27,7 +29,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         _time += dt;
         if (game.KeyPressed(Keys.F1)) game.Debug.Toggle(Seed);
         if (game.Debug.IsOpen) game.Debug.Update();
-        float simTime = game.Fading ? 0 : game.Debug.SimTime(dt); // spec 13: all 60 seconds are played in full view
+        float simTime = game.Fading ? 0 : game.Debug.SimTime(dt); // spec 13: the whole time is played in full view
         if (simTime > 0) Run(simTime);
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
@@ -35,7 +37,11 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             _sel = null; // the frozen board must not keep a bouncing candy
             View.StepEffects(simTime); // the board is frozen, its last effects still finish
             _hud.Step(simTime);
-            if (_overTime == 0) game.Sounds.Play(Sound.GameOver);
+            if (_overTime == 0)
+            {
+                game.Log.End(Session);
+                game.Sounds.Play(Sound.GameOver);
+            }
             _overTime += dt;
             if (_overTime < Layout.DialogTime) return; // a late click meant for the board must not hit Ok
             _finalScore.Step(Session.Score, dt);
@@ -57,9 +63,9 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             clicked = null; // a placing click never selects or swaps
         }
         var board = Session.Sim.Board;
-        // Selection dies if the piece moved away or started animating.
-        if (_sel is { } s && (board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
-        if (clicked is { } cell && !game.Debug.Paused) Click(cell);
+        // Selection dies if the piece moved away or started animating, or no swap can come any more.
+        if (_sel is { } s && (!Session.TakesInput || board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
+        if (clicked is { } cell && !game.Debug.Paused && Session.TakesInput) Click(cell);
     }
 
     // Runs the fixed steps that are due. Events only hold the last step, so each step is read at once.
@@ -137,7 +143,9 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         sb.Begin(transformMatrix: Matrix.CreateTranslation(-center.X, -center.Y, 0) * Matrix.CreateScale(pop, pop, 1)
             * Matrix.CreateTranslation(center.X, center.Y - Layout.DialogDrop * (1 - pop), 0));
         game.Sprites.DrawDialog(sb);
-        game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
+        var (title, font) = Session.Result == Result.Won ? ("Level complete", Layout.GameOverLongFont)
+            : Session.Sim.IsStuck ? ("No moves left", Layout.GameOverLongFont) : ("Game Over", Layout.GameOverFont);
+        game.DrawTextCentered(title, font, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {_finalScore.Value}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text, _finalScore.Scale);
         _ok.Draw(sb);
         sb.End();

@@ -9,7 +9,7 @@ public class BlockedFallTests
     static readonly GameConfig Cfg = new();
     const float Dt = 0.01f;
 
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types);
+    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
 
     static Piece Put(Board b, PieceType type, int r, int c) => b[new Cell(r, c), type.Layer] = new Piece(type);
 
@@ -260,7 +260,7 @@ public class BlockedFallTests
             var b = GeneratorTests.Layout(rng, density);
             try { Generator.Fill(b, rng, Cfg, TestBoards.Gem); }
             catch (InvalidOperationException) { continue; } // no move fits
-            var s = new Simulation(b, rng, Cfg, TestBoards.Types);
+            var s = new Simulation(b, rng, Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
             for (int tick = 1; tick < 15 * 60; tick++)
             {
                 if (tick % 20 == 0) SimulationTests.SwapRandomMatch(s, rng);
@@ -380,7 +380,7 @@ public class BlockedFallTests
             foreach (var c in b.Cells)
                 if (c.Row < rows.Length && rows[c.Row][c.Col] == 'B') Put(b, TestBoards.Box, c.Row, c.Col).Hp = 1000;
             var boxes = b.Cells.Where(c => b[c] != null).ToDictionary(c => c, c => b[c]);
-            var s = new Simulation(b, new Random(seed), Cfg, TestBoards.Types);
+            var s = new Simulation(b, new Random(seed), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
             Settle(s); // starts with every other cell empty
             Assert.All(boxes, box => Assert.Same(box.Value, b[box.Key]));
             for (int i = 0; i < 300; i++) Step(s, Dt);
@@ -422,7 +422,7 @@ public class BlockedFallTests
         var b = TestBoards.Dead();
         foreach (var c in b.Cells.Where(c => c.Row > 1 || c.Col > 1)) Put(b, TestBoards.Box, c.Row, c.Col);
         var before = TestBoards.Pieces(b).ToList();
-        var g = new GameSession(Cfg, Sim(b));
+        var g = new GameSession(Cfg, Sim(b), TestBoards.Plain);
         var log = new GameLog();
         var events = new List<SimEvent>();
         for (float t = 0; t < 3; t += Dt)

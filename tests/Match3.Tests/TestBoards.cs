@@ -14,6 +14,7 @@ static class TestBoards
     public static readonly PieceType Jelly = new("jelly", 'J', Layer.Bottom, HitByAbove: true);
     public static readonly PieceType Stone = new("stone", 'T', CanFall: true, HitByBonus: true);
     public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone }.ToDictionary(t => t.Id);
+    public static readonly Level Plain = new("Plain", new GameConfig().Duration, new GameConfig().Moves, [(Gem, 1)]);
 
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.
     public static Board Parse(params string[] rows)

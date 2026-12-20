@@ -47,9 +47,11 @@ public class GameLog
 
     // The whole log for a file, ignoring the filters.
     public string Export(GameSession session, int seed) => string.Join('\n', [
+        $"Level: {session.Level.Name}",
         FormattableString.Invariant($"Seed: {seed}"),
         FormattableString.Invariant($"Score: {session.Score}"),
         FormattableString.Invariant($"Time left: {session.TimeLeft:0.00}"),
+        $"Moves left: {session.MovesLeft}",
         "Board:", BoardText(session.Sim.Board), "",
         .. _entries.Select(e => e.Line), ""]);
 
@@ -66,13 +68,23 @@ public class GameLog
                     foreach (var (color, cells, _) in m.Groups)
                         Info($"Matched {color?.ToString() ?? "uncoloured"} x{m.Chain}: {string.Join(' ', cells.Select(At))}", LogFlag.Matches);
                     break;
+                case Damaged d: Info($"Damaged {d.Type.Id} at {At(d.Cell)}: {d.Hp} hp left", LogFlag.Matches); break;
                 case Created c: Info($"Created {c.Type.Effect} at {At(c.Cell)}", LogFlag.Bonuses); break;
                 case Fired f: Info($"Fired {f.Effect} at {At(f.Cell)}", LogFlag.Bonuses); break;
+                case GoalReached g: Info($"Goal reached: {g.Type.Id}"); break;
                 case ReshuffleStarted { Requested: true }: Info("Reshuffling (debug)"); break;
                 case ReshuffleStarted: Warning("No moves left: reshuffling"); break;
                 case NoMoves: Warning("No moves left, and a reshuffle cannot make one"); break;
             }
     }
+
+    // Call once when the game is over: End can come between two ticks.
+    public void End(GameSession session) => Info(session.Result switch
+    {
+        Result.Won => "Level complete",
+        Result.Lost => $"Level lost, still needed: {string.Join(", ", session.GoalsLeft.Where(g => g.Left > 0).Select(g => $"{g.Type.Id} {g.Left}"))}",
+        _ => "Game over",
+    });
 
     void Add(LogLevel level, LogFlag flag, string text)
     {

@@ -16,7 +16,7 @@ public static class Layout
     public static readonly Rectangle CenterButton = new((WindowWidth - 200) / 2, 450, 200, 70);
     public static readonly Rectangle OkButton = new((WindowWidth - 200) / 2, 500, 200, 70);
 
-    public const int TitleFont = 120, ButtonFont = 40, HudLabelFont = 22, HudFont = 64, GameOverFont = 72, FinalScoreFont = 40;
+    public const int TitleFont = 120, ButtonFont = 40, HudLabelFont = 22, HudFont = 64, GameOverFont = 72, GameOverLongFont = 54, FinalScoreFont = 40;
     public static readonly Vector2 TitlePos = new(WindowWidth / 2f, 280);
     public static readonly Vector2 ScorePos = new(WindowWidth / 4f, 34), TimePos = new(WindowWidth * 3 / 4f, 34); // labels
     public const int HudValueDrop = 44; // from the label down to its number
@@ -24,6 +24,8 @@ public static class Layout
     // Timer bar, under the numbers. In the last HurryTime seconds it and the time turn red and beat.
     public static readonly Rectangle TimeBar = new(WindowWidth / 2 - 320, 125, 640, 20), TimeFill = new(TimeBar.X + 4, TimeBar.Y + 4, TimeBar.Width - 8, TimeBar.Height - 8);
     public static readonly Color TimeTop = new(130, 236, 255), TimeBottom = new(36, 140, 244), HurryTop = new(255, 130, 120), HurryBottom = new(236, 24, 60), HurryText = new(255, 92, 100);
+    public const int GoalFont = 20;
+    public static readonly Vector2 GoalPos = new(WindowWidth / 2f, 158); // between the bar and the board
     public const float HurryTime = 10, HurryPop = 0.18f, HurryFlash = 0.6f;
     public const float CountTime = 0.35f, CountPop = 0.14f; // score
     // Combo text between score and time, from the first colour at x2 to the last at the highest multiplier.

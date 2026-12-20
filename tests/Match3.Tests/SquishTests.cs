@@ -46,7 +46,7 @@ public class SquishTests
         var board = TestBoards.Full();
         var piece = board[0, 0]!;
         (piece.State, piece.Offset) = (PieceState.Falling, new(0, -2));
-        var sim = new Simulation(board, new Random(1), cfg, TestBoards.Types);
+        var sim = new Simulation(board, new Random(1), cfg, TestBoards.Types, TestBoards.Plain.Spawn);
         var squish = new Squish(cfg.FallMaxSpeed);
         var heights = new List<float>();
         for (int i = 0; i < 120; i++)
@@ -70,7 +70,7 @@ public class SquishTests
         var board = TestBoards.Full();
         var piece = board[0, 0]!;
         (piece.State, piece.Offset) = (PieceState.Falling, new(0, -2));
-        var sim = new Simulation(board, new Random(1), cfg, TestBoards.Types);
+        var sim = new Simulation(board, new Random(1), cfg, TestBoards.Types, TestBoards.Plain.Spawn);
         var squish = new Squish(cfg.FallMaxSpeed);
         for (int i = 0; i < 10; i++) { sim.Tick(1 / 120f); squish.Step(sim, 1 / 120f); }
         var before = squish.Of(piece);

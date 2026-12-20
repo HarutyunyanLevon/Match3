@@ -32,6 +32,8 @@ public record PieceType(
 
 public static class PieceTypes
 {
+    public const char NoPiece = '.'; // an empty place in level files
+
     // The columns of pieces.csv are the parameters of PieceType in snake_case: CanFall is can_fall.
     static readonly ConstructorInfo Ctor = typeof(PieceType).GetConstructors()[0];
     static readonly (string Name, Type Type)[] Columns = [.. Ctor.GetParameters().Select(p => (Snake(p.Name!), p.ParameterType))];
@@ -66,7 +68,7 @@ public static class PieceTypes
     static object? Value(string column, Type type, string text)
     {
         if (type == typeof(string)) return text != "" ? text : null;
-        if (type == typeof(char)) return text.Length == 1 ? text[0] : null;
+        if (type == typeof(char)) return text.Length == 1 && text[0] is not (NoPiece or ':') ? text[0] : null; // both mean something else in level files
         if (type == typeof(bool)) return text is "0" or "1" ? text == "1" : null;
         if (type.IsEnum) return Enum.GetValues(type).Cast<object>().FirstOrDefault(v => Snake($"{v}") == text.ToLowerInvariant());
         int min = column is "width" or "height" or "hp" ? 1 : 0;

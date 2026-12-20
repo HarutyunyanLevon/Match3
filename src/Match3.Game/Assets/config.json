@@ -4,6 +4,7 @@
   "MinMoves": 5,
   "StepsPerSecond": 240,
   "Duration": 60,
+  "Moves": 25,
   "PointsPerPiece": 10,
   "MaxMultiplier": 10,
   "SwapTime": 0.15,

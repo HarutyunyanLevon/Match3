@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Match3.Game;
 
-// Above the board: score, combo, time left and its bar. Moves in game time.
+// Above the board: score, combo, time or moves left and their bar, goals. Moves in game time.
 public class Hud(Match3Game game, GameSession session)
 {
     private readonly CountUp _score = new();
@@ -21,15 +21,18 @@ public class Hud(Match3Game game, GameSession session)
         else if (_comboQuiet >= Layout.ComboFadeTime) _combo = 0;
     }
 
-    // Spec 12-13: score and time left.
+    // Spec 12-13: score and time left, or moves left.
     public void Draw(SpriteBatch sb)
     {
-        float left = session.TimeLeft;
-        bool hurry = left <= Layout.HurryTime;
+        bool timed = session.Limit == Limit.Time;
+        float left = timed ? session.TimeLeft : session.MovesLeft;
+        bool hurry = timed && left <= Layout.HurryTime;
         float beat = hurry ? MathF.Pow(left % 1, 2) : 0; // jumps to 1 when the number changes
         DrawStat("SCORE", _score.Value, Layout.ScorePos, Layout.Text, _score.Scale);
-        DrawStat("TIME", (int)MathF.Ceiling(left), Layout.TimePos, hurry ? Layout.HurryText : Layout.Text, 1 + Layout.HurryPop * beat);
-        game.Sprites.DrawTimeBar(sb, left / GameScreen.Cfg.Duration, hurry, beat);
+        DrawStat(timed ? "TIME" : "MOVES", (int)MathF.Ceiling(left), Layout.TimePos, hurry ? Layout.HurryText : Layout.Text, 1 + Layout.HurryPop * beat);
+        game.Sprites.DrawTimeBar(sb, left / (timed ? session.Level.Time : session.Level.Moves), hurry, beat);
+        if (session.Level.Goals.Count > 0)
+            game.DrawTextCentered(string.Join("   ", session.GoalsLeft.Select(g => $"{g.Type.Id} {g.Left}")), Layout.GoalFont, Layout.GoalPos, Layout.LabelText);
         if (_combo == 0) return;
         float heat = Math.Min(1, (_combo - 2f) / Math.Max(1, GameScreen.Cfg.MaxMultiplier - 2));
         float scale = MathHelper.Lerp(Layout.ComboMinScale, 1, heat) * Bounce(_comboAge, Layout.ComboBounce);

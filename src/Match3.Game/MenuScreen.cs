@@ -18,7 +18,7 @@ public class MenuScreen(Match3Game game) : IScreen
     {
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         _time += dt;
-        if (_play.Update(dt)) game.GoTo(() => game.NewGame(Random.Shared.Next()));
+        if (_play.Update(dt)) game.GoTo(() => game.NewGame(GameScreen.Levels[0], Random.Shared.Next()));
     }
 
     public void Draw(SpriteBatch sb)

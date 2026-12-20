@@ -18,10 +18,10 @@ public class Simulation
     bool _destroyAll, _reshuffle; // requests
     bool _rested; // still since the last search for a possible move
 
-    public Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types)
+    public Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types, IReadOnlyList<(PieceType Type, int Weight)> spawn)
     {
         (Board, _cfg) = (board, cfg);
-        _falling = new(board, rng, cfg, types["gem"], Events);
+        _falling = new(board, rng, cfg, spawn, Events);
         _swaps = new(board, cfg, Events);
         _bonuses = new(board, cfg, types, Events, (at, once) => Hit(at, Cause.Bonus, once));
         _reshuffler = new(board, rng, cfg);
@@ -45,6 +45,9 @@ public class Simulation
     public void Reshuffle() => _reshuffle |= !Reshuffling;
     public bool Reshuffling => _reshuffler.Active;
     public bool IsStuck { get; private set; } // no moves were left and no reshuffle could make one: the game is over
+
+    public bool Ending { get; set; } // the game is over once the board is at rest: no reshuffle starts any more
+    public int SwapsInFlight => _swaps.Count;
 
     public void Tick(float dt)
     {
@@ -116,7 +119,7 @@ public class Simulation
             Events.Add(new Matched(matched, Chain));
         }
         else if (!AllIdle()) _rested = false;
-        else if (!_rested || _reshuffle)
+        else if (!Ending && (!_rested || _reshuffle))
         {
             _rested = true;
             Chain = 0;
@@ -189,7 +192,7 @@ public class Simulation
     }
 
     // Every cell has a Main piece, and nothing moves, cracks or dies on any layer.
-    bool AllIdle()
+    public bool AllIdle()
     {
         if (_bonuses.Active) return false;
         for (int r = 0; r < Board.Size; r++)

@@ -3,14 +3,25 @@ namespace Match3.Core;
 public static class Generator
 {
     public static PieceColor RandomColor(Random rng, int colors) => (PieceColor)rng.Next(colors);
+
+    // A new piece during the game. A single type uses no random number.
+    public static Piece Next(Random rng, int colors, IReadOnlyList<(PieceType Type, int Weight)> spawn)
+    {
+        int i = 0;
+        if (spawn.Count > 1)
+            for (long at = rng.NextInt64(spawn.Sum(s => (long)s.Weight)); at >= spawn[i].Weight; i++) at -= spawn[i].Weight;
+        return new(spawn[i].Type, RandomColor(rng, colors));
+    }
+
     static IEnumerable<PieceColor> AllColors(int colors) => Enumerable.Range(0, colors).Select(i => (PieceColor)i);
 
     // Fills the empty Main cells so that they make no runs and at least MinMoves moves, or as many as fit around the pieces already there.
-    public static void Fill(Board board, Random rng, GameConfig cfg, PieceType spawn)
+    // Those get a colour too if they need one.
+    public static void Fill(Board board, Random rng, GameConfig cfg, PieceType gem)
     {
         bool bare = board.Cells.All(cell => board.Top(cell) == null);
         var cells = board.Cells.Where(cell => board[cell] == null).ToArray();
-        foreach (var cell in cells) board[cell] = new Piece(spawn);
+        foreach (var cell in cells) board[cell] = new Piece(gem);
         var free = cells.ToHashSet(); // new cells no planted move uses
 
         int planted = 0;
@@ -25,8 +36,8 @@ public static class Generator
             free.ExceptWith(move.Gems);
             planted++;
         }
-        foreach (var cell in cells)
-            if (board[cell] is { Color: null }) Recolor(board, rng, cfg.Colors, cell);
+        foreach (var cell in board.Cells)
+            if (board[cell] is { Color: null, Type.HasColor: true }) Recolor(board, rng, cfg.Colors, cell);
         if (bare ? planted < cfg.MinMoves : Matcher.FindMove(board) == null)
             throw new InvalidOperationException($"Only {planted} of MinMoves {cfg.MinMoves} fit on {(bare ? "a" : "this")} {board.Size}x{board.Size} board");
     }

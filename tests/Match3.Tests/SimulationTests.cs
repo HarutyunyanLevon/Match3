@@ -6,7 +6,7 @@ namespace Match3.Tests;
 public class SimulationTests
 {
     static readonly GameConfig Cfg = new();
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types);
+    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
 
     static void Run(Simulation s, float seconds)
     {
@@ -187,7 +187,7 @@ public class SimulationTests
         Assert.False(s.TrySwap(new(0, 0), new(1, 0)));
     }
 
-    static GameSession Session(Board b) => new(Cfg, Sim(b));
+    static GameSession Session(Board b) => new(Cfg, Sim(b), TestBoards.Plain);
 
     [Fact]
     public void MatchOfThreeScores30()
@@ -201,7 +201,7 @@ public class SimulationTests
     public void MultiplierStopsAtTheCap()
     {
         var cfg = Cfg with { MaxMultiplier = 1 };
-        var s = new GameSession(cfg, new Simulation(TestBoards.Full("", "", "", "", "G", "R", "R", "RGG"), new Random(1), cfg, TestBoards.Types));
+        var s = new GameSession(cfg, new Simulation(TestBoards.Full("", "", "", "", "G", "R", "R", "RGG"), new Random(1), cfg, TestBoards.Types, TestBoards.Plain.Spawn), TestBoards.Plain);
         for (int i = 0; i < 1000 && s.Score <= 30; i++) s.Tick(0.01f);
         Assert.Equal(30 + 3 * 10, s.Score); // the second pass would be x2
     }
@@ -281,7 +281,7 @@ public class SimulationTests
     [InlineData(5), InlineData(6), InlineData(7), InlineData(8), InlineData(9)]
     public void FallingPiecesNeverOverlapOrLandEarly(int seed)
     {
-        var g = new GameSession(Cfg, new Random(seed), TestBoards.Types);
+        var g = new GameSession(Cfg, new Random(seed), TestBoards.Types, TestBoards.Plain);
         var b = g.Sim.Board;
         var player = new Random(seed + 1000);
         for (int tick = 1; !g.IsOver; tick++)
@@ -725,7 +725,7 @@ public class SimulationTests
     [Fact]
     public void ReshuffleWithZeroTimesEndsAtOnce()
     {
-        var s = new Simulation(TestBoards.Dead(), new Random(1), Cfg with { ReshuffleTextTime = 0, ReshuffleSlideTime = 0 }, TestBoards.Types);
+        var s = new Simulation(TestBoards.Dead(), new Random(1), Cfg with { ReshuffleTextTime = 0, ReshuffleSlideTime = 0 }, TestBoards.Types, TestBoards.Plain.Spawn);
         for (int i = 0; i < 3; i++) s.Tick(0); // start, new cells, end
         Assert.True(AllIdle(s.Board));
         Assert.All(TestBoards.Pieces(s.Board), p => Assert.Equal(Vector2.Zero, p!.Offset));

@@ -9,7 +9,7 @@ public class BlockerTests
     static readonly GameConfig Cfg = new();
     const float Dt = 0.01f;
 
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types);
+    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
 
     static List<SimEvent> Run(Simulation s, float seconds)
     {
@@ -54,7 +54,7 @@ public class BlockerTests
     {
         var b = TestBoards.Full("RRR");
         Piece ice = Put(b, TestBoards.Ice, 0, 1), candy = b[0, 1]!;
-        var g = new GameSession(Cfg, Sim(b));
+        var g = new GameSession(Cfg, Sim(b), TestBoards.Plain);
         g.Tick(Dt);
         Assert.Equal(20, g.Score);
         Assert.Contains(new Damaged(new(0, 1), TestBoards.Ice, 1), g.Sim.Events);
@@ -133,7 +133,7 @@ public class BlockerTests
     {
         var b = TestBoards.Full("RRR", "", "BBB");
         Put(b, TestBoards.Box, 1, 1);
-        var g = new GameSession(Cfg, Sim(b));
+        var g = new GameSession(Cfg, Sim(b), TestBoards.Plain);
         var points = new FloatingPoints(Cfg);
         g.Tick(Dt);
         Assert.Equal(1, Kills(g.Sim.Events, TestBoards.Box));

@@ -13,6 +13,7 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
     }
 
     readonly List<Swap> _swaps = [];
+    public int Count => _swaps.Count;
     readonly List<Cell> _moved = [];
     public IReadOnlyList<Cell> Moved => _moved; // cells a player swap moved a piece into, resolved this tick (spec 16, 24)
 
@@ -57,12 +58,13 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
         }
     }
 
-    // A piece of the swap is being destroyed: the other one stays in its new cell.
+    // A piece of the swap is being destroyed: the other one stays in its new cell, so the swap counts.
     public void Cancel(Cell at)
     {
         foreach (var s in _swaps.Where(s => s.A == at || s.B == at).ToList())
         {
             _swaps.Remove(s);
+            if (!s.Returning) events.Add(new Swapped(s.A, s.B));
             var other = board[s.A == at ? s.B : s.A]!; // shortcut: the partner snaps to its cell
             other.State = PieceState.Idle;
             other.Offset = Vector2.Zero;

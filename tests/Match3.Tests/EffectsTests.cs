@@ -30,7 +30,7 @@ public class EffectsTests
         var cfg = new GameConfig();
         for (int seed = 0; seed < 10; seed++)
         {
-            var s = new GameSession(cfg, new Random(seed), TestBoards.Types);
+            var s = new GameSession(cfg, new Random(seed), TestBoards.Types, TestBoards.Plain);
             var points = new FloatingPoints(cfg);
             for (int i = 0; i < 3000; i++)
             {

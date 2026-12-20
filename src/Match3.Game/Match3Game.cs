@@ -30,6 +30,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public GameLog Log { get; } = new();
     public Sounds Sounds { get; } = new();
     public bool Fading => _fade > 0 || _next != null; // no input, and game time stands still
+    public Limit Limit { get; set; } // of the next new game
     private Action? _next; // opens the next screen once the fade-out is done
     private float _fade; // 0 = none, 1 = only dusk
     private MouseState _mouse;
@@ -86,12 +87,12 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     }
 
     // Every new game (Play or Generate) starts here, with a fresh log.
-    public void NewGame(int seed)
+    public void NewGame(Level level, int seed)
     {
-        var screen = new GameScreen(this, seed);
+        var screen = new GameScreen(this, level, seed);
         Screen = screen;
         Log.Clear();
-        Log.Info($"New game, seed {seed}");
+        Log.Info($"New game, level {level.Name}, seed {seed}");
         Log.Board(screen.Session.Sim.Board);
     }
 
