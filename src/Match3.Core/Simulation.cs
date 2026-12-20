@@ -17,7 +17,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
     readonly Random _rng = rng;
     readonly List<Swap> _swaps = [];
     public List<SimEvent> Events { get; } = []; // what happened during the last Tick
-    int _chain; // match passes since the board was last fully idle
+    int _chain; // match passes since the board was last fully idle, at most MaxMultiplier
     readonly List<Destroyer> _destroyers = [];
     public IReadOnlyList<Destroyer> Destroyers => _destroyers;
     readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
@@ -123,7 +123,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         var groups = Groups(Matcher.FindRuns(Board));
         if (groups.Count > 0)
         {
-            _chain++;
+            _chain = Math.Min(_chain + 1, cfg.MaxMultiplier);
             var matched = new List<Cell>();
             foreach (var group in groups)
             {

@@ -85,7 +85,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Line direction**: perpendicular to the match (horizontal 4 → vertical Line, and vice versa).
 - **Board start**: no ready matches and at least one possible move. Reshuffle when no moves are left.
 - **Input during cascades**: allowed (pieces that are idle can be swapped while others fall), hard stop at 0 s. Levon wants this "if it's easy": fallback is input lock + finish cascade, then Game Over.
-- **Scoring**: 10 points per destroyed element (bonus kills included), cascade multiplier x2, x3, ...
+- **Scoring**: 10 points per destroyed element (bonus kills included), cascade multiplier x2, x3, ... up to x10 (`MaxMultiplier`, 2026-12-20).
 - **Bonus placement in cascades** (default, not grilled): no "moved last" element, so the bonus goes to the lowest-then-leftmost cell of the match; for L/T the intersection gets a Bomb. Priority: 5-line/intersection Bomb > 4-line Line.
 - **Framework**: MonoGame.
 - **Engine model**: time-based simulation. Board ticks with a fixed timestep; every piece has a state (idle, swapping, falling, dying). Idle pieces stay swappable during cascades. Destroyer flight and the 250 ms Bomb delay are simulated time. Tests drive it by ticking.

@@ -9,6 +9,7 @@ public record GameConfig
     public int Colors { get; init; } = 5; // must not exceed PieceColor values / view shape colours
     public float Duration { get; init; } = 60f; // seconds
     public int PointsPerPiece { get; init; } = 10;
+    public int MaxMultiplier { get; init; } = 10; // cascade multiplier cap: swapping during cascades would grow it without end
     public float SwapTime { get; init; } = 0.15f; // seconds
     public float DeathTime { get; init; } = 0.2f; // seconds
     public float FallAcceleration { get; init; } = 60f; // cells/s^2: 1-cell fall ~0.18 s

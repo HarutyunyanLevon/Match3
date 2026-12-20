@@ -3,6 +3,7 @@
   "Colors": 5,
   "Duration": 60,
   "PointsPerPiece": 10,
+  "MaxMultiplier": 10,
   "SwapTime": 0.15,
   "DeathTime": 0.2,
   "FallAcceleration": 60,
