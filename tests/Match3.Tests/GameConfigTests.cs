@@ -7,7 +7,7 @@ public class GameConfigTests
 {
     [Fact]
     public void ConfigJsonMatchesDefaults() =>
-        Assert.Equal(new GameConfig(), GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "config.json")));
+        Assert.Equal(JsonSerializer.Serialize(new GameConfig()), JsonSerializer.Serialize(GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "config.json"))));
 
     [Fact]
     public void ConfigJsonListsEveryValue() =>

@@ -111,6 +111,19 @@ public class LevelTests
     }
 
     [Fact]
+    public void NewBonusesCanOnlyBeAGoalWhereTheyCome()
+    {
+        Assert.Equal(6, Level.Parse("x.txt", ["name: x", "goal: butterfly 6"], Cfg, Types).Goals.Single().Wanted);
+        Assert.Contains("6 butterfly wanted", Assert.Throws<InvalidDataException>(() => Level.Parse("x.txt", ["name: x", "goal: butterfly 6", "squares: 0"], Cfg, Types)).Message);
+    }
+
+    [Theory]
+    [InlineData("snow")]
+    [InlineData("ice")]
+    public void BadDropsStopTheGame(string id) => Assert.Contains($"'{id}'", Assert.Throws<InvalidDataException>(() =>
+        new GameSession(Cfg with { Drops = [id] }, new Random(1), TestBoards.Types, TestBoards.Plain)).Message);
+
+    [Fact]
     public void AGoalCanBeAllOfAPiece()
     {
         string[] lines = [.. Good];

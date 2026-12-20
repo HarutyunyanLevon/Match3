@@ -1,0 +1,15 @@
+name: Paint
+shows: paint, box
+goal: paint 13, box 20
+time: 45
+moves: 27
+spawn: gem 60, paint 1
+main:
+..BBBB..
+.P.BB.P.
+.B....B.
+.B....B.
+.B....B.
+.B....B.
+.P.BB.P.
+..BBBB..

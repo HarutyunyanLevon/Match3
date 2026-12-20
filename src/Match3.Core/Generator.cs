@@ -147,7 +147,8 @@ public static class Generator
     static List<PieceColor> FreeColors(Board board, Cell at, int colors) =>
         AllColors(colors).Where(color => !MakesRun(board, at, color)).ToList();
 
-    static void Recolor(Board board, Random rng, int colors, Cell at)
+    // Gives the piece there a random colour that makes no ready match.
+    internal static void Recolor(Board board, Random rng, int colors, Cell at)
     {
         var free = FreeColors(board, at, colors);
         board[at]!.Color = free[rng.Next(free.Count)];

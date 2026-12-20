@@ -89,11 +89,11 @@ public class MenuScreen : IScreen
         return FormattableString.Invariant($"{goals} \u00b7 {(limit == Limit.Time ? $"{level.Time:0.#} seconds" : $"{level.Moves} moves")}");
     }
 
-    private static string Verb(PieceType type) => type.Collect ? "collect" : type.Layer == Layer.Bottom ? "clear" : type.CanMatch ? "pop" : "break";
+    private static string Verb(PieceType type) => type.Collect ? "collect" : type.FiresOnSwap ? "use" : type.Layer == Layer.Bottom ? "clear" : type.CanMatch ? "pop" : "break";
 
     private static string Name(string id, int count)
     {
-        string name = id.Replace('_', ' ');
+        string name = id.Replace('_', ' ').Replace("color", "colour");
         return count == 1 || name is "ice" or "slime" ? name : name[^1] == 'y' ? $"{name[..^1]}ies" : name[^1] == 'x' ? $"{name}es" : $"{name}s";
     }
 

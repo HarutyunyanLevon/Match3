@@ -36,6 +36,8 @@ public class GameSession
 
     static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)
     {
+        foreach (string id in cfg.Drops)
+            if (types.GetValueOrDefault(id) is not { Layer: Layer.Main, Width: 1, Height: 1 }) throw new InvalidDataException($"config.json, Drops: '{id}' is no Main piece of one cell");
         var board = new Board(cfg.BoardSize) { Squares = level.Squares };
         foreach (var (cell, type) in level.Layout) board[cell, type.Layer] = new Piece(type);
         Generator.Fill(board, rng, cfg, types["gem"]);

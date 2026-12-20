@@ -1,14 +1,14 @@
 name: Box
 shows: box
-goal: box 28
+goal: box 44
 time: 45
-moves: 30
+moves: 29
 main:
-........
 BBB..BBB
-B.B..B.B
-..BBBB..
-..BBBB..
-B.B..B.B
+BBBBBBBB
+BB.BB.BB
+B......B
+B......B
+BB.BB.BB
+BBBBBBBB
 BBB..BBB
-........

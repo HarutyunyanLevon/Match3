@@ -106,7 +106,8 @@ class Bonuses(Simulation sim, GameConfig cfg, Random rng, Dictionary<string, Pie
             float step = cfg.FlySpeed * dt;
             if (way.Length() > step)
             {
-                f.Pos += Vector2.Normalize(way) * step;
+                f.Way = Vector2.Normalize(way);
+                f.Pos += f.Way * step;
                 continue;
             }
             _flyers.Remove(f);

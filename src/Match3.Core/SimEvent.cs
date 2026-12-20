@@ -7,6 +7,7 @@ public record Matched(List<(PieceColor? Color, List<Cell> Cells, int Kills)> Gro
 public record Destroyed(Cell Cell) : SimEvent;
 public record Landed(Cell Cell) : SimEvent;
 public record Created(Cell Cell, PieceType Type) : SimEvent;
+public record Dropped(Cell Cell, PieceType Type) : SimEvent; // a destroyed piece or a long cascade left a new bonus
 public record Damaged(Cell Cell, PieceType Type, int Hp) : SimEvent; // a piece was hit and has Hp left
 public record Killed(Cell Cell, PieceType Type, PieceColor? Color, int Chain) : SimEvent; // a piece started dying drawn in Cell; scores
 public record Collected(Cell Cell, PieceType Type, PieceColor? Color, int Chain) : Killed(Cell, Type, Color, Chain); // not destroyed: it leaves from the bottom row

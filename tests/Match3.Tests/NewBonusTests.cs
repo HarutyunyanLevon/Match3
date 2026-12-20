@@ -400,4 +400,136 @@ public class NewBonusTests
         s.TrySwap(A, B);
         Assert.Contains(new SwappedBack(A, B), Run(s, 2 * Cfg.SwapTime + 2 * Dt));
     }
+
+    // --- Drops ---
+
+    // A box with 1 hp beside 3 reds.
+    static Board BoxBeside(params string[] rows)
+    {
+        var b = TestBoards.WithSquares(TestBoards.Full(rows));
+        Put(b, TestBoards.Box with { Hp = 1, DropChance = 1 }, 1, 1);
+        return b;
+    }
+
+    [Fact]
+    public void ABrokenBoxLeavesABonusInItsCell()
+    {
+        var seen = new HashSet<string>();
+        for (int seed = 0; seed < 60; seed++)
+        {
+            var b = BoxBeside("RRR");
+            var s = Sim(b, seed);
+            var events = Run(s, Cfg.DeathTime - Dt);
+            Assert.DoesNotContain(events, e => e is Dropped);
+            events = Run(s, 3 * Dt);
+            var type = Assert.Single(events.OfType<Dropped>()).Type;
+            Assert.Equal((type, PieceState.Growing), (b[1, 1]!.Type, b[1, 1]!.State));
+            Assert.Equal(type.HasColor, b[1, 1]!.Color != null);
+            seen.Add(type.Id);
+        }
+        Assert.Equal(Cfg.Drops.Order(), seen.Order());
+    }
+
+    [Fact]
+    public void ADroppedBonusMakesNoReadyMatch()
+    {
+        for (int seed = 0; seed < 100; seed++)
+        {
+            var b = TestBoards.WithSquares(TestBoards.Full("RGB", "", "BGR")); // any colour of the cells around it could match
+            foreach (var (r, c) in new[] { (1, 0), (2, 0) }) b[r, c]!.Color = PieceColor.Blue;
+            Put(b, TestBoards.Box with { DropChance = 1 }, 1, 1);
+            b[1, 1]!.State = PieceState.Dying;
+            var s = new Simulation(b, new Random(seed), Cfg with { Drops = ["paint"] }, TestBoards.Types, TestBoards.Plain.Spawn);
+            Assert.Empty(Matcher.FindRuns(b));
+            var events = Run(s, Cfg.DeathTime + Cfg.GrowTime + 3 * Dt);
+            Assert.Contains(events, e => e is Dropped);
+            Assert.DoesNotContain(events, e => e is Matched);
+        }
+    }
+
+    [Theory]
+    [InlineData("bomb")]
+    [InlineData("line_v")]
+    [InlineData("line_h")]
+    [InlineData("color_ball")]
+    public void WhatBreaksTheBoxSparesTheDrop(string id)
+    {
+        var b = TestBoards.WithSquares(TestBoards.Full("RRR"));
+        Put(b, TestBoards.Box with { Hp = 1, DropChance = 1, HitByNear = false }, id == "line_h" ? 0 : 1, id == "line_h" ? 4 : 1);
+        Put(b, TestBoards.Types[id == "color_ball" ? "bomb" : id], 0, 1, PieceColor.Red);
+        if (id == "color_ball") { Put(b, Ball, 0, 1); Put(b, TestBoards.Bomb, 0, 0, PieceColor.Green); }
+        var s = new Simulation(b, new Random(1), Cfg with { Drops = ["butterfly"] }, TestBoards.Types, TestBoards.Plain.Spawn);
+        if (id == "color_ball") Assert.True(s.TrySwap(new(0, 1), new(0, 0)));
+        Run(s, Cfg.SwapTime);
+        for (int i = 0; i < 240 && !s.Events.Exists(e => e is Dropped); i++) s.Tick(Dt);
+        var at = Assert.Single(s.Events.OfType<Dropped>()).Cell;
+        var drop = b[at]!;
+        Assert.Equal(Butterfly, drop.Type);
+        Run(s, 0.1f);
+        Assert.NotEqual(PieceState.Dying, drop.State);
+    }
+
+    [Fact]
+    public void NothingDropsWhereSquaresAreOff()
+    {
+        var b = TestBoards.Full("RRR");
+        Put(b, TestBoards.Box with { Hp = 1, DropChance = 1 }, 1, 1);
+        Assert.DoesNotContain(Run(Sim(b), 1), e => e is Dropped);
+    }
+
+    // A falling piece that drops something leaves it where it was drawn.
+    [Fact]
+    public void ADropFallsOnFromWhereThePieceDied()
+    {
+        var b = TestBoards.WithSquares(TestBoards.Full());
+        var stone = Put(b, TestBoards.Stone with { DropChance = 1 }, 7, 0);
+        (stone.State, stone.Offset) = (PieceState.Dying, new(0, -2.2f));
+        for (int r = 4; r < 7; r++) b[r, 0] = null;
+        var s = Sim(b);
+        while (!s.Events.Exists(e => e is Dropped)) s.Tick(Dt);
+        Assert.Equal(new Cell(5, 0), s.Events.OfType<Dropped>().Single().Cell);
+        Assert.InRange(b[7, 0]!.Offset.Y, -2.2f, -2.1f);
+        Settle(s);
+    }
+
+    // --- Long cascades ---
+
+    static Simulation Cascade(int chain, bool squares, int bonus)
+    {
+        var b = TestBoards.Full("RRR");
+        var s = new Simulation(squares ? TestBoards.WithSquares(b) : b, new Random(3), Cfg with { ChainBonus = bonus, MaxMultiplier = 5 }, TestBoards.Types, TestBoards.Plain.Spawn);
+        for (int i = 1; i < chain; i++) // each of these matches comes while the last one is still dying
+        {
+            s.Tick(Dt);
+            Assert.Equal(i, s.Chain);
+            Assert.DoesNotContain(s.Events, e => e is Dropped);
+            for (int c = 0; c < 3; c++) s.Board[i, c] = new Piece(TestBoards.Gem, PieceColor.Blue);
+        }
+        return s;
+    }
+
+    [Fact]
+    public void ALongCascadeTurnsOneCandyIntoABonusOnce()
+    {
+        var s = Cascade(5, true, 5);
+        s.Tick(Dt);
+        var drop = Assert.Single(s.Events.OfType<Dropped>());
+        Assert.Contains(drop.Type.Id, Cfg.Drops);
+        Assert.Equal(PieceState.Growing, s.Board[drop.Cell]!.State);
+        for (int c = 0; c < 3; c++) s.Board[6, c] = new Piece(TestBoards.Gem, PieceColor.Blue); // x5 again, the highest
+        s.Tick(Dt);
+        Assert.Contains(s.Events, e => e is Matched { Chain: 5 });
+        Assert.DoesNotContain(s.Events, e => e is Dropped);
+    }
+
+    [Theory]
+    [InlineData(false, 5)] // Classic
+    [InlineData(true, 0)]
+    public void ALongCascadeCanLeaveNothing(bool squares, int bonus)
+    {
+        var s = Cascade(5, squares, bonus);
+        s.Tick(Dt);
+        Assert.Equal(5, s.Chain);
+        Assert.DoesNotContain(s.Events, e => e is Dropped);
+    }
 }

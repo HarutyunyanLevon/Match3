@@ -20,6 +20,8 @@
   "FlySpeed": 9,
   "PaintRadius": 1,
   "ColorTime": 0.4,
+  "Drops": ["color_ball", "butterfly", "paint"],
+  "ChainBonus": 5,
   "ReshuffleTextTime": 0.6,
   "ReshuffleSlideTime": 0.9
 }

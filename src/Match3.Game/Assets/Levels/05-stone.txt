@@ -1,15 +1,15 @@
 name: Stone
 shows: stone
-goal: stone 24
-time: 60
-moves: 42
+goal: stone 30
+time: 47
+moves: 34
 spawn: gem 60, line_h 1, line_v 1, bomb 1
 main:
-........
 ..T..T..
 .TTTTTT.
 .TT..TT.
 .-T**T-.
 .TT..TT.
+.TTTTTT.
 ..TTTT..
 ...TT...

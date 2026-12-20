@@ -48,8 +48,8 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
             if (type.Id == Candy) there += cfg.BoardSize * cfg.BoardSize - layout.Count(p => p.Type.Layer == Layer.Main);
             bool fallsIn = spawn.Any(s => s.Type == type);
             if (wanted == All && (there == 0 || fallsIn)) throw Bad(values["goal"].Line, "goal", $"'all' needs {type.Id} in the level and none falling in");
-            // More can come: it falls in, matches and drops make it (only bonuses have an effect), or it spreads.
-            if (fallsIn || type.Effect != Effect.None || (type.Act == Act.Spread && there > 0)) continue;
+            // More can come: it falls in, matches and drops make it, or it spreads.
+            if (fallsIn || type.Effect is Effect.LineH or Effect.LineV or Effect.Bomb || (squares && type.Effect != Effect.None) || (type.Act == Act.Spread && there > 0)) continue;
             if (wanted > there) throw Bad(values["goal"].Line, "goal", $"{wanted} {type.Id} wanted, but the level has {there}");
         }
         return new(Text("name"), Time(), values.ContainsKey("moves") ? Count("moves", values["moves"].Text) : cfg.Moves, spawn)

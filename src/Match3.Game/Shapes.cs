@@ -36,9 +36,8 @@ public class Shapes
     private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Look]
     private readonly Texture2D[][] _lights; // same indexes: the part of a bonus or chameleon that lights up, additive
 
-    private enum Look { Plain, LineH, LineV, Bomb, Chameleon } // the first ones are the effects, in their order
-    private static readonly string[] Candies = ["gem", "line_h", "line_v", "bomb", Chameleon]; // the rest is in Blocks, or a tile
-    private const string Chameleon = "chameleon";
+    private enum Look { Plain, LineH, LineV, Bomb, Chameleon, Butterfly, Paint } // the first ones are the effects, in their order
+    private static readonly string[] Candies = ["gem", "line_h", "line_v", "bomb", "chameleon", "butterfly", "paint"]; // by Look; the rest is in Blocks, or a tile
     private readonly Dictionary<string, Texture2D> _blocks;
     private readonly Texture2D[] _cracks; // by stage, from 1
     private readonly Match3Game _game;
@@ -52,7 +51,7 @@ public class Shapes
         _tile = Texture(gd, tile, tile, p => Vector4.One * Inside(RoundedBox(p, new Vector2(tile / 2f), Layout.TileRadius)));
         Look[] all = Enum.GetValues<Look>();
         _textures = BakeAll((form, color, look, p) => Sample(form, color, look, p));
-        _lights = BakeAll((form, _, look, p) => look == Look.Plain ? Vector4.Zero : Lights(form, look, p));
+        _lights = BakeAll((form, _, look, p) => look is Look.Plain or Look.Butterfly or Look.Paint ? Vector4.Zero : Lights(form, look, p));
         _blocks = Blocks.Looks.ToDictionary(look => look.Key, look => BakeBlock(look.Value));
         _cracks = [.. Enumerable.Range(1, Layout.CrackStages).Select(stage => BakeBlock(p => Blocks.Cracks(p, stage)))];
 
@@ -132,7 +131,7 @@ public class Shapes
         Draw(sb, textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)LookOf(type)], center, part, tint, size, angle);
 
     private static Look LookOf(PieceType type) =>
-        type.Id == Chameleon ? Look.Chameleon : (Look)type.Effect < Look.Chameleon ? (Look)type.Effect : Look.Plain; // the table can give a candy an effect without a look
+        (Look)Array.IndexOf(Candies, type.Id) is >= Look.Chameleon and var look ? look : (Look)type.Effect < Look.Chameleon ? (Look)type.Effect : Look.Plain; // the table can give a candy an effect without a look
 
     private static void Draw(SpriteBatch sb, Texture2D tex, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0)
     {
@@ -155,6 +154,8 @@ public class Shapes
     // Premultiplied colour of one point: shadow, then the halo of a bonus, then the candy.
     private static Vector4 Sample(Form form, Vector3 color, Look look, Vector2 p)
     {
+        if (look == Look.Butterfly) return Blocks.Butterfly(p, color, q => Distance(form, q));
+        if (look == Look.Paint) return Blocks.Paint(p, color, q => Distance(form, q));
         const float shadowInner = -0.12f, shadowOuter = 0.2f;
         float d = Distance(form, p), shadow = Distance(form, p - new Vector2(0, Layout.CandyShadowDrop));
         var result = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(shadowInner, shadowOuter, shadow)));

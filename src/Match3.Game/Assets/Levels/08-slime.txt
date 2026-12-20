@@ -1,14 +1,14 @@
 name: Slime
-shows: slime
+shows: slime, box
 goal: slime all
 time: 45
-moves: 33
+moves: 36
 main:
-SSS..SSS
-SS....SS
-S......S
-........
-........
-S......S
-SS....SS
-SSS..SSS
+SSSSSSSS
+SBBBBBBS
+SBB..BBS
+SB....BS
+SB....BS
+SBB..BBS
+SBBBBBBS
+SSSSSSSS

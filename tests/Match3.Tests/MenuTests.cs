@@ -38,6 +38,8 @@ public class MenuTests
             MenuScreen.GoalText(level with { Goals = [(TestBoards.Box, 2), (TestBoards.Jelly, 20), (TestBoards.Stone, 1)] }, Limit.Time));
         Assert.Equal("Collect 5 cherries, pop 20 chameleons, clear all slime \u00b7 25 moves",
             MenuScreen.GoalText(level with { Goals = [(TestBoards.Cherry, 5), (TestBoards.Chameleon, 20), (TestBoards.Slime, Level.All)] }, Limit.Moves));
+        Assert.Equal("Pop 6 butterflies, pop 5 paints, use 4 colour balls \u00b7 25 moves",
+            MenuScreen.GoalText(level with { Goals = [(TestBoards.Butterfly, 6), (TestBoards.Paint, 5), (TestBoards.ColorBall, 4)] }, Limit.Moves));
         Assert.Equal("Clear all boxes \u00b7 25 moves", MenuScreen.GoalText(level with { Goals = [(TestBoards.Box, Level.All)] }, Limit.Moves));
     }
 

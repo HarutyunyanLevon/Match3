@@ -132,11 +132,13 @@ public static class Layout
     public static readonly Color StoneLight = new(206, 210, 226), StoneDark = new(70, 70, 98);
     public static readonly Color SlimeLight = new(196, 244, 60), SlimeDark = new(40, 112, 24);
     public static readonly Color CherryLight = new(250, 40, 70), CherryDark = new(96, 0, 30), Leaf = new(120, 214, 84), LeafDark = new(28, 104, 52);
+    public static readonly Color BallDark = new(18, 10, 40), BallLight = new(150, 126, 210);
+    public static readonly Color BugDark = new(70, 32, 40), BugLight = new(255, 214, 120), BucketDark = new(120, 124, 160), BucketLight = new(250, 250, 255);
     public static readonly Color[] Rainbow = [PieceColors[0], PieceColors[3], PieceColors[1], PieceColors[2], PieceColors[4]]; // a chameleon's rim
     public static readonly Dictionary<string, Color[]> ShardColors = new()
     {
         ["ice"] = [IceDeep, IceFrost, Color.White], ["box"] = [Wood, WoodDark, Nail], ["jelly"] = [JellyBottom, JellyTop], ["stone"] = [StoneLight, StoneDark, new(140, 142, 164)],
-        ["slime"] = [SlimeLight, SlimeDark, new(130, 206, 40)], ["cherry"] = [CherryLight, CherryDark, Leaf],
+        ["slime"] = [SlimeLight, SlimeDark, new(130, 206, 40)], ["cherry"] = [CherryLight, CherryDark, Leaf], ["color_ball"] = [Color.White, .. Rainbow],
     };
     public const int CrackStages = 3;
     public const float JellyWobble = 0.035f, JellySpeed = 3; // radians per second
@@ -145,6 +147,10 @@ public static class Layout
     public const float DropHop = 420, DropFall = 2100, DropScale = 1.2f; // a collected piece hops and falls off the screen: pixels/s, pixels/s^2
     // A chameleon shines up in the last seconds before it changes, or steadily if it does so after the next move.
     public const float WarnTime = 1, WarnByMoves = 0.45f, WarnSpeed = 14;
+    // A fired butterfly: flaps its wings to FlapNarrow of their width, sways, leans into its way and leaves sugar behind.
+    public const float FlySize = 1.2f, FlapSpeed = 26, FlapNarrow = 0.35f, FlySway = 9, FlySwaySpeed = 9, FlyLean = 0.4f, FlyGlowSize = 130, FlyDustRate = 70, FlyDustSpeed = 60;
+    public const float SplashTime = 0.35f, SplashSize = 330; // paint
+    public const float ZapTime = 0.22f; // a colour ball's beam to one candy
     public const int ChipCount = 9; // a hit that does not destroy
 
     // The look of a piece without a drawing: a tile with its symbol. Covers let the candy show through.

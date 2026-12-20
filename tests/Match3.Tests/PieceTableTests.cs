@@ -323,7 +323,7 @@ public class RetypeTests
         for (int seed = 0; seed < 60; seed++)
         {
             var rng = new Random(seed);
-            var b = TestBoards.Full();
+            var b = seed % 2 == 0 ? TestBoards.Full() : TestBoards.WithSquares(TestBoards.Full());
             foreach (var cell in b.Cells)
                 if (rng.Next(5) == 0)
                 {
@@ -334,6 +334,7 @@ public class RetypeTests
             var types = TestBoards.Types;
             for (int i = 0; i < 900; i++)
             {
+                if (i % 50 == 0 && Matcher.FindMove(b) is var (x, y)) sim.TrySwap(x, y);
                 if (rng.Next(8) == 0)
                 {
                     string id = types.Keys.ElementAt(rng.Next(types.Count)), column = columns[rng.Next(columns.Length)];

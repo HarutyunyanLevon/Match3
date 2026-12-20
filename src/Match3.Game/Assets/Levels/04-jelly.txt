@@ -1,14 +1,23 @@
 name: Jelly
-shows: jelly
-goal: jelly 52
-time: 50
-moves: 38
+shows: jelly, box
+goal: jelly 64
+time: 46
+moves: 31
 bottom:
-JJJ..JJJ
 JJJJJJJJ
 JJJJJJJJ
-.JJ..JJ.
-.JJ..JJ.
 JJJJJJJJ
 JJJJJJJJ
-JJJ..JJJ
+JJJJJJJJ
+JJJJJJJJ
+JJJJJJJJ
+JJJJJJJJ
+main:
+BBB..BBB
+BBB..BBB
+BB....BB
+........
+........
+BB....BB
+BBB..BBB
+BBB..BBB

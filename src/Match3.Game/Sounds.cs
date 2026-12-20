@@ -6,7 +6,7 @@ using static System.MathF;
 namespace Match3.Game;
 
 // Pop is the first of PopSteps sounds, one for each combo step.
-public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Crack, Break, Splat, Win, Collect, Ooze, Recolor, Pop }
+public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Crack, Break, Splat, Win, Collect, Ooze, Recolor, Flutter, Splash, Zap, Pop }
 
 // All sounds, computed once at startup, and when they play. Without an audio device the game stays silent.
 public class Sounds
@@ -21,7 +21,7 @@ public class Sounds
     // Loudest sample of each sound, 1 = full scale. Low enough for several sounds at once.
     private const float PopPeak = 0.34f, SelectPeak = 0.2f, SwapPeak = 0.2f, BonkPeak = 0.34f, LandPeak = 0.12f, SparklePeak = 0.18f, BeamPeak = 0.26f,
         FusePeak = 0.28f, BoomPeak = 0.5f, ClickPeak = 0.28f, TickPeak = 0.24f, LastTickPeak = 0.27f, GameOverPeak = 0.27f, ShufflePeak = 0.26f,
-        CrackPeak = 0.3f, BreakPeak = 0.36f, SplatPeak = 0.26f, WinPeak = 0.3f, CollectPeak = 0.3f, OozePeak = 0.2f, RecolorPeak = 0.13f;
+        CrackPeak = 0.3f, BreakPeak = 0.36f, SplatPeak = 0.26f, WinPeak = 0.3f, CollectPeak = 0.3f, OozePeak = 0.2f, RecolorPeak = 0.13f, FlutterPeak = 0.2f, SplashPeak = 0.32f, ZapPeak = 0.26f;
     private const float C4 = 261.6f, E4 = 329.6f, G4 = 392, C5 = 523.3f, E5 = 659.3f, G5 = 784, C6 = 1046.5f, E6 = 1318.5f, G6 = 1568, C7 = 2093;
     private static readonly int[] Pentatonic = [0, 2, 4, 7, 9]; // semitones
 
@@ -84,9 +84,12 @@ public class Sounds
         Spread => Sound.Ooze,
         Recolored => Sound.Recolor,
         Landed => Sound.Land,
-        Created => Sound.Sparkle,
+        Created or Dropped => Sound.Sparkle,
         Fired { Effect: Effect.Bomb } => Sound.Fuse,
         Fired { Effect: Effect.LineH or Effect.LineV } => Sound.Beam,
+        Fired { Effect: Effect.Fly } => Sound.Flutter,
+        Fired { Effect: Effect.Color } => Sound.Zap,
+        Painted => Sound.Splash,
         Exploded => Sound.Boom,
         SwappedBack => Sound.Bonk,
         ReshuffleStarted => Sound.Shuffle,
@@ -169,6 +172,14 @@ public class Sounds
                 return Render(0.42f, OozePeak, t => (Tone(Glide(t, 110, 260, 0.25f)) * (1 + 0.7f * Sin(Tau * 19 * t)) + 0.8f * noise.Next(600)) * Pow(Sin(PI * t / 0.42f), 2));
             case Sound.Recolor:
                 return Render(0.3f, RecolorPeak, t => Phrase(t, 0.03f, 0.05f, E5, G5, C6, E6, G6));
+            case Sound.Flutter:
+                return Render(0.5f, FlutterPeak, t => (noise.Next(1500 + 1500 * t) * Pow(0.5f + 0.5f * Sin(Tau * 17 * t), 2) + 0.12f * Tone(Glide(t, 700, 1500, 0.4f))) * Sin(PI * t / 0.5f));
+            case Sound.Splash:
+                return Render(0.4f, SplashPeak, t => (1.6f * noise.Next(2600 - 4500 * t) + 0.7f * Tone(Glide(t, 300, 90, 0.05f))) * Hit(t, 0.004f, 0.07f)
+                    + 0.5f * Bell(t - 0.14f, 900, 0.02f) + 0.4f * Bell(t - 0.21f, 1250, 0.02f)); // two drops after it
+            case Sound.Zap:
+                return Render(0.6f, ZapPeak, t => (Tone(Glide(t, 300, 1500, 0.3f)) * (0.6f + 0.4f * Sign(Sin(Tau * 38 * t))) + 0.5f * noise.Next(5000)) * Hit(t, 0.01f, 0.2f)
+                    + 0.5f * Phrase(t, 0.06f, 0.07f, C5, E5, G5, C6, E6, G6, C7));
             default: throw new ArgumentOutOfRangeException(nameof(sound));
         }
     }

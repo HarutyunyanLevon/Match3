@@ -1,14 +1,14 @@
 name: Ice
 shows: ice
-goal: ice 20
-time: 60
-moves: 45
+goal: ice 28
+time: 48
+moves: 36
 cover:
-...II...
-..I..I..
+..IIII..
 .I....I.
 I..II..I
+I.I..I.I
+I.I..I.I
 I..II..I
 .I....I.
-..I..I..
-...II...
+..IIII..

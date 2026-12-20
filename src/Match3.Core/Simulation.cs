@@ -145,7 +145,27 @@ public class Simulation
                     }
                     Board[r, c, layer] = null;
                     Events.Add(new Destroyed(new(r, c)));
+                    // Only now, so that what destroyed the piece does not hit its drop too. A collected piece leaves none.
+                    if (Board.Squares && layer == Layer.Main && !p.Type.Collect && p.Type.DropChance > 0 && _rng.NextSingle() < p.Type.DropChance) Drop(new(r, c), p.Offset);
                 }
+    }
+
+    // Puts a random new bonus into the cell.
+    void Drop(Cell at, Vector2 offset)
+    {
+        if (_cfg.Drops.Count == 0) return;
+        var type = Types[_cfg.Drops[_rng.Next(_cfg.Drops.Count)]];
+        Board[at] = new Piece(type) { Offset = offset, State = offset == Vector2.Zero ? PieceState.Growing : PieceState.Falling };
+        if (type.HasColor) Generator.Recolor(Board, _rng, _cfg.Colors, at);
+        Events.Add(new Dropped(DrawnAt(at), type));
+    }
+
+    // A long cascade turns a random plain candy into a new bonus.
+    void RewardChain()
+    {
+        var plain = Board.Cells.Where(c => !Board.IsHeld(c)
+            && Board[c] is { State: PieceState.Idle, Color: not null, Type: { CanMatch: true, Effect: Effect.None, Act: Act.None, Width: 1, Height: 1 } }).ToArray();
+        if (plain.Length > 0) Drop(plain[_rng.Next(plain.Length)], Vector2.Zero);
     }
 
     bool Matches()
@@ -154,6 +174,7 @@ public class Simulation
         var groups = Matcher.Groups(Matcher.FindRuns(Board)).Select(g => (Runs: g, Cells: g.SelectMany(r => r.Cells).Distinct().ToList()))
             .Where(g => g.Cells.Any(c => Target(c, Cause.Match) != null)).ToList();
         if (groups.Count == 0) return false;
+        int before = Chain;
         Chain = Math.Min(Chain + 1, _cfg.MaxMultiplier);
         var matched = new List<(PieceColor?, List<Cell>, int)>();
         var all = groups.SelectMany(g => g.Cells).ToHashSet();
@@ -170,6 +191,7 @@ public class Simulation
             Events.Add(new Created(at, type));
         }
         Events.Add(new Matched(matched, Chain));
+        if (Board.Squares && before < _cfg.ChainBonus && Chain >= _cfg.ChainBonus) RewardChain();
         return true;
     }
 

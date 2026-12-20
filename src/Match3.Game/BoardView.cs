@@ -15,12 +15,14 @@ public class BoardView(Match3Game game, Simulation sim)
     // A light that fades out, growing from the first to the second size.
     private record struct Flash(Texture2D Texture, Vector2 At, Color Color, float From, float To, float Life, float Age = 0);
     private record struct Beam(Vector2 From, Vector2 Dir, Color Color, float Length = 0); // pixels
+    private record struct Bolt(Vector2 From, Vector2 To, Color Color, float Age = 0); // a colour ball's beam
     private record struct Drop(PieceType Type, PieceColor? Color, Vector2 At, float Age = 0); // a collected piece
     private record struct Ooze(Vector2 From, Piece Eaten, float Age = 0); // From = cells to where a new slime comes from
     private record struct Swell(Cell At, Vector2 Shift, PieceColor? Color, float Age = 0); // a fired bomb; Shift = cells from At to where it was hit
 
     private readonly List<Flash> _under = [], _over = []; // the pieces
     private readonly List<Beam> _beams = [];
+    private readonly List<Bolt> _bolts = [];
     private readonly List<Swell> _swells = [];
     private readonly List<Drop> _drops = [];
     private readonly Dictionary<Piece, Ooze> _oozes = []; // by the new slime
@@ -66,7 +68,15 @@ public class BoardView(Match3Game game, Simulation sim)
                 case Fired { Effect: Effect.Bomb } f: _swells.Add(new(f.Cell, ShiftOf(f.Cell), f.Color)); break;
                 case Fired { Effect: Effect.LineH or Effect.LineV } f: Shoot(Center(f.Cell.Row, f.Cell.Col), f.Effect == Effect.LineH ? Vector2.UnitX : Vector2.UnitY, Layout.ColorOf(f.Color)); break;
                 case Exploded x: Explode(x.Cell); break;
+                case Painted p: Splash(p); break;
+                case Zapped z:
+                    _bolts.Add(new(Center(z.From.Row, z.From.Col), Center(z.At.Y, z.At.X), Layout.ColorOf(z.Color)));
+                    break;
+                case Dropped d: Reveal(Center(d.Cell.Row, d.Cell.Col)); break;
             }
+        foreach (var f in sim.Flyers)
+            if (_rng.NextSingle() < Layout.FlyDustRate * dt)
+                _particles.Burst(Center(f.Pos.Y, f.Pos.X), 1, Layout.FlyDustSpeed, Sprites.Additive(Layout.ColorOf(f.Color), 1), Color.White, Layout.Core);
     }
 
     // What does not depend on the board; also finishes after Game Over, when the simulation stands still.
@@ -79,6 +89,8 @@ public class BoardView(Match3Game game, Simulation sim)
         Fade(_over, dt);
         for (int i = _drops.Count - 1; i >= 0; i--)
             if (DropAt(_drops[i] = _drops[i] with { Age = _drops[i].Age + dt }).Y > Layout.WindowHeight + CellSize) _drops.RemoveAt(i);
+        for (int i = _bolts.Count - 1; i >= 0; i--)
+            if ((_bolts[i] = _bolts[i] with { Age = _bolts[i].Age + dt }).Age >= Layout.ZapTime) _bolts.RemoveAt(i);
         // Spec 19-21: beams fly at the destroyers' speed, and on past the edge until their trail has left the board too.
         for (int i = _beams.Count - 1; i >= 0; i--)
         {
@@ -145,6 +157,24 @@ public class BoardView(Match3Game game, Simulation sim)
         _particles.Burst(at, Layout.BlastCount, Layout.BlastSpeed, Layout.BlastColors);
     }
 
+    private void Splash(Painted p)
+    {
+        var (at, color) = (Center(p.Cell.Row, p.Cell.Col), Layout.ColorOf(p.Color));
+        _under.Add(new(game.Sprites.Glow, at, color, Layout.SplashSize / 3, Layout.SplashSize, Layout.SplashTime));
+        _over.Add(new(game.Sprites.Glow, at, Sprites.Additive(color, 1), Layout.SplashSize / 3, Layout.SplashSize, Layout.SplashTime));
+        _particles.Burst(at, Layout.BlastCount, Layout.BlastSpeed, color, color, Color.Lerp(color, Color.White, 0.4f));
+        foreach (var cell in p.Cells) _particles.Burst(Center(cell.Row, cell.Col), Layout.ChipCount, Layout.BurstSpeed / 2, color);
+    }
+
+    // A new bonus appears.
+    private void Reveal(Vector2 at)
+    {
+        const float ring = 1 / Layout.RingRadius;
+        Flare(at, Layout.WonText);
+        _over.Add(new(game.Sprites.Ring, at, Color.White, CellSize * ring / 2, CellSize * 2 * ring, Layout.BlastTime));
+        _particles.Burst(at, Layout.BlastCount, Layout.BurstSpeed, Layout.Rainbow);
+    }
+
     // A falling or sliding bomb is hit between cells: how far from the centre of the cell it is drawn.
     private Vector2 ShiftOf(Cell at) => sim.Board.Cells
         .Where(c => sim.Board[c] is { State: PieceState.Dying, Type.Effect: Effect.Bomb })
@@ -186,6 +216,9 @@ public class BoardView(Match3Game game, Simulation sim)
         foreach (var swell in _swells) DrawSwell(sb, swell);
         foreach (var b in _beams)
             game.Sprites.DrawBeam(sb, b.From + b.Dir * Math.Max(0, b.Length - Layout.TrailLength), b.From + b.Dir * b.Length, b.Color);
+        foreach (var b in _bolts) // the head gets there in the first half of the time, the tail in the second
+            game.Sprites.DrawBeam(sb, Vector2.Lerp(b.From, b.To, Math.Max(0, 2 * b.Age / Layout.ZapTime - 1)), Vector2.Lerp(b.From, b.To, Math.Min(1, 2 * b.Age / Layout.ZapTime)), b.Color);
+        foreach (var f in sim.Flyers) DrawFlyer(sb, f);
         sb.End();
 
         // Bursts, flashes and points may fly over the rim.
@@ -209,7 +242,7 @@ public class BoardView(Match3Game game, Simulation sim)
         if (p.State == PieceState.Growing && !oozes) size *= GameScreen.PopIn(t);
         if (p.State == PieceState.Dying)
         {
-            if (p.Type.Effect == Effect.Bomb || p.Type.Collect) return; // drawn as a swell or a drop
+            if (p.Type.Effect is Effect.Bomb or Effect.Fly || p.Type.Collect) return; // drawn as a swell, a flyer or a drop
             const float pop = Layout.DeathPopPart;
             if (t < pop) size *= MathHelper.Lerp(1, Layout.DeathPopScale, t / pop);
             else (size, alpha) = (size * Layout.DeathPopScale * (1 - (t - pop) / (1 - pop)), 1 - (t - pop) / (1 - pop));
@@ -255,6 +288,14 @@ public class BoardView(Match3Game game, Simulation sim)
         game.Shapes.DrawPiece(sb, bomb, s.Color, center, size);
         game.Shapes.DrawHeat(sb, bomb, s.Color, center, size, 1, Vector2.One);
         Sprites.DrawCentered(sb, game.Sprites.Glow, center, size, Sprites.Additive(Layout.Core, t * t * 0.6f));
+    }
+
+    private void DrawFlyer(SpriteBatch sb, Flyer f)
+    {
+        float flap = MathHelper.Lerp(Layout.FlapNarrow, 1, 0.5f + 0.5f * MathF.Cos(_time * Layout.FlapSpeed)), sway = MathF.Sin(_time * Layout.FlySwaySpeed);
+        var center = Center(f.Pos.Y, f.Pos.X) + new Vector2(0, sway * Layout.FlySway);
+        Sprites.DrawCentered(sb, game.Sprites.Glow, center, Layout.FlyGlowSize, Sprites.Additive(Layout.ColorOf(f.Color), 1));
+        game.Shapes.DrawPiece(sb, GameScreen.Types["butterfly"], f.Color, center, PieceSize * Layout.FlySize, 1, new Vector2(flap, 1), Math.Clamp(f.Way.X, -1, 1) * Layout.FlyLean);
     }
 
     private void DrawPoints(FloatingPoints.Label l)

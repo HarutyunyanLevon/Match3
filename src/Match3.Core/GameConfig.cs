@@ -26,8 +26,12 @@ public record GameConfig
     public float FlySpeed { get; init; } = 9f; // cells/s of a butterfly
     public int PaintRadius { get; init; } = 1; // cells from centre: 1 = 3x3
     public float ColorTime { get; init; } = 0.4f; // seconds a colour ball needs for all its candies
+    public IReadOnlyList<string> Drops { get; init; } = NewBonuses; // what drop_chance and a long cascade leave, each as likely
+    public int ChainBonus { get; init; } = 5; // a cascade this long turns a candy into a drop, 0 = never
     public float ReshuffleTextTime { get; init; } = 0.6f; // seconds the pieces stand still before they slide
     public float ReshuffleSlideTime { get; init; } = 0.9f; // seconds
+
+    static readonly string[] NewBonuses = ["color_ball", "butterfly", "paint"];
 
     public int PointsOf(Killed k) => PointsPerPiece * k.Chain;
 

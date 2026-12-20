@@ -80,6 +80,7 @@ Starting values ("-" = 0 or none):
 - **Paint**: gives its colour to the coloured pieces in the 3x3 around it.
 - **Reshuffle**: only free single-cell pieces that can be swapped move. Blockers and iced candies stay. If no move can be made from what is left, the level ends with "No moves left".
 - **Squares and new bonus drops** are on in every level except Classic.
+- **Drops**: a destroyed Main piece leaves one by its `drop_chance`; so does a cascade that reaches x5 (`ChainBonus`), in place of a random plain candy. Which ones: `Drops` in config.json, each as likely.
 
 ## Levels
 

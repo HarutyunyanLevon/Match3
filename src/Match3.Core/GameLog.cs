@@ -73,6 +73,7 @@ public class GameLog
                 case Spread s: Info($"{s.Eaten.Color} candy at {At(s.To)} taken over from {At(s.From)}", LogFlag.Matches); break;
                 case Recolored r: Info($"{At(r.Cell)} turned {r.Color}", LogFlag.Matches); break;
                 case Created c: Info($"Created {c.Type.Effect} at {At(c.Cell)}", LogFlag.Bonuses); break;
+                case Dropped d: Info($"Dropped {d.Type.Id} at {At(d.Cell)}", LogFlag.Bonuses); break;
                 case Fired f: Info($"Fired {f.Effect} at {At(f.Cell)}", LogFlag.Bonuses); break;
                 case Painted p: Info($"Painted {p.Color}: {string.Join(' ', p.Cells.Select(At))}", LogFlag.Bonuses); break;
                 case Zapped z: Info($"Zapped {z.Color} at {At(new((int)MathF.Round(z.At.Y), (int)MathF.Round(z.At.X)))}", LogFlag.Bonuses); break;

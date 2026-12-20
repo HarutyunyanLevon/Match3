@@ -7,7 +7,7 @@ namespace Match3.Game;
 // The drawings of pieces that are no candies, by piece id, and the cracks of damaged ones. Same shape space as Shapes; a cell ends at about 1.18.
 static class Blocks
 {
-    public static readonly Dictionary<string, Func<Vector2, Vector4>> Looks = new() { ["ice"] = Ice, ["box"] = Box, ["jelly"] = Jelly, ["stone"] = Stone, ["slime"] = Slime, ["cherry"] = Cherry };
+    public static readonly Dictionary<string, Func<Vector2, Vector4>> Looks = new() { ["ice"] = Ice, ["box"] = Box, ["jelly"] = Jelly, ["stone"] = Stone, ["slime"] = Slime, ["cherry"] = Cherry, ["color_ball"] = ColorBall };
 
     // Clear in the middle, so the candy under it stays readable; frosted towards the rim.
     private static Vector4 Ice(Vector2 p)
@@ -167,6 +167,104 @@ static class Blocks
             c = Over(c, Layout.CherryLight.ToVector3(), 0.6f * Body(Abs(d + 0.07f) - 0.02f) * Smooth(0.3f, 0.9f, s.X + s.Y)); // light along the lower edge
         }
         return c;
+    }
+
+    // A dark pearl with sprinkles of all candy colours on it.
+    private static Vector4 ColorBall(Vector2 p)
+    {
+        const float radius = 0.96f, density = 2.1f, length = 0.2f, width = 0.085f, pole = 0.35f;
+        float d = p.Length() - radius, up = Sqrt(Math.Max(0, 1 - p.LengthSquared() / (radius * radius)));
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(-0.12f, 0.2f, (p - new Vector2(0, Layout.CandyShadowDrop)).Length() - radius)));
+        c = Over(c, Vector3.One, 0.5f * Exp(-Math.Max(0, d) * Math.Max(0, d) / 0.012f)); // a pale halo, or it sinks into the dark board
+        float lit = Math.Max(0, Vector3.Dot(new(p / radius, up), Light));
+        var ball = Vector3.Lerp(Layout.BallDark.ToVector3(), Layout.BallLight.ToVector3(), lit * lit);
+        // One sprinkle per square of a grid that is wrapped around the ball, each turned its own way.
+        var round = p * (1 + pole * (1 - up)) * density + new Vector2(20);
+        for (int i = 0; i < 9; i++)
+        {
+            int x = (int)Floor(round.X) + i % 3 - 1, y = (int)Floor(round.Y) + i / 3 - 1;
+            var (sin, cos) = SinCos(Hash(x, y) * Tau);
+            var at = round - new Vector2(x + 0.3f + 0.4f * Hash(y, x), y + 0.3f + 0.4f * Hash(x + 5, y));
+            var way = new Vector2(cos, sin) * length * density / 2;
+            float s = Segment(at, -way, way) - width * density;
+            var color = Layout.Rainbow[((x + 2 * y) % Layout.Rainbow.Length + Layout.Rainbow.Length) % Layout.Rainbow.Length].ToVector3(); // never the same side by side
+            ball = Vector3.Lerp(ball, Vector3.Lerp(color, Vector3.One, 0.15f) * (0.65f + 0.5f * lit), 1 - Smooth(-0.04f, 0.04f, s));
+        }
+        c = Over(c, ball, Body(d));
+        c = Over(c, Vector3.One, 0.45f * Body(Abs(d + 0.05f) - 0.015f) * Smooth(-0.2f, 1, (p.X + p.Y) / radius)); // light along the lower edge
+        return Over(c, Vector3.One, 0.85f * (1 - Smooth(0.08f, 0.2f, ((p - new Vector2(-0.36f, -0.46f)) * new Vector2(0.8f, 1.3f)).Length())));
+    }
+
+    // Two pairs of sugar wings, each upper one with the candy's own shape on it (emblem = distance to it), and a striped body.
+    internal static Vector4 Butterfly(Vector2 p, Vector3 color, Func<Vector2, float> emblem)
+    {
+        const float edge = 0.055f, body = 0.09f, feeler = 0.035f, emblemSize = 0.23f;
+        float d = Wings(p);
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(-0.12f, 0.2f, Wings(p - new Vector2(0, Layout.CandyShadowDrop)))));
+        if (d > 0) c = Over(c, Vector3.Lerp(color, Vector3.One, Layout.HaloWhiteness), Layout.HaloAlpha * Exp(-d * d / (Layout.HaloWidth * Layout.HaloWidth)));
+        var q = p with { X = Abs(p.X) };
+        float near = Smooth(0, 0.95f, q.X); // the wings are deep at the body and light at the tips
+        var wing = Vector3.Lerp(color * color * 0.7f + color * 0.1f, Vector3.Lerp(color, Vector3.One, 0.28f), near);
+        wing = Vector3.Lerp(wing, Vector3.One, 0.8f * Sugar(p));
+        float vein = Min(Segment(q, new(0.05f, 0), new(0.9f, 0.06f)), Segment(q, new(0.05f, 0.05f), new(0.55f, 0.85f)));
+        wing = Vector3.Lerp(wing, color * color * 0.5f, 0.55f * (1 - Smooth(0.01f, 0.05f, vein)));
+        wing = Vector3.Lerp(wing, Layout.Stripe.ToVector3(), 0.92f * Body(Abs(d + edge) - edge * 0.4f)); // a white rim inside the outline
+        wing = Vector3.Lerp(wing, Layout.Stripe.ToVector3(), Body(emblem((q - new Vector2(0.56f, -0.42f)) / emblemSize) * emblemSize));
+        wing = Vector3.Lerp(wing, Layout.Stripe.ToVector3(), Body((q - new Vector2(0.42f, 0.5f)).Length() - 0.09f));
+        c = Over(c, wing, Body(d));
+        float feelers = Min(Segment(q, new(0.03f, -0.5f), new(0.12f, -0.82f)), Segment(q, new(0.12f, -0.82f), new(0.25f, -0.95f))) - feeler;
+        float trunk = Min(Segment(p, new(0, -0.42f), new(0, 0.62f)) - body, (p - new Vector2(0, -0.5f)).Length() - body * 1.35f);
+        c = Over(c, Layout.Shadow.ToVector3(), Body(Min(Min(feelers, trunk - 0.035f), (q - new Vector2(0.26f, -0.96f)).Length() - 0.065f)));
+        var fur = Vector3.Lerp(Layout.BugDark.ToVector3(), Layout.BugLight.ToVector3(), Smooth(-0.2f, 0.2f, Sin(p.Y * 16)));
+        return Over(c, fur * (1.05f - 2.2f * Math.Max(0, p.X)), Body(trunk));
+
+        static float Wings(Vector2 p)
+        {
+            p.X = Abs(p.X);
+            float upper = Oval(p - new Vector2(0.55f, -0.4f), 0.56f, 0.46f, -0.6f), lower = Oval(p - new Vector2(0.42f, 0.46f), 0.42f, 0.36f, 0.85f);
+            return Min(upper, lower);
+        }
+
+        // The long half axis is turned by angle from the X axis.
+        static float Oval(Vector2 p, float a, float b, float angle)
+        {
+            var (sin, cos) = SinCos(angle);
+            p = new(cos * p.X + sin * p.Y, cos * p.Y - sin * p.X);
+            return ((p / new Vector2(a, b)).Length() - 1) * b;
+        }
+    }
+
+    // A white bucket full of paint that runs down over its rim, with the candy's own shape on the front.
+    internal static Vector4 Paint(Vector2 p, Vector3 color, Func<Vector2, float> emblem)
+    {
+        const float top = -0.36f, bottom = 0.98f, wide = 0.84f, narrow = 0.62f, flat = 0.3f, emblemSize = 0.3f, handle = 0.055f;
+        float d = Bucket(p);
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(-0.12f, 0.2f, Bucket(p - new Vector2(0, Layout.CandyShadowDrop)))));
+        float around = Math.Max(0, RoundedBox(p - new Vector2(0, 0.24f), new(0.84f, 0.76f), 0.35f)); // rounder than the bucket, or its corners would shine
+        c = Over(c, Vector3.Lerp(color, Vector3.One, Layout.HaloWhiteness), Layout.HaloAlpha * Exp(-around * around / (Layout.HaloWidth * Layout.HaloWidth)));
+        float bow = p.Y < top ? Abs(((p - new Vector2(0, top)) / new Vector2(0.76f, 0.64f)).Length() - 1) * 0.64f : float.MaxValue;
+        c = Over(c, Layout.Shadow.ToVector3(), Body(bow - handle - 0.03f));
+        c = Over(c, Layout.BucketLight.ToVector3(), Body(bow - handle));
+        float across = p.X / wide, lit = 1 - Smooth(-0.5f, 1.1f, across) - 0.35f * Smooth(0.4f, 1.1f, -across);
+        c = Over(c, Vector3.Lerp(Vector3.Lerp(Layout.BucketDark.ToVector3(), Layout.BucketLight.ToVector3(), lit), color, 0.25f), Body(d));
+        c = Over(c, color * 0.9f, Body(emblem((p - new Vector2(0, 0.52f)) / emblemSize) * emblemSize));
+        // The paint: the open top, and drips of their own length each.
+        float rim = ((p - new Vector2(0, top)) / new Vector2(wide + 0.04f, flat)).Length() - 1, drips = float.MaxValue;
+        foreach (var (x, y, r) in new[] { (-0.66f, 0.3f, 0.13f), (-0.36f, 0.02f, 0.13f), (0.38f, 0.1f, 0.12f), (0.66f, 0.5f, 0.12f) })
+            drips = Min(drips, Segment(p, new(x, top), new(x, y)) - r);
+        var deep = color * color * 0.75f + color * 0.12f;
+        c = Over(c, Vector3.Lerp(deep, color, 0.75f), Body(Min(rim * flat, drips)));
+        c = Over(c, Vector3.One, 0.5f * Body(Min(Segment(p, new(-0.7f, top + 0.2f), new(-0.7f, 0.22f)), Segment(p, new(0.62f, top + 0.2f), new(0.62f, 0.4f))) - 0.025f)); // gloss on two drips
+        c = Over(c, deep, 0.85f * Body((((p - new Vector2(0, top)) / new Vector2(wide - 0.08f, flat - 0.08f)).Length() - 1) * flat));
+        c = Over(c, Vector3.Lerp(color, Vector3.One, 0.2f), Body((((p - new Vector2(0, top + 0.03f)) / new Vector2(wide - 0.13f, flat - 0.12f)).Length() - 1) * flat));
+        return Over(c, Vector3.One, 0.75f * Body((((p - new Vector2(-0.3f, top - 0.04f)) / new Vector2(0.24f, 0.05f)).Length() - 1) * 0.05f));
+
+        static float Bucket(Vector2 p)
+        {
+            float t = (p.Y - top) / (bottom - top), half = MathHelper.Lerp(wide, narrow, Math.Clamp(t, 0, 1));
+            float sag = flat * 0.5f * Sqrt(Math.Max(0, 1 - p.X * p.X / (half * half))); // the bottom is round too
+            return Max(Max(Abs(p.X) - half, top - p.Y), p.Y - bottom + flat * 0.5f - sag);
+        }
     }
 
     // Jagged lines from one point of impact, in the order they appear.

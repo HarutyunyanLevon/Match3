@@ -27,7 +27,7 @@ public class BlockedFallTests
         for (float t = 0; t < 60; t += Dt)
         {
             Step(s, Dt);
-            if (AtRest(s.Board) && s.Destroyers.Count == 0) return;
+            if (AtRest(s.Board) && s.AllIdle()) return;
         }
         Assert.Fail("board never settled");
     }
@@ -90,8 +90,9 @@ public class BlockedFallTests
             var under = e.Cell with { Row = e.Cell.Row + 1 };
             Assert.False(b.InBounds(under) && (b[under] is { State: PieceState.Falling } || (b[under] == null && !b.IsHeld(under))), $"{e.Cell} landed early");
         }
+        var drops = s.Events.OfType<Dropped>().Select(d => d.Cell).ToHashSet();
         foreach (var c in b.Cells)
-            if (b[c] is { State: PieceState.Growing, Type.CanFall: true } p && !growing.Contains(p)) // not slime
+            if (b[c] is { State: PieceState.Growing, Type.CanFall: true } p && !growing.Contains(p) && !drops.Contains(c)) // not slime
                 Assert.False(reachable.Contains(c), $"{c} grew where a piece could come");
         if (!s.Reshuffling) NoOverlaps(b); // its pieces cross on purpose
     }
@@ -309,6 +310,49 @@ public class BlockedFallTests
             Assert.True(Matcher.FindMove(b) != null || s.IsStuck || s.Reshuffling || !AtRest(b));
         }
         Assert.True(acts > 20 && collected > 0 && rests > 500, $"{acts} acts, {collected} collected, {rests} rests");
+    }
+
+    // Every piece and rule at once, as in a level with squares and drops.
+    [Theory]
+    [InlineData(0, 0.02), InlineData(1, 0.02), InlineData(2, 0.02), InlineData(3, 0.05), InlineData(4, 0.05), InlineData(5, 0.05)]
+    public void SeededGamesWithNewBonusesKeepTheRules(int seed, double density)
+    {
+        var rng = new Random(seed);
+        var seen = new HashSet<string>();
+        PieceType[] types = [.. TestBoards.Types.Values.Where(t => t != TestBoards.Gem)];
+        for (int game = 0; game < 4; game++)
+        {
+            var b = TestBoards.WithSquares(GeneratorTests.Layout(rng, density, types));
+            try { Generator.Fill(b, rng, Cfg, TestBoards.Gem); }
+            catch (InvalidOperationException) { continue; } // no move fits
+            Assert.Empty(Matcher.FindRuns(b));
+            var s = new Simulation(b, rng, Cfg, TestBoards.Types, [(TestBoards.Gem, 20), (TestBoards.Chameleon, 1), (TestBoards.Cherry, 1), (TestBoards.Stone, 1)]) { Wanted = t => t.Id is "jelly" or "ice" };
+            float busy = 0;
+            for (int tick = 1; tick < 30 * 60; tick++)
+            {
+                if (tick % 60 == 0)
+                {
+                    var at = new Cell(rng.Next(b.Size), rng.Next(b.Size));
+                    if (b[at]?.Type.HasColor == true) s.Place(at, TestBoards.Types[Cfg.Drops[rng.Next(3)]], b[at]!.Color);
+                }
+                if (tick % 60 == 30 && Matcher.FindMove(b) is var (x, y)) s.TrySwap(x, y);
+                if (tick % 45 == 0) SimulationTests.SwapRandomMatch(s, rng);
+                int flying = s.Flyers.Count;
+                Step(s, 1 / 60f);
+                foreach (var e in s.Events)
+                    if (e is Painted or Zapped or Dropped) seen.Add(e.GetType().Name);
+                    else if (e is Matched { Groups: var groups } && groups.Exists(g => g.Cells.Count == 4)) seen.Add("4");
+                if (flying > s.Flyers.Count) seen.Add("flown");
+                var pieces = TestBoards.Pieces(b).OfType<Piece>().ToList();
+                Assert.Equal(pieces.Count, pieces.Distinct().Count());
+                Assert.All(pieces, p => Assert.Equal(p.Type.HasColor, p.Color != null));
+                if (s.AllIdle()) Assert.DoesNotContain(Matcher.FindRuns(b), r => r.IsSquare);
+                busy = s.AllIdle() ? 0 : busy + 1 / 60f;
+                Assert.InRange(busy, 0, 25);
+            }
+            Settle(s);
+        }
+        Assert.Equal(["4", "Dropped", "Painted", "Zapped", "flown"], seen.Order(StringComparer.Ordinal));
     }
 
     [Theory]
