@@ -1,6 +1,6 @@
 # Candy visuals, effects and sound plan
 
-Status: approved by Levon 2026-12-20, bomb B. In progress.
+Status: approved by Levon 2026-12-20, bomb B. Done 2026-12-20.
 
 ![Look, bomb ideas and squish](img/candy.jpg)
 
@@ -71,6 +71,20 @@ On `extra`:
 - Screenshots of every state on both branches: rest, fall, land, swap, beam, blast, menu, Game Over, debug window.
 - Startup and frame time measured before and after; the game must hold 60 fps during a "destroy all".
 - Spec items 1–28 gone through again on both branches, mainly 5 (shapes), 9 (selection), 11 and 21 (animated), 27 (250 ms).
+
+## Result
+
+All 9 steps are built. Measured on an RTX 4080 SUPER with 16 threads:
+
+| | Before (`4d58fa5`) | `extra` now |
+|---|---|---|
+| Frame, uncapped Release, average | 0.20 ms | 0.24 ms |
+| Slowest frame, with a "destroy all" every 4 s | 13.8 ms | 4.5 ms |
+| Start to first menu frame, Release / Debug | 0.43 / 0.43 s | 0.67 / 0.74 s |
+
+- The first version started in 0.94 / 1.0 s. One sample per texture pixel and no tiered JIT brought that down; the look did not change.
+- Whole games played through the real screens by a script last 60.0 s from the end of the fade to Game Over.
+- The layout fits boards up to 8x8; a larger `BoardSize` covers the timer bar.
 
 ## Left out
 

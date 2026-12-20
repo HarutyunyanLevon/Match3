@@ -5,7 +5,7 @@ Deadline: **7 days**. Any third-party library or framework is allowed **except U
 
 Status: `spec-version` complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
-On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refactor, board generation and animated reshuffle (`docs/plans/falling-refactor.md`). Both done.
+On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refactor, board generation and animated reshuffle (`docs/plans/falling-refactor.md`); candy visuals, effects and sound (`docs/plans/candy-visuals.md`). All done.
 
 ## Environment
 
@@ -82,7 +82,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **extra**: extras only; a complete, polished match-3 by the deadline. First extra: the debug window (`docs/plans/debug-window.md`).
 - **Delivery**: GitHub repo link given to the interviewer.
 - **extra direction**: stay arcade (60 s mode), go deep on polish: bonus+bonus combos, juice, sound, high scores, modes, plus more piece types.
-- **Visuals** (2026-12-20): sugar candies on a dusk board, a little squishy when they fall, land or swap. All drawn in code and baked to textures once at startup; no image assets.
+- **Visuals** (2026-12-20): sugar candies on a dusk board, a little squishy when they fall, land or swap. All drawn in code and baked to textures once at startup; no image assets. `extra` adds particles, glow, combo text, timer bar and fades (`docs/plans/candy-visuals.md`).
 - **Tests**: xUnit tests for the logic layer (matching, gravity, bonus creation/triggering) from day1.
 - **Line direction**: perpendicular to the match (horizontal 4 → vertical Line, and vice versa).
 - **Board start**: no ready matches and at least one possible move (`extra`: at least `MinMoves`, planted). Reshuffle when no moves are left.
@@ -96,7 +96,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Matching**: checked every tick among idle pieces only; a piece joins matches the moment it lands.
 - **Screens/UI**: small hand-rolled screen system (Menu, Game, Game Over overlay); UI library only on `extra`, C# only (no native ImGui): Myra, for the debug window.
 - **Randomness**: one seeded RNG injected into Core.
-- **Assets**: no MGCB content pipeline. Raw PNG/WAV/TTF copied to output, loaded with `Texture2D.FromFile` / `SoundEffect.FromFile`; text via FontStashSharp. Music = looping SoundEffectInstance.
+- **Assets**: no MGCB content pipeline. The font (TTF), `config.json` and `pieces.csv` are copied to the output; text via FontStashSharp. No PNG or WAV: textures and sounds are made in code at startup. No music.
 - **GitHub layout**: only two branches, no `main`: `spec-version` (default) is the spec-only game, `extra` is built on top. README explains branches and build/run.
 - **Config**: gameplay values (timer, scoring, timings, speeds, colour count) in `Assets/config.json` → `GameConfig` record with defaults, injected into Core; layout/visual values (window, cell size, HUD, colours) as named C# constants in Game. No magic numbers.
 - **Cell layers**: each cell has 3 layers: Bottom, Main, Cover. Layers are for drawing and click hit-testing: a click hits only the top-most non-empty layer, never passes through. Gameplay then asks that piece's behaviours (matchable, fallable, ...). Cross-layer rules (e.g. a cover locking the main piece) are deferred; day1 only fills Main.
