@@ -100,8 +100,8 @@ public class LevelTests
     [Fact]
     public void LargePiecesFillTheirCellsAndCountOnce()
     {
-        var wide = new PieceType("wide", 'W', Width: 3, Height: 2);
-        var level = Level.Parse("x.txt", ["name: x", "goal: cake 3, gem 46", "spawn: stone 1", "main:", "CCCC....", "CCCC....", "CC......", "CC......", "........", "........", ".....WWW", ".....WWW"],
+        var wide = new PieceType("wide", 'X', Width: 3, Height: 2);
+        var level = Level.Parse("x.txt", ["name: x", "goal: cake 3, gem 46", "spawn: stone 1", "main:", "CCCC....", "CCCC....", "CC......", "CC......", "........", "........", ".....XXX", ".....XXX"],
             Cfg, new(Types) { ["wide"] = wide });
         Assert.Equal([(new(0, 0), TestBoards.Cake), (new(0, 2), TestBoards.Cake), (new(2, 0), TestBoards.Cake), (new(6, 5), wide)], level.Layout);
         var session = new GameSession(Cfg, new Random(1), TestBoards.Types, level);

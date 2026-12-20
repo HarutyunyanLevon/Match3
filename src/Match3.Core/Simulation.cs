@@ -43,9 +43,9 @@ public class Simulation
         return true;
     }
 
-    // Also an empty cell that a piece may still be falling or sliding through, on its way to one further down.
+    // Also an empty cell that a piece may still be falling or sliding through, on its way to one further down, or is dying in.
     bool Busy(Cell at, Layer layer) => Board[at, layer] is { State: not PieceState.Idle }
-        || (layer == Layer.Main && Board[at] == null && Board.Cells.Any(c => c.Row > at.Row && Math.Abs(c.Col - at.Col) <= 1 && Board[c] is { State: PieceState.Falling }));
+        || (layer == Layer.Main && Board[at] == null && Board.Cells.Any(c => c.Row > at.Row && Math.Abs(c.Col - at.Col) <= 1 && Board[c] is { } p && (p.State == PieceState.Falling || p.Offset.Y < 0)));
 
     // The table was edited: the pieces, what falls in and new bonuses follow it at once. Layers and sizes stay as they are until the next game.
     public void Retype(Dictionary<string, PieceType> types)

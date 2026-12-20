@@ -296,6 +296,54 @@ static class Blocks
         return Over(c, Layout.Core.ToVector3(), Body(drop + 0.03f));
     }
 
+    // A long biscuit from the front: its top with a waffle pattern, below it three sheets with pink cream between them. Damaged, it has lost a bite.
+    internal static Vector4 Wafer(Vector2 p, bool whole)
+    {
+        const float half = Layout.WaferLong * 0.97f, high = 0.82f, radius = 0.12f, fold = -0.12f; // fold = where the top ends and the front begins
+        const float square = 0.4f, flat = 0.62f, groove = 0.06f, sheets = 2.5f;
+        p.X *= Layout.WaferLong; // the texture is as high as it is wide
+        float d = Outline(p);
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(-0.12f, 0.2f, Outline(p - new Vector2(0, Layout.CandyShadowDrop)))));
+        float crumb = 1 + 0.16f * (Noise(p * 14) - 0.5f);
+        Vector3 Biscuit(float light) => Vector3.Lerp(Layout.WaferDark.ToVector3(), Layout.WaferLight.ToVector3(), Math.Clamp(light, 0, 1)) * crumb;
+
+        Vector3 color;
+        if (p.Y < fold)
+        {
+            // Pits between raised lines: lit from the top left, so dark at their top left and light at their bottom right.
+            var at = new Vector2(p.X + (p.Y - fold) * 0.3f, (p.Y - fold) / flat) / square;
+            var pit = new Vector2(at.X - Floor(at.X), at.Y - Floor(at.Y)) - new Vector2(0.5f);
+            float edge = (0.5f - Max(Abs(pit.X), Abs(pit.Y))) * square;
+            float deep = Smooth(groove * 0.6f, groove * 1.4f, edge);
+            color = Biscuit(1 - deep * (0.42f - 0.42f * (pit.X + pit.Y)));
+        }
+        else
+        {
+            float t = (p.Y - fold) / (high - fold) * sheets + 0.03f * Sin(p.X * 9), part = t % 1; // a sheet is the first half of each part
+            color = part < 0.5f ? Biscuit(0.86f - 0.5f * Smooth(0.3f, 0.5f, part) - 0.06f * Sin(p.X * 26))
+                : Vector3.Lerp(Layout.IcingPink.ToVector3(), Vector3.One, 0.45f * (1 - Smooth(0, 0.16f, Abs(part - 0.68f)))) * (0.8f + 0.2f * Smooth(0.5f, 0.62f, part));
+            color *= 1 - 0.2f * Smooth(0, 1, (p.Y - fold) / (high - fold));
+        }
+        if (!whole) color = Vector3.Lerp(color, Layout.Sponge.ToVector3() * crumb, 0.85f * Smooth(-0.13f, -0.09f, -Bite(p))); // the broken edge is pale
+        color = Vector3.Lerp(color, Layout.WaferDark.ToVector3() * 0.6f, 0.75f * Smooth(-0.06f, 0, d)); // outline
+        c = Over(c, color, Body(d));
+        return Over(c, Vector3.One, 0.5f * Body(RoundedBox(p - new Vector2(-half * 0.45f, -high + 0.1f), new(half * 0.4f, 0.025f), 0.025f)) * Body(d)); // gloss on the back edge
+
+        float Outline(Vector2 q)
+        {
+            float box = RoundedBox(q, new(half, high), radius);
+            return whole ? box : Max(box, -Bite(q));
+        }
+
+        // Teeth marks at the top right.
+        static float Bite(Vector2 q)
+        {
+            float bite = float.MaxValue;
+            foreach (var (x, y, r) in new[] { (half, -high, 0.62f), (half - 0.62f, -high - 0.05f, 0.42f), (half + 0.1f, -0.05f, 0.42f) }) bite = Min(bite, (q - new Vector2(x, y)).Length() - r);
+            return bite;
+        }
+    }
+
     // Two pairs of sugar wings, each upper one with the candy's own shape on it (emblem = distance to it), and a striped body.
     internal static Vector4 Butterfly(Vector2 p, Vector3 color, Func<Vector2, float> emblem)
     {

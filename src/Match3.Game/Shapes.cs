@@ -54,6 +54,7 @@ public class Shapes
         _lights = BakeAll((form, _, look, p) => look is Look.Plain or Look.Butterfly or Look.Paint ? Vector4.Zero : Lights(form, look, p));
         _blocks = Blocks.Looks.ToDictionary(look => look.Key, look => new[] { BakeBlock(look.Value) });
         _blocks["cake"] = [.. Enumerable.Range(1, Layout.CakeSlices).Select(slices => BakeBlock(p => Blocks.Cake(p, slices), Layout.CakeTextureSize))];
+        _blocks["wafer"] = [.. new[] { false, true }.Select(whole => BakeBlock(p => Blocks.Wafer(p, whole), Layout.CakeTextureSize))];
         _cracks = [.. Enumerable.Range(1, Layout.CrackStages).Select(stage => BakeBlock(p => Blocks.Cracks(p, stage)))];
 
         Texture2D BakeBlock(Func<Vector2, Vector4> sample, int size = size) => Texture(gd, size, size, p => sample(p * (2 * Layout.CandyTextureReach / size)));

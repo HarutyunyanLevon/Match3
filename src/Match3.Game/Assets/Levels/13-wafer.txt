@@ -1,0 +1,14 @@
+name: Wafer
+shows: wafer, box
+goal: wafer 11, box 28
+time: 45
+moves: 31
+main:
+WWWWWWWW
+BBBBBBBB
+BWWWWWWB
+BBBBBBBB
+WWWWWWWW
+BBBBBBBB
+B......B
+........

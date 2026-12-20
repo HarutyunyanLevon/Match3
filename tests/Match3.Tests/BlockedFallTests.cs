@@ -9,9 +9,9 @@ public class BlockedFallTests
     static readonly GameConfig Cfg = new();
     const float Dt = 0.01f;
 
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
+    internal static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
 
-    static Piece Put(Board b, PieceType type, int r, int c) => b[new Cell(r, c), type.Layer] = new Piece(type);
+    internal static Piece Put(Board b, PieceType type, int r, int c) => b[new Cell(r, c), type.Layer] = new Piece(type);
 
     static void Run(Simulation s, float seconds)
     {
@@ -22,9 +22,9 @@ public class BlockedFallTests
         b.Cells.All(c => b[c] != null && Enum.GetValues<Layer>().All(l => b[c, l] is null or { State: PieceState.Idle }));
 
     // Ticks until the board is still, checking every tick.
-    static void Settle(Simulation s)
+    internal static void Settle(Simulation s, float limit = 60)
     {
-        for (float t = 0; t < 60; t += Dt)
+        for (float t = 0; t < limit; t += Dt)
         {
             Step(s, Dt);
             if (AtRest(s.Board) && s.AllIdle()) return;
@@ -32,13 +32,14 @@ public class BlockedFallTests
         Assert.Fail("board never settled");
     }
 
-    static bool IsFixed(Board b, Cell c) => b.IsHeld(c) || b[c] is { Type.CanFall: false } or { Type.IsLarge: true };
+    // Ice on any of its cells holds a large piece.
+    static bool IsFixed(Board b, Cell c) => b.IsHeld(c) || b[c] is { Type.CanFall: false }
+        || (b[c] is { Type.IsLarge: true } p && p.Type.CellsFrom(b.Origin(c, Layer.Main)).Any(b.IsHeld));
 
     // The cells pieces can get to from the top: straight down, or diagonally unless they would pass between two fixed corners.
-    static HashSet<Cell> Reachable(Board b)
+    static HashSet<Cell> Reachable(Board b, HashSet<Cell> closed)
     {
-        bool Open(Cell c) => b.InBounds(c) && !(b[c] is { Type: { CanFall: false } or { IsLarge: true }, State: not PieceState.Dying }
-            || b[c, Layer.Cover] is { Type.CanBlock: true, State: not PieceState.Dying });
+        bool Open(Cell c) => b.InBounds(c) && !closed.Contains(c);
         var found = new HashSet<Cell>();
         var next = new Stack<Cell>(b.Cells.Where(c => c.Row == 0 && Open(c)));
         while (next.TryPop(out var at))
@@ -75,31 +76,41 @@ public class BlockedFallTests
                         Assert.Fail($"{x.At} drawn in row {x.Y} overlaps {y.At} in row {y.Y}");
     }
 
+    // Fixed pieces, and large ones that do not fall now.
+    static bool IsClosed(Board b, Cell c) => b[c] is { State: not PieceState.Dying } p && (!p.Type.CanFall || (p.Type.IsLarge && (p.State != PieceState.Falling || IsFixed(b, c))))
+        || b[c, Layer.Cover] is { Type.CanBlock: true, State: not PieceState.Dying };
+
     // One tick: no overlaps, no early landings, fixed pieces stand still, and pieces grow only where none can ever get to.
-    static void Step(Simulation s, float dt)
+    internal static void Step(Simulation s, float dt)
     {
         var b = s.Board;
-        var still = b.Cells.Where(c => b[c] is { State: not PieceState.Dying } && IsFixed(b, c)).ToDictionary(c => c, c => b[c]!);
+        var still = b.Cells.Where(c => b[c] is { State: not (PieceState.Dying or PieceState.Falling) } && IsFixed(b, c)).ToDictionary(c => c, c => b[c]!);
         var growing = TestBoards.Pieces(b).Where(p => p?.State == PieceState.Growing).ToHashSet();
-        var reachable = Reachable(b);
+        var closed = b.Cells.Where(c => IsClosed(b, c)).ToDictionary(c => c, c => b[c]);
         s.Tick(dt);
         foreach (var (c, p) in still)
             if (IsFixed(b, c)) Assert.True(b[c] == p && p.Offset == Vector2.Zero, $"the piece fixed at {c} moved");
         foreach (var e in s.Events.OfType<Landed>())
         {
-            var under = e.Cell with { Row = e.Cell.Row + 1 };
-            Assert.False(b.InBounds(under) && (b[under] is { State: PieceState.Falling } || (b[under] == null && !b.IsHeld(under))), $"{e.Cell} landed early");
+            var type = b[e.Cell]!.Type;
+            Assert.Equal(e.Cell, b.Origin(e.Cell, Layer.Main));
+            var under = Enumerable.Range(e.Cell.Col, type.Width).Select(col => new Cell(e.Cell.Row + type.Height, col));
+            Assert.False(under.All(c => b.InBounds(c) && (b[c] is { State: PieceState.Falling } || (b[c] == null && !b.IsHeld(c)))), $"{e.Cell} landed early");
         }
+        Assert.DoesNotContain(TestBoards.Pieces(b), p => p is { Type.IsLarge: true } && p.Offset.X != 0);
+        // What fell in this tick was not in the way of anything.
+        HashSet<Cell>? reachable = null;
+        HashSet<Cell> Reached() => reachable ??= Reachable(b, [.. closed.Where(c => c.Value is not { State: PieceState.Falling, Type.CanFall: true } p || !p.Type.IsLarge || IsFixed(b, c.Key)).Select(c => c.Key)]);
         var drops = s.Events.OfType<Dropped>().Select(d => d.Cell).ToHashSet();
         foreach (var c in b.Cells)
             if (b[c] is { State: PieceState.Growing, Type.CanFall: true } p && !growing.Contains(p) && !drops.Contains(c)) // not slime
-                Assert.False(reachable.Contains(c), $"{c} grew where a piece could come");
+                Assert.False(Reached().Contains(c), $"{c} grew where a piece could come");
         TestBoards.AssertWhole(b);
         if (!s.Reshuffling) NoOverlaps(b); // its pieces cross on purpose
     }
 
     // Bottom rows of a board of stones: B = box, I = stone under ice, . = empty.
-    static Board Stones(params string[] rows)
+    internal static Board Stones(params string[] rows)
     {
         var b = new Board(TestBoards.Size);
         foreach (var c in b.Cells)
@@ -203,6 +214,22 @@ public class BlockedFallTests
         Settle(s);
         Assert.Same(left, b[6, 0]);
         Assert.Same(right, b[6, 2]);
+    }
+
+    // The ice breaks while another piece slides in under it.
+    [Fact]
+    public void AFreedPieceWaitsForTheSliderUnderIt()
+    {
+        var b = Stones("BBISSSSS",
+                       "SS.SSSSS");
+        Piece freed = b[6, 2]!;
+        var s = Sim(b);
+        Step(s, Dt);
+        Assert.NotEqual(0, b[7, 2]!.Offset.X);
+        b[new Cell(6, 2), Layer.Cover] = null;
+        b[7, 1] = null;
+        Settle(s); // no overlaps
+        Assert.Same(freed, b[7, 1]);
     }
 
     [Fact]
@@ -359,10 +386,11 @@ public class BlockedFallTests
     public void SeededGamesWithLargePiecesKeepTheRules(int seed, double density)
     {
         var rng = new Random(seed);
-        PieceType cake = TestBoards.Cake with { Hp = 3 }, tall = cake with { Id = "tall", Symbol = 't', Width = 1, Height = 3 }, wide = cake with { Id = "wide", Symbol = 'w', Width = 3, Height = 2 };
-        var all = new Dictionary<string, PieceType>(TestBoards.Types) { ["cake"] = cake, ["tall"] = tall, ["wide"] = wide };
-        PieceType[] large = [cake, tall, wide], types = [.. all.Values.Where(t => t != TestBoards.Gem)];
-        int placed = 0, refused = 0, killed = 0, games = 0;
+        PieceType cake = TestBoards.Cake with { Hp = 3 }, tall = cake with { Id = "tall", Symbol = 't', Width = 1, Height = 3 }, wide = cake with { Id = "wide", Symbol = 'w', Width = 3, Height = 2 },
+            wafer = TestBoards.Wafer, high = wafer with { Id = "high", Symbol = 'h', Width = 1, Height = 2 }, square = wafer with { Id = "square", Symbol = 'q', Height = 2 }, plank = wafer with { Id = "plank", Symbol = 'p', Width = 3 };
+        var all = new Dictionary<string, PieceType>(TestBoards.Types) { ["cake"] = cake, ["tall"] = tall, ["wide"] = wide, ["high"] = high, ["square"] = square, ["plank"] = plank };
+        PieceType[] large = [cake, tall, wide, wafer, high, square, plank], types = [.. all.Values.Where(t => t != TestBoards.Gem)];
+        int placed = 0, refused = 0, killed = 0, fell = 0, games = 0;
         for (int game = 0; game < 4; game++)
         {
             var b = TestBoards.WithSquares(GeneratorTests.Layout(rng, density, types));
@@ -376,7 +404,7 @@ public class BlockedFallTests
                 if (tick % 50 == 0)
                 {
                     var at = new Cell(rng.Next(b.Size), rng.Next(b.Size));
-                    var type = rng.Next(3) == 0 ? large[rng.Next(3)] : types[rng.Next(types.Length)];
+                    var type = rng.Next(3) == 0 ? large[rng.Next(large.Length)] : types[rng.Next(types.Length)];
                     if (type.Layer == Layer.Cover && b[at]?.State != PieceState.Idle) continue; // would hold a piece in mid-air
                     if (s.Place(at, type, PieceColor.Red)) placed++; else refused++;
                 }
@@ -386,11 +414,12 @@ public class BlockedFallTests
                 Assert.Equal(dying.Where(p => b[p.At, p.Piece.Type.Layer] != p.Piece).Select(p => p.At).Order(Comparer<Cell>.Create((x, y) => (x.Row, x.Col).CompareTo((y.Row, y.Col)))),
                     s.Events.OfType<Destroyed>().Select(d => d.Cell).Order(Comparer<Cell>.Create((x, y) => (x.Row, x.Col).CompareTo((y.Row, y.Col)))));
                 killed += s.Events.Count(e => e is Killed { Type.IsLarge: true });
-                Assert.Equal(s.Events.OfType<Damaged>().Count(d => d.Type.IsLarge), s.Events.OfType<Damaged>().Count(d => d.Type.IsLarge && b.Origin(d.Cell, Layer.Main) == d.Cell));
+                Assert.Equal(s.Events.OfType<Damaged>().Count(d => d.Type.IsLarge), s.Events.OfType<Damaged>().Count(d => d.Type.IsLarge && (d.Type.CanFall || b.Origin(d.Cell, Layer.Main) == d.Cell)));
+                fell += s.Events.OfType<Landed>().Count(l => b[l.Cell]!.Type.IsLarge);
             }
-            Settle(s);
+            Settle(s, 30);
         }
-        Assert.True(games == 0 || (placed > 20 && refused > 0 && killed > 3), $"{placed} placed, {refused} refused, {killed} killed in {games} games");
+        Assert.True(games == 0 || (fell > 3 && placed > 20 && refused > 0 && killed > 3), $"{fell} fell, {placed} placed, {refused} refused, {killed} killed in {games} games");
     }
 
     [Theory]

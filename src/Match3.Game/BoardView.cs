@@ -68,7 +68,9 @@ public class BoardView(Match3Game game, Simulation sim)
                     break;
                 case Damaged d:
                     Pop(Center(d.Cell, d.Type), Layout.ChipCount, ShardsOf(d.Type, null));
-                    if (sim.Board[d.Cell, d.Type.Layer] is { } hit) _squish.Jolt(hit);
+                    // It may be falling, with its cell further down: the nearest of its type.
+                    if (sim.Board.Pieces(d.Type.Layer).Where(p => p.At.Col == d.Cell.Col && p.Piece.Type.Id == d.Type.Id)
+                        .MinBy(p => Math.Abs(p.At.Row + p.Piece.Offset.Y - d.Cell.Row)).Piece is { } hit) _squish.Jolt(hit);
                     break;
                 case Fired { Effect: Effect.Bomb } f: _swells.Add(new(f.Cell, ShiftOf(f.Cell), f.Color)); break;
                 case Fired { Effect: Effect.LineH or Effect.LineV } f: Shoot(Center(f.Cell.Row, f.Cell.Col), f.Effect == Effect.LineH ? Vector2.UnitX : Vector2.UnitY, Layout.ColorOf(f.Color)); break;

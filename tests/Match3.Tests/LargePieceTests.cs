@@ -4,7 +4,7 @@ using Match3.Game;
 
 namespace Match3.Tests;
 
-// Pieces larger than one cell that do not fall (docs/plans/mechanics.md, step 10).
+// Pieces larger than one cell (docs/plans/mechanics.md, step 10). Falling ones: LargeFallTests.
 public class LargePieceTests
 {
     static readonly GameConfig Cfg = new();
@@ -233,14 +233,13 @@ public class LargePieceTests
         Assert.Equal(2, big.Hp);
     }
 
-    // Whatever the table says, it stays where it is and takes no part in matches.
+    // Whatever the table says.
     [Fact]
-    public void ItNeverFallsSwapsOrMatches()
+    public void ItNeverSwapsOrMatches()
     {
         var type = TestBoards.Gem with { Width = 2, Height = 2 };
         var b = TestBoards.WithSquares(TestBoards.Full("", "", "...R"));
         var big = Put(b, type, 2, 1, PieceColor.Red);
-        for (int r = 4; r < 8; r++) b[r, 1] = b[r, 2] = null;
         var s = Sim(b);
         Assert.False(s.TrySwap(new(2, 2), new(2, 3)));
         Assert.DoesNotContain(Run(s, 5).OfType<Killed>(), k => k.Type == type);

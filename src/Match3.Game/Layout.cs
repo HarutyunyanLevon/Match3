@@ -136,12 +136,14 @@ public static class Layout
     public static readonly Color BugDark = new(70, 32, 40), BugLight = new(255, 214, 120), BucketDark = new(120, 124, 160), BucketLight = new(250, 250, 255);
     public static readonly Color Icing = new(255, 248, 240), IcingPink = new(255, 120, 176), Sponge = new(250, 206, 122), Jam = new(220, 36, 84), Plate = new(214, 206, 240);
     public const int CakeSlices = 8, CakeTextureSize = 300; // one slice less for each 1 / CakeSlices of its hp; a cake is drawn two cells wide
+    public static readonly Color WaferLight = new(255, 208, 132), WaferDark = new(158, 84, 36);
+    public const float WaferLong = (2 * CellSize - 2 * PiecePadding) / (float)(CellSize - 2 * PiecePadding); // half its length, in candy half-sizes
     public static readonly Color[] Rainbow = [PieceColors[0], PieceColors[3], PieceColors[1], PieceColors[2], PieceColors[4]]; // a chameleon's rim
     public static readonly Dictionary<string, Color[]> ShardColors = new()
     {
         ["ice"] = [IceDeep, IceFrost, Color.White], ["box"] = [Wood, WoodDark, Nail], ["jelly"] = [JellyBottom, JellyTop], ["stone"] = [StoneLight, StoneDark, new(140, 142, 164)],
         ["slime"] = [SlimeLight, SlimeDark, new(130, 206, 40)], ["cherry"] = [CherryLight, CherryDark, Leaf], ["color_ball"] = [Color.White, .. Rainbow],
-        ["cake"] = [Sponge, Icing, IcingPink, Jam],
+        ["cake"] = [Sponge, Icing, IcingPink, Jam], ["wafer"] = [WaferLight, WaferDark, IcingPink],
     };
     public const int CrackStages = 3;
     public const float JellyWobble = 0.035f, JellySpeed = 3; // radians per second
