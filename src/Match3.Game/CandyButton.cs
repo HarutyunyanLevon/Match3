@@ -6,6 +6,10 @@ namespace Match3.Game;
 // A candy button: grows a little under the mouse and squashes on a press. The clickable rectangle never changes.
 public class CandyButton(Match3Game game, Rectangle r, string text)
 {
+    public string Text => text;
+    public Vector2 Center => r.Center.ToVector2();
+    public float Hover => _hover;
+    public Vector2 Scale => Squish.Stretched(Squish.Wobble(_pressAge, 1)) * (1 + Layout.ButtonHoverScale * _hover);
     private float _hover, _pressAge = Layout.WobbleTime; // 0..1, seconds
 
     // True when it is clicked.
@@ -20,9 +24,7 @@ public class CandyButton(Match3Game game, Rectangle r, string text)
 
     public void Draw(SpriteBatch sb)
     {
-        var scale = Squish.Stretched(Squish.Wobble(_pressAge, 1)) * (1 + Layout.ButtonHoverScale * _hover);
-        var center = r.Center.ToVector2();
-        game.Sprites.DrawButton(sb, center, scale, _hover);
-        game.DrawTextCentered(text, Layout.ButtonFont, center - new Vector2(0, Layout.ButtonLipHeight), Layout.Text, scale.Y);
+        game.Sprites.DrawButton(sb, Center, Scale, _hover);
+        game.DrawTextCentered(text, Layout.ButtonFont, Center - new Vector2(0, Layout.ButtonLipHeight), Layout.Text, Scale.Y);
     }
 }

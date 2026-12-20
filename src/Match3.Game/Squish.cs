@@ -9,16 +9,18 @@ public class Squish(float fallMaxSpeed)
 {
     // Speeds are 0..1 of fallMaxSpeed; Age = seconds since the last landing.
     private record struct Motion(float Speed, float Impact, float Age);
+    private static readonly Layer[] Layers = Enum.GetValues<Layer>();
     private Dictionary<Piece, Motion> _motions = [], _next = []; // only pieces that fall or wobble
 
     // Call after every simulation tick.
     public void Step(Simulation sim, float dt)
     {
         _next.Clear();
+        foreach (var layer in Layers)
         for (int r = 0; r < sim.Board.Size; r++)
         for (int c = 0; c < sim.Board.Size; c++)
         {
-            if (sim.Board[r, c] is not { } p) continue;
+            if (sim.Board[r, c, layer] is not { } p) continue;
             _motions.TryGetValue(p, out var m);
             if (p.State != PieceState.Dying) // a dying piece keeps its shape, so its size does not jump
             {
@@ -29,6 +31,9 @@ public class Squish(float fallMaxSpeed)
         }
         (_motions, _next) = (_next, _motions);
     }
+
+    // A damaged piece wobbles as if it had landed hard.
+    public void Jolt(Piece p) => _motions[p] = new(0, 1, 0);
 
     // Scale to draw the piece with, and how far to move it down (in candy sizes) so that its bottom edge stays in place.
     public (Vector2 Scale, float Drop) Of(Piece p)

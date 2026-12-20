@@ -6,7 +6,7 @@ using static System.MathF;
 namespace Match3.Game;
 
 // Pop is the first of PopSteps sounds, one for each combo step.
-public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Pop }
+public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Crack, Break, Splat, Win, Pop }
 
 // All sounds, computed once at startup, and when they play. Without an audio device the game stays silent.
 public class Sounds
@@ -20,7 +20,8 @@ public class Sounds
     private const int NoiseSeed = 11;
     // Loudest sample of each sound, 1 = full scale. Low enough for several sounds at once.
     private const float PopPeak = 0.34f, SelectPeak = 0.2f, SwapPeak = 0.2f, BonkPeak = 0.34f, LandPeak = 0.12f, SparklePeak = 0.18f, BeamPeak = 0.26f,
-        FusePeak = 0.28f, BoomPeak = 0.5f, ClickPeak = 0.28f, TickPeak = 0.24f, LastTickPeak = 0.27f, GameOverPeak = 0.27f, ShufflePeak = 0.26f;
+        FusePeak = 0.28f, BoomPeak = 0.5f, ClickPeak = 0.28f, TickPeak = 0.24f, LastTickPeak = 0.27f, GameOverPeak = 0.27f, ShufflePeak = 0.26f,
+        CrackPeak = 0.3f, BreakPeak = 0.36f, SplatPeak = 0.26f, WinPeak = 0.3f;
     private const float C4 = 261.6f, E4 = 329.6f, G4 = 392, C5 = 523.3f, E5 = 659.3f, G5 = 784, C6 = 1046.5f, E6 = 1318.5f, G6 = 1568, C7 = 2093;
     private static readonly int[] Pentatonic = [0, 2, 4, 7, 9]; // semitones
 
@@ -75,7 +76,10 @@ public class Sounds
 
     private static Sound? SoundOf(SimEvent e) => e switch
     {
+        Killed { Type.Layer: Layer.Bottom } => Sound.Splat,
+        Killed { Type.CanMatch: false } => Sound.Break,
         Killed k => PopOf(k.Chain),
+        Damaged => Sound.Crack,
         Landed => Sound.Land,
         Created => Sound.Sparkle,
         Fired { Effect: Effect.Bomb } => Sound.Fuse,
@@ -90,11 +94,11 @@ public class Sounds
     public static float PopHz(int step) => C5 * Pow(2, step / Pentatonic.Length + Pentatonic[step % Pentatonic.Length] / 12f);
 
     // The samples of every sound, indexed by Sound.
-    public static short[][] Bake()
+    public static short[][] Bake() => [.. Enumerable.Range(0, (int)Sound.Pop + PopSteps).AsParallel().AsOrdered().Select(i =>
     {
-        var rng = new Random(NoiseSeed);
-        return [.. Enumerable.Range(0, (int)Sound.Pop).Select(i => Bake((Sound)i, rng)), .. Enumerable.Range(0, PopSteps).Select(i => Pop(PopHz(i), rng))];
-    }
+        var rng = new Random(NoiseSeed + i);
+        return i < (int)Sound.Pop ? Bake((Sound)i, rng) : Pop(PopHz(i - (int)Sound.Pop), rng);
+    })];
 
     private static short[] Bake(Sound sound, Random rng)
     {
@@ -140,6 +144,22 @@ public class Sounds
                     float hz = PopHz((int)(t / 0.05f) * 3 % 7) * 0.7f;
                     return (Bell(beat, hz, 0.01f) + 0.5f * noise.Next(3000) * Hit(beat, 0.002f, 0.009f)) * Sin(PI * t / 0.75f);
                 });
+            case Sound.Crack:
+                return Render(0.14f, CrackPeak, t => noise.Next(4800) * (Hit(t, 0.0008f, 0.009f) + 0.8f * Hit(t - 0.022f, 0.0008f, 0.007f) + 0.5f * Hit(t - 0.055f, 0.0008f, 0.012f))
+                    + 0.3f * Tone(Glide(t, 1700, 800, 0.01f)) * Hit(t, 0.001f, 0.012f));
+            case Sound.Break:
+                var splinters = new Noise(rng);
+                float snap = 0;
+                return Render(0.34f, BreakPeak, t =>
+                {
+                    snap = rng.NextSingle() < 0.004f ? 1 : snap * 0.994f; // pieces that fall apart
+                    return 0.8f * Knock(t, 340, 170) + 2 * noise.Next(2600) * Hit(t, 0.001f, 0.022f) + 2.5f * splinters.Next(4200) * snap * Hit(t, 0.003f, 0.09f);
+                });
+            case Sound.Splat:
+                return Render(0.2f, SplatPeak, t => (Tone(Glide(t, 520, 170, 0.035f)) * (1 + 0.5f * Sin(Tau * 32 * t)) + 0.5f * noise.Next(900)) * Hit(t, 0.006f, 0.04f));
+            case Sound.Win:
+                return Render(1.7f, WinPeak, t => Phrase(t, 0.11f, 0.16f, C5, E5, G5, C6, G5, C6) + 0.7f * Phrase(t - 0.66f, 0.02f, 0.4f, C5, E5, G5, C6, E6)
+                    + 0.15f * noise.Next(7000) * Hit(t - 0.66f, 0.02f, 0.2f));
             default: throw new ArgumentOutOfRangeException(nameof(sound));
         }
     }

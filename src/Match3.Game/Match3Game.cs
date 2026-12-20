@@ -55,7 +55,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         Backdrop = new Backdrop(GraphicsDevice, Layout.BoardRect(GameScreen.Cfg.BoardSize));
         Fonts.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "Poppins-Bold.ttf")));
         Sounds.Load();
-        Screen = new MenuScreen(this);
+        Screen = new MenuScreen(this, GameScreen.Levels[0]);
     }
 
     protected override void Update(GameTime gameTime)

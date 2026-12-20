@@ -44,7 +44,11 @@ public class BoardView(Match3Game game, Simulation sim)
         foreach (var e in sim.Events)
             switch (e)
             {
-                case Killed { Cell.Row: >= 0 } k: Pop(Center(k.Cell.Row, k.Cell.Col), Layout.ColorOf(k.Color)); break; // not above the board
+                case Killed { Cell.Row: >= 0 } k: Pop(Center(k.Cell.Row, k.Cell.Col), Layout.BurstCount, ShardsOf(k.Type, k.Color)); break; // not above the board
+                case Damaged d:
+                    Pop(Center(d.Cell.Row, d.Cell.Col), Layout.ChipCount, ShardsOf(d.Type, null));
+                    if (sim.Board[d.Cell, d.Type.Layer] is { } hit) _squish.Jolt(hit);
+                    break;
                 case Fired { Effect: Effect.Bomb } f: _swells.Add(new(f.Cell, ShiftOf(f.Cell), f.Color)); break;
                 case Fired f: Shoot(Center(f.Cell.Row, f.Cell.Col), f.Effect == Effect.LineH ? Vector2.UnitX : Vector2.UnitY, Layout.ColorOf(f.Color)); break;
                 case Exploded x: Explode(x.Cell); break;
@@ -83,10 +87,18 @@ public class BoardView(Match3Game game, Simulation sim)
             if ((flashes[i] = flashes[i] with { Age = flashes[i].Age + dt }).Age >= flashes[i].Life) flashes.RemoveAt(i);
     }
 
-    private void Pop(Vector2 at, Color color)
+    private static Color[] ShardsOf(PieceType type, PieceColor? color)
     {
-        _under.Add(new(game.Sprites.Glow, at, Sprites.Additive(color, Layout.MatchFlashAlpha), Layout.MatchFlashSize / 2, Layout.MatchFlashSize, Layout.MatchFlashTime));
-        _particles.Burst(at, Layout.BurstCount, Layout.BurstSpeed, color, color, Color.Lerp(color, Color.White, 0.45f), Color.White);
+        if (Layout.ShardColors.TryGetValue(type.Id, out var shards)) return shards;
+        var c = Layout.ColorOf(color);
+        return [c, c, Color.Lerp(c, Color.White, 0.45f), Color.White];
+    }
+
+    // The flash has the first colour.
+    private void Pop(Vector2 at, int grains, Color[] colors)
+    {
+        _under.Add(new(game.Sprites.Glow, at, Sprites.Additive(colors[0], Layout.MatchFlashAlpha), Layout.MatchFlashSize / 2, Layout.MatchFlashSize, Layout.MatchFlashTime));
+        _particles.Burst(at, grains, Layout.BurstSpeed, colors);
     }
 
     private void Shoot(Vector2 at, Vector2 dir, Color color)
@@ -186,7 +198,9 @@ public class BoardView(Match3Game game, Simulation sim)
         var center = Center(r + offset.Y, c + offset.X);
         var (scale, drop) = _squish.Of(p);
         center.Y += drop * size;
+        if (p.Type.Layer == Layer.Bottom) scale *= Squish.Stretched(Layout.JellyWobble * MathF.Sin(_time * Layout.JellySpeed + r + c));
         game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale);
+        game.Shapes.DrawCracks(sb, Shapes.CrackStage(p.Hp, p.Type.Hp), center, size, alpha, scale);
         if (p.Type.Effect == Effect.Bomb)
             game.Shapes.DrawHeat(sb, p.Type, p.Color, center, size, Layout.HeatAmount * (0.5f + 0.5f * MathF.Sin(_time * Layout.HeatSpeed)), scale);
         else if (p.Type.Effect is Effect.LineH or Effect.LineV && p.State != PieceState.Dying && _time / Layout.GlintTime % 1 / Layout.GlintSweep is < 1 and var glint)

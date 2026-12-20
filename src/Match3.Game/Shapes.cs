@@ -26,7 +26,7 @@ public class Shapes
         Polygon(6, PI / 2, 0.9f, 11),
     ];
 
-    private static readonly Vector3 Light = Vector3.Normalize(new(-0.45f, -0.75f, 0.8f)); // from the top left
+    internal static readonly Vector3 Light = Vector3.Normalize(new(-0.45f, -0.75f, 0.8f)); // from the top left
     private static readonly Vector3 Shine = Vector3.Normalize(Light + Vector3.UnitZ);
 
     // Bomb: sugar plates are the Voronoi cells of these points; the first is the hot core, the rest an uneven ring around it.
@@ -36,7 +36,9 @@ public class Shapes
     private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Effect]
     private readonly Texture2D[][] _lights; // same indexes: the part of a bonus that lights up, additive
 
-    private static readonly string[] Drawn = ["gem", "line_h", "line_v", "bomb"]; // types with a drawing; the others are a tile
+    private static readonly string[] Candies = ["gem", "line_h", "line_v", "bomb"]; // the rest is in Blocks, or a tile
+    private readonly Dictionary<string, Texture2D> _blocks;
+    private readonly Texture2D[] _cracks; // by stage, from 1
     private readonly Match3Game _game;
     private readonly Texture2D _tile;
 
@@ -46,9 +48,13 @@ public class Shapes
         _game = game;
         var gd = game.GraphicsDevice;
         _tile = Texture(gd, tile, tile, p => Vector4.One * Inside(RoundedBox(p, new Vector2(tile / 2f), Layout.TileRadius)));
-        Effect[] effects = [Effect.None, Effect.LineH, Effect.LineV, Effect.Bomb]; // in enum order; only the Drawn types use them
+        Effect[] effects = [Effect.None, Effect.LineH, Effect.LineV, Effect.Bomb]; // in enum order; only the Candies use them
         _textures = BakeAll((form, color, effect, p) => Sample(form, color, effect, p));
         _lights = BakeAll((form, _, effect, p) => effect == Effect.None ? Vector4.Zero : Lights(form, effect, p));
+        _blocks = Blocks.Looks.ToDictionary(look => look.Key, look => BakeBlock(look.Value));
+        _cracks = [.. Enumerable.Range(1, Layout.CrackStages).Select(stage => BakeBlock(p => Blocks.Cracks(p, stage)))];
+
+        Texture2D BakeBlock(Func<Vector2, Vector4> sample) => Texture(gd, size, size, p => sample(p * (2 * Layout.CandyTextureReach / size)));
 
         Texture2D[][] BakeAll(Func<Form, Vector3, Effect, Vector2, Vector4> sample)
         {
@@ -73,9 +79,28 @@ public class Shapes
     // size = the candy without its shadow and halo; scale = its squish; angle in radians.
     public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null, float angle = 0)
     {
-        if (Drawn.Contains(type.Id)) Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
+        if (Candies.Contains(type.Id)) Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
+        else if (_blocks.TryGetValue(type.Id, out var tex)) Draw(sb, tex, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
         else DrawTile(sb, type, color, center, size, type.Layer == Layer.Cover ? alpha * Layout.CoverTileAlpha : alpha, scale ?? Vector2.One);
     }
+
+    // How a piece is announced: one from another layer comes with a candy, as on the board.
+    public void DrawIcon(SpriteBatch sb, PieceType type, PieceColor color, Vector2 center, float size, Vector2 scale)
+    {
+        var gem = GameScreen.Types["gem"];
+        if (type.Layer == Layer.Cover) DrawPiece(sb, gem, color, center, size, scale: scale);
+        DrawPiece(sb, type, type.HasColor ? color : null, center, size, scale: scale);
+        if (type.Layer == Layer.Bottom) DrawPiece(sb, gem, color, center, size, scale: scale);
+    }
+
+    // Over a damaged piece of any type, from its first lost hp to the last.
+    public void DrawCracks(SpriteBatch sb, int stage, Vector2 center, float size, float alpha, Vector2 scale)
+    {
+        if (stage > 0) Draw(sb, _cracks[stage - 1], center, null, Color.White * alpha, scale * size);
+    }
+
+    // 0 = whole; the last stage once less than 1 / CrackStages is left.
+    public static int CrackStage(int hp, int full) => full <= 1 ? 0 : Math.Clamp(((full - hp) * Layout.CrackStages + full - 1) / full, 0, Layout.CrackStages);
 
     private void DrawTile(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha, Vector2 scale)
     {
@@ -101,9 +126,11 @@ public class Shapes
         }
     }
 
-    private static void Draw(SpriteBatch sb, Texture2D[][] textures, PieceType type, PieceColor? color, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0)
+    private static void Draw(SpriteBatch sb, Texture2D[][] textures, PieceType type, PieceColor? color, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0) =>
+        Draw(sb, textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect], center, part, tint, size, angle);
+
+    private static void Draw(SpriteBatch sb, Texture2D tex, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0)
     {
-        var tex = textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect];
         var origin = new Vector2(tex.Width / 2f) - (part?.Location.ToVector2() ?? Vector2.Zero);
         sb.Draw(tex, center, part, tint, angle, origin, size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
     }
@@ -132,7 +159,7 @@ public class Shapes
         return body > 0 ? Over(result, Candy(form, color, effect, p), body) : result;
     }
 
-    private static float Body(float distance) => 1 - Smooth(-0.02f, 0.02f, distance);
+    internal static float Body(float distance) => 1 - Smooth(-0.02f, 0.02f, distance);
 
     // The fire of a Bomb, or the whole Line with its stripes brightest. Alpha 0 = additive.
     private static Vector4 Lights(Form form, Effect effect, Vector2 p)
@@ -163,7 +190,7 @@ public class Shapes
     }
 
     // Sugar grains: one jittered dot per grid square, some squares empty; returns how white the point is.
-    private static float Sugar(Vector2 p)
+    internal static float Sugar(Vector2 p)
     {
         const float density = 19, offset = 40, empty = 0.45f, jitter = 0.5f, inner = 0.2f, outer = 0.42f;
         var g = p * density + new Vector2(offset); // the hash shows a pattern around (0, 0)
@@ -265,7 +292,7 @@ public class Shapes
     }
 
     // Repeatable pseudo-random 0..1 per grid square.
-    private static float Hash(int x, int y)
+    internal static float Hash(int x, int y)
     {
         uint n = (uint)(x * 374761393 + y * 668265263);
         n = (n ^ (n >> 13)) * 1274126177;

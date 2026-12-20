@@ -9,21 +9,41 @@ namespace Match3.Game;
 // Button, dialog and selection textures are SoftMargin larger than the shape on each side, for its shadow or glow.
 public class Sprites(GraphicsDevice gd)
 {
-    private readonly Texture2D _button = Boxed(gd, Layout.CenterButton.Size, Button);
+    private readonly Texture2D _button = Boxed(gd, Layout.ButtonSize, Button);
     private readonly Texture2D _dialog = Boxed(gd, Layout.Dialog.Size, (p, half) => Backdrop.Panel(Vector4.Zero, p, half));
     private readonly Texture2D _selection = Boxed(gd, new(Layout.CellSize), Selection);
     private readonly Texture2D _groove = Boxed(gd, Layout.TimeBar.Size, Groove);
     private readonly Texture2D _time = Boxed(gd, Layout.TimeFill.Size, (p, half) => Fill(p, half, Layout.TimeTop, Layout.TimeBottom));
     private readonly Texture2D _hurry = Boxed(gd, Layout.TimeFill.Size, (p, half) => Fill(p, half, Layout.HurryTop, Layout.HurryBottom));
+    private readonly Texture2D _switch = Boxed(gd, Layout.SwitchSize, Groove);
+    private readonly Texture2D _knob = Boxed(gd, KnobSize, (p, half) => Fill(p, half, Layout.TimeTop, Layout.TimeBottom));
+    private readonly Texture2D _tile = Boxed(gd, Layout.MenuTileSize, (p, half) => Tile(p, half, false));
+    private readonly Texture2D _tileOn = Boxed(gd, Layout.MenuTileSize, (p, half) => Tile(p, half, true));
+    private static Point KnobSize => new(Layout.SwitchSize.X / 2 - 2 * SwitchRim, Layout.SwitchSize.Y - 2 * SwitchRim);
+    private const int SwitchRim = 5;
     private readonly Texture2D _streak = Texture(gd, Layout.StreakLength, Layout.GlowTextureSize, Streak);
     // Glow, ring and grain are square; glow and ring are additive (alpha 0).
     public Texture2D Glow { get; } = Texture(gd, Layout.GlowTextureSize, Layout.GlowTextureSize, p => Light(Vector3.One, Falloff(p.Length() / (Layout.GlowTextureSize / 2f))));
     public Texture2D Ring { get; } = Texture(gd, Layout.RingTextureSize, Layout.RingTextureSize, p => ShockRing(p.Length() / (Layout.RingTextureSize / 2f)));
+    public Texture2D Check { get; } = Texture(gd, Layout.GoalCheckTexture, Layout.GoalCheckTexture, p => Tick(p / (Layout.GoalCheckTexture / 2f)));
     public Texture2D Grain { get; } = Texture(gd, Layout.GrainTextureSize, Layout.GrainTextureSize, p => SugarGrain(p / (Layout.GrainTextureSize / 2f)));
 
     // light = 0..1 of the way from idle to hovered.
     public void DrawButton(SpriteBatch sb, Vector2 center, Vector2 scale, float light) =>
         sb.Draw(_button, center, null, Color.Lerp(Layout.ButtonIdle, Color.White, light), 0, _button.Bounds.Size.ToVector2() / 2, scale, SpriteEffects.None, 0);
+    // t = 0..1 of the way from the left half to the right one.
+    public void DrawSwitch(SpriteBatch sb, Rectangle r, float t)
+    {
+        DrawBoxed(sb, _switch, r, Color.White);
+        DrawBoxed(sb, _knob, new(new(r.X + SwitchRim + (int)(t * r.Width / 2), r.Y + SwitchRim), KnobSize), Color.White);
+    }
+
+    public void DrawTile(SpriteBatch sb, Vector2 center, Vector2 scale, bool selected, float light)
+    {
+        var tex = selected ? _tileOn : _tile;
+        sb.Draw(tex, center, null, Color.Lerp(Layout.ButtonIdle, Color.White, selected ? 1 : light), 0, tex.Bounds.Size.ToVector2() / 2, scale, SpriteEffects.None, 0);
+    }
+
     public void DrawDialog(SpriteBatch sb) => DrawBoxed(sb, _dialog, Layout.Dialog, Color.White);
     public void DrawSelection(SpriteBatch sb, Rectangle cell) => DrawBoxed(sb, _selection, cell, Color.White);
 
@@ -117,6 +137,28 @@ public class Sprites(GraphicsDevice gd)
         var c = Over(Vector4.Zero, Layout.SelectionGlow.ToVector3(), glowAlpha * Exp(-d * d / (glowWidth * glowWidth)));
         c = Over(c, Vector3.One, fill * Inside(d));
         return Over(c, Vector3.One, Inside(Abs(d) - width / 2));
+    }
+
+    // A level in the menu: a small panel; the selected one is lighter, in a bright glowing outline.
+    private static Vector4 Tile(Vector2 p, Vector2 half, bool selected)
+    {
+        const float alpha = 0.92f, rim = 2.5f, rimAlpha = 0.6f, onRim = 5, glowWidth = 9, glowAlpha = 0.9f, lift = 0.16f;
+        float d = RoundedBox(p, half, Layout.MenuTileRadius);
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), SoftShadow(RoundedBox(p - new Vector2(0, Layout.ShadowDrop), half, Layout.MenuTileRadius)));
+        if (selected) c = Over(c, Layout.SelectionGlow.ToVector3(), glowAlpha * Exp(-d * d / (glowWidth * glowWidth)));
+        var fill = Vector3.Lerp((selected ? Layout.TileOn : Layout.CellLight).ToVector3(), Vector3.One, lift * (0.5f - p.Y / (2 * half.Y)));
+        c = Over(c, fill, (selected ? 1 : alpha) * Inside(d));
+        return selected ? Over(c, Vector3.One, Inside(Abs(d + onRim / 2) - onRim / 2)) : Over(c, Layout.PanelRim.ToVector3(), rimAlpha * Inside(Abs(d + rim / 2) - rim / 2));
+    }
+
+    // A white tick on a green candy; p = -1..1.
+    private static Vector4 Tick(Vector2 p)
+    {
+        const float radius = 0.86f, soft = 0.05f, thick = 0.13f;
+        float d = p.Length() - radius, tick = Min(Blocks.Segment(p, new(-0.4f, 0.04f), new(-0.1f, 0.34f)), Blocks.Segment(p, new(-0.1f, 0.34f), new(0.42f, -0.28f))) - thick;
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), 1 - Smooth(-soft, 1 - radius, d));
+        c = Over(c, Vector3.Lerp(Layout.TickTop.ToVector3(), Layout.TickBottom.ToVector3(), Smooth(-radius, radius, p.Y)), 1 - Smooth(-soft, soft, d + soft));
+        return Over(c, Vector3.One, 1 - Smooth(-soft, soft, tick));
     }
 
     private static Vector4 Light(Vector3 color, float strength) => new(color * strength, 0);

@@ -17,6 +17,8 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     private readonly Hud _hud = new(game, session);
     private readonly CandyButton _ok = new(game, Layout.OkButton, "Ok");
     private readonly CountUp _finalScore = new();
+    private readonly Particles _fireworks = new();
+    private readonly Random _rng = new(Layout.EffectSeed);
     private Cell? _sel;
     private Piece? _selPiece;
     private float _time, _overTime; // seconds open, seconds since Game Over
@@ -40,15 +42,16 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             if (_overTime == 0)
             {
                 game.Log.End(Session);
-                game.Sounds.Play(Sound.GameOver);
+                game.Sounds.Play(Session.Result == Result.Won ? Sound.Win : Sound.GameOver);
             }
             _overTime += dt;
+            if (Session.Result == Result.Won) StepFireworks(dt);
             if (_overTime < Layout.DialogTime) return; // a late click meant for the board must not hit Ok
             _finalScore.Step(Session.Score, dt);
             if (_ok.Update(dt))
             {
                 game.Debug.Close();
-                game.GoTo(() => game.Screen = new MenuScreen(game));
+                game.GoTo(() => game.Screen = new MenuScreen(game, Session.Level));
             }
             return;
         }
@@ -66,6 +69,17 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         // Selection dies if the piece moved away or started animating, or no swap can come any more.
         if (_sel is { } s && (!Session.TakesInput || board[s] != _selPiece || _selPiece?.State != PieceState.Idle)) _sel = null;
         if (clicked is { } cell && !game.Debug.Paused && Session.TakesInput) Click(cell);
+    }
+
+    private void StepFireworks(float dt)
+    {
+        _fireworks.Step(dt);
+        if (_overTime > Layout.FireworkTime || (int)(_overTime / Layout.FireworkEvery) == (int)((_overTime - dt) / Layout.FireworkEvery)) return;
+        // To the left and right of the dialog and above it, where it does not hide them.
+        var at = new Vector2(_rng.Next(Layout.WindowWidth), _rng.Next(Layout.HudHeight, Layout.Dialog.Bottom));
+        if (Layout.Dialog.Contains(at)) at.Y = Layout.Dialog.Top - at.Y / 4;
+        var color = Layout.PieceColors[_rng.Next(Layout.PieceColors.Length)];
+        _fireworks.Burst(at, Layout.BlastCount, Layout.BlastSpeed, color, color, Color.White, Sprites.Additive(color, 1));
     }
 
     // Runs the fixed steps that are due. Events only hold the last step, so each step is read at once.
@@ -138,17 +152,32 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         }
         float t = Math.Min(1, _overTime / Layout.DialogTime), pop = PopIn(t);
         sb.Draw(game.Pixel, Layout.GameView, Color.Black * (Layout.OverlayAlpha * t));
+        _fireworks.Draw(sb, game.Sprites.Grain);
         sb.End();
         var center = Layout.Dialog.Center.ToVector2();
         sb.Begin(transformMatrix: Matrix.CreateTranslation(-center.X, -center.Y, 0) * Matrix.CreateScale(pop, pop, 1)
             * Matrix.CreateTranslation(center.X, center.Y - Layout.DialogDrop * (1 - pop), 0));
         game.Sprites.DrawDialog(sb);
-        var (title, font) = Session.Result == Result.Won ? ("Level complete", Layout.GameOverLongFont)
+        bool won = Session.Result == Result.Won;
+        if (won) DrawCrown(sb);
+        var (title, font) = won ? ("Level complete", Layout.GameOverLongFont)
             : Session.Sim.IsStuck ? ("No moves left", Layout.GameOverLongFont) : ("Game Over", Layout.GameOverFont);
-        game.DrawTextCentered(title, font, Layout.GameOverPos, Layout.Text);
+        game.DrawTextCentered(title, font, Layout.GameOverPos, won ? Layout.WonText : Layout.Text);
         game.DrawTextCentered($"Score: {_finalScore.Value}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text, _finalScore.Scale);
         _ok.Draw(sb);
         sb.End();
         sb.Begin();
+    }
+
+    // Bonus candies that pop up one after another.
+    private void DrawCrown(SpriteBatch sb)
+    {
+        var edge = new Vector2(Layout.Dialog.Center.X, Layout.Dialog.Top);
+        for (int i = 0; i < Layout.Crown.Length; i++)
+        {
+            var (type, color, at, size) = Layout.Crown[i];
+            float t = Math.Clamp((_overTime - (i + 1) * Layout.CrownDelay) / Layout.DialogTime, 0, 1);
+            game.Shapes.DrawPiece(sb, Types[type], color, edge + at, size * PopIn(t));
+        }
     }
 }

@@ -1,0 +1,14 @@
+name: Jelly
+shows: jelly
+goal: jelly 52
+time: 50
+moves: 38
+bottom:
+JJJ..JJJ
+JJJJJJJJ
+JJJJJJJJ
+.JJ..JJ.
+.JJ..JJ.
+JJJJJJJJ
+JJJJJJJJ
+JJJ..JJJ

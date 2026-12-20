@@ -1,0 +1,14 @@
+name: Box
+shows: box
+goal: box 28
+time: 40
+moves: 30
+main:
+........
+BBB..BBB
+B.B..B.B
+..BBBB..
+..BBBB..
+B.B..B.B
+BBB..BBB
+........

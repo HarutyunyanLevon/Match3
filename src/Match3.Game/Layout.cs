@@ -7,30 +7,34 @@ namespace Match3.Game;
 public static class Layout
 {
     public const int WindowWidth = 800, WindowHeight = 900;
-    public const int HudHeight = 100;
+    public const int HudHeight = 116;
     public const int CellSize = 80, PiecePadding = 6;
 
     public static Rectangle BoardRect(int cells) =>
         new((WindowWidth - cells * CellSize) / 2, HudHeight + (WindowHeight - HudHeight - cells * CellSize) / 2, cells * CellSize, cells * CellSize);
 
-    public static readonly Rectangle CenterButton = new((WindowWidth - 200) / 2, 450, 200, 70);
-    public static readonly Rectangle OkButton = new((WindowWidth - 200) / 2, 500, 200, 70);
+    public static readonly Point ButtonSize = new(200, 70);
+    public static readonly Rectangle OkButton = new(new((WindowWidth - ButtonSize.X) / 2, 500), ButtonSize);
 
-    public const int TitleFont = 120, ButtonFont = 40, HudLabelFont = 22, HudFont = 64, GameOverFont = 72, GameOverLongFont = 54, FinalScoreFont = 40;
-    public static readonly Vector2 TitlePos = new(WindowWidth / 2f, 280);
-    public static readonly Vector2 ScorePos = new(WindowWidth / 4f, 34), TimePos = new(WindowWidth * 3 / 4f, 34); // labels
-    public const int HudValueDrop = 44; // from the label down to its number
+    public const int TitleFont = 104, ButtonFont = 40, HudLabelFont = 22, HudFont = 64, GameOverFont = 72, GameOverLongFont = 54, FinalScoreFont = 40;
+    public static readonly Vector2 ScorePos = new(WindowWidth / 4f, 24), TimePos = new(WindowWidth * 3 / 4f, 24); // labels
+    public const int HudValueDrop = 42; // from the label down to its number
     public static readonly Vector2 GameOverPos = new(WindowWidth / 2f, 340), FinalScorePos = new(WindowWidth / 2f, 430);
-    // Timer bar, under the numbers. In the last HurryTime seconds it and the time turn red and beat.
-    public static readonly Rectangle TimeBar = new(WindowWidth / 2 - 320, 125, 640, 20), TimeFill = new(TimeBar.X + 4, TimeBar.Y + 4, TimeBar.Width - 8, TimeBar.Height - 8);
+    // Bar of the time or moves left, under the numbers. In the last HurryTime seconds or HurryMoves moves it and the number turn red and beat.
+    public static readonly Rectangle TimeBar = new(WindowWidth / 2 - 320, 106, 640, 20), TimeFill = new(TimeBar.X + 4, TimeBar.Y + 4, TimeBar.Width - 8, TimeBar.Height - 8);
     public static readonly Color TimeTop = new(130, 236, 255), TimeBottom = new(36, 140, 244), HurryTop = new(255, 130, 120), HurryBottom = new(236, 24, 60), HurryText = new(255, 92, 100);
-    public const int GoalFont = 20;
-    public static readonly Vector2 GoalPos = new(WindowWidth / 2f, 158); // between the bar and the board
+    // Goals between the bar and the board: an icon, and how many are left or a check mark.
+    public const int GoalFont = 34, GoalIcon = 38, GoalStep = 140, GoalCheck = 34, GoalCheckTexture = 2 * GoalCheck;
+    public static readonly Color TickTop = new(120, 232, 120), TickBottom = new(24, 160, 84);
+    public static readonly Vector2 GoalPos = new(WindowWidth / 2f, 153), GoalIconShift = new(-26, 0), GoalCountShift = new(24, -3); // the middle goal; parts of one goal
+    public const float GoalBounce = 0.45f;
+    public const int HurryMoves = 5;
+    public const float BarSpeed = 12, MoveBeat = 0.5f; // of the way per second; seconds
     public const float HurryTime = 10, HurryPop = 0.18f, HurryFlash = 0.6f;
     public const float CountTime = 0.35f, CountPop = 0.14f; // score
     // Combo text between score and time, from the first colour at x2 to the last at the highest multiplier.
     public const int ComboFont = 84, ComboOutline = 4;
-    public static readonly Vector2 ComboPos = new(WindowWidth / 2f, 62);
+    public static readonly Vector2 ComboPos = new(WindowWidth / 2f, 54);
     public static readonly Color[] ComboColors = [new(255, 236, 150), new(255, 176, 40), new(255, 104, 40), new(255, 50, 90)];
     public const float ComboMinScale = 0.65f, ComboBounce = 0.4f, ComboFadeTime = 0.4f;
     public const float BounceDamping = 11, BounceSpeed = 22; // per second, radians per second
@@ -66,8 +70,40 @@ public static class Layout
     public const float DialogTime = 0.35f, DialogDrop = 120, DialogOvershoot = 1.3f; // pops in from this many pixels above; overshoot 1.3 = about 6%
     public const float FadeTime = 0.22f; // each way, between menu and game
     public static readonly Color SelectionGlow = new(255, 110, 220);
+    // Level complete: bonus candies pop up on the dialog's top edge, sugar fireworks behind it.
+    public static readonly Color WonText = new(255, 226, 120);
+    public static readonly (string Type, PieceColor Color, Vector2 At, float Size)[] Crown =
+        [("line_h", PieceColor.Blue, new(-96, 2), 84), ("line_v", PieceColor.Green, new(96, 2), 84), ("bomb", PieceColor.Red, new(0, -14), 112)]; // from the middle of the edge
+    public const float CrownDelay = 0.15f, FireworkEvery = 0.28f, FireworkTime = 3;
 
-    // Menu: letters hop one after another; candies sink behind them, from far (small, dim, slow) to near.
+    // Menu, from top to bottom: title, level tiles in centred rows, the level's goal, the Time / Moves switch, Play.
+    // All of it closes in around MenuCenter when there are fewer rows; 15 levels fit.
+    public const int MenuPerRow = 5, MenuGap = 12, MenuCenter = 420;
+    public static readonly Point MenuTileSize = new(138, 138), SwitchSize = new(280, 50);
+    public const int MenuTitleRise = 76, MenuGoalDrop = 28, MenuSwitchDrop = 86, MenuPlayDrop = 164; // from the edge of the tiles
+    public const int MenuNameFont = 22, MenuGoalFont = 28, MenuGoalOutline = 3, SwitchFont = 26, MenuTileRadius = 24;
+    public const int MenuIconArea = 92, MenuIconRise = 12, MenuNameDrop = 48, MenuTextMargin = 12; // in a tile
+    public const float MenuIconPart = 0.88f; // the rest is the gap between icons
+    public const float SwitchTime = 0.12f;
+    public static readonly Color TileOn = new(126, 62, 172), SwitchOff = new(190, 160, 220);
+
+    // Where the i-th of count things is when they fill centred rows, in steps from the middle.
+    public static Vector2 Spot(int i, int count, int perRow)
+    {
+        int row = i / perRow, inRow = Math.Min(perRow, count - row * perRow);
+        return new(i % perRow - (inRow - 1) / 2f, row - ((count - 1) / perRow) / 2f);
+    }
+
+    private static Rectangle Centered(Vector2 at, Point size) => new((int)at.X - size.X / 2, (int)at.Y - size.Y / 2, size.X, size.Y);
+    private static int MenuHalf(int levels) => ((levels - 1) / MenuPerRow + 1) * (MenuTileSize.Y + MenuGap) / 2;
+    public static Rectangle MenuTile(int i, int levels) =>
+        Centered(new Vector2(WindowWidth / 2f, MenuCenter) + Spot(i, levels, MenuPerRow) * (MenuTileSize + new Point(MenuGap)).ToVector2(), MenuTileSize);
+    public static Vector2 TitlePos(int levels) => new(WindowWidth / 2f, MenuCenter - MenuHalf(levels) - MenuTitleRise);
+    public static Vector2 MenuGoalPos(int levels) => new(WindowWidth / 2f, MenuCenter + MenuHalf(levels) + MenuGoalDrop);
+    public static Rectangle MenuSwitch(int levels) => Centered(new(WindowWidth / 2f, MenuCenter + MenuHalf(levels) + MenuSwitchDrop), SwitchSize);
+    public static Rectangle PlayButton(int levels) => Centered(new(WindowWidth / 2f, MenuCenter + MenuHalf(levels) + MenuPlayDrop), ButtonSize);
+
+    // Menu background: letters hop one after another; candies sink behind them, from far (small, dim, slow) to near.
     public const int TitleOutline = 6, TitleDepth = 5;
     public const float TitleWhiteness = 0.2f, TitleHop = 34, TitleHopEvery = 4, TitleHopDelay = 0.12f, TitleHopSpeed = 7, TitleHopDamping = 2.6f;
     public const int MenuCandies = 22, MenuBonusEvery = 3, MenuCandyMargin = 100; // the margin hides them while they wrap around
@@ -88,6 +124,19 @@ public static class Layout
     // Bonus candies (spec 15-28): halo in the candy's colour, Line stripes, Bomb core.
     public const float HaloAlpha = 0.75f, HaloWidth = 0.2f, HaloWhiteness = 0.25f;
     public static readonly Color Stripe = new(255, 252, 244), Ember = new(255, 120, 30), Core = new(255, 250, 200);
+
+    // Pieces that are no candies (Blocks.cs), and the shards they break into.
+    public static readonly Color IceDeep = new(96, 184, 255), IceFrost = new(226, 246, 255);
+    public static readonly Color Wood = new(226, 152, 84), WoodDark = new(104, 50, 34), Nail = new(255, 226, 150);
+    public static readonly Color JellyTop = new(255, 150, 212), JellyBottom = new(232, 40, 138);
+    public static readonly Color StoneLight = new(206, 210, 226), StoneDark = new(70, 70, 98);
+    public static readonly Dictionary<string, Color[]> ShardColors = new()
+    {
+        ["ice"] = [IceDeep, IceFrost, Color.White], ["box"] = [Wood, WoodDark, Nail], ["jelly"] = [JellyBottom, JellyTop], ["stone"] = [StoneLight, StoneDark, new(140, 142, 164)],
+    };
+    public const int CrackStages = 3;
+    public const float JellyWobble = 0.035f, JellySpeed = 3; // radians per second
+    public const int ChipCount = 9; // a hit that does not destroy
 
     // The look of a piece without a drawing: a tile with its symbol. Covers let the candy show through.
     public const int TileRadius = 14, TileFont = 40;
