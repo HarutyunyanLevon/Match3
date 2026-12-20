@@ -13,6 +13,7 @@ public class MenuScreen(Match3Game game) : IScreen
 
     public void Draw(SpriteBatch sb)
     {
+        sb.Draw(game.MenuBackdrop, Vector2.Zero, Color.White);
         game.DrawTextCentered("Match3", Layout.TitleFont, Layout.TitlePos, Layout.Text);
         game.DrawButton(PlayButton, "Play");
     }

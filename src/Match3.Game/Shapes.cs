@@ -84,7 +84,7 @@ public class Shapes
     {
         const float edge = 0.02f, shadowInner = -0.12f, shadowOuter = 0.2f;
         float d = Distance(form, p), shadow = Distance(form, p - new Vector2(0, Layout.CandyShadowDrop));
-        var result = Over(Vector4.Zero, Layout.CandyShadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(shadowInner, shadowOuter, shadow)));
+        var result = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(shadowInner, shadowOuter, shadow)));
         if (effect != Effect.None && d > 0)
             result = Over(result, Vector3.Lerp(color, Vector3.One, Layout.HaloWhiteness), Layout.HaloAlpha * Exp(-d * d / (Layout.HaloWidth * Layout.HaloWidth)));
         float body = 1 - Smooth(-edge, edge, d);
@@ -168,11 +168,35 @@ public class Shapes
         return height * Sqrt(1 - t * t);
     }
 
-    private static Vector4 Over(Vector4 under, Vector3 color, float alpha) => under * (1 - alpha) + new Vector4(color * alpha, alpha);
+    // Bakes a texture from a premultiplied colour per pixel; the sample point is in pixels from the texture's centre.
+    internal static Texture2D Texture(GraphicsDevice gd, int width, int height, Func<Vector2, Vector4> sample)
+    {
+        var data = new Color[width * height];
+        Parallel.For(0, height, y =>
+        {
+            for (int x = 0; x < width; x++) data[y * width + x] = new Color(sample(new(x + 0.5f - width / 2f, y + 0.5f - height / 2f)));
+        });
+        var tex = new Texture2D(gd, width, height);
+        tex.SetData(data);
+        return tex;
+    }
+
+    // Signed distance in pixels to a rounded box centred on (0, 0).
+    internal static float RoundedBox(Vector2 p, Vector2 half, float radius)
+    {
+        var q = new Vector2(Abs(p.X), Abs(p.Y)) - half + new Vector2(radius);
+        return Vector2.Max(q, Vector2.Zero).Length() + Min(Max(q.X, q.Y), 0) - radius;
+    }
+
+    // Opacity of a shape from its distance in pixels: one smooth pixel at the edge.
+    internal static float Inside(float distance) => 1 - Smooth(-0.6f, 0.6f, distance);
+    internal static float SoftShadow(float distance) => Layout.ShadowAlpha * (1 - Smooth(-8, 12, distance));
+
+    internal static Vector4 Over(Vector4 under, Vector3 color, float alpha) => under * (1 - alpha) + new Vector4(color * alpha, alpha);
     private static Vector2 Direction(float angle) => new(Cos(angle), Sin(angle));
     private static float Clamp01(float x) => Math.Clamp(x, 0, 1);
 
-    private static float Smooth(float from, float to, float x)
+    internal static float Smooth(float from, float to, float x)
     {
         float t = Clamp01((x - from) / (to - from));
         return t * t * (3 - 2 * t);

@@ -10,14 +10,14 @@ public class GameScreen(Match3Game game) : IScreen
     private static readonly Rectangle OkButton = Layout.OkButton;
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
 
-    private static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
+    public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
     public GameSession Session { get; } = new(Cfg, Random.Shared, PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
     private readonly List<(Cell At, float Age)> _blasts = []; // bomb flashes, spec 27
     private const int CellSize = Layout.CellSize;
     private int N => Session.Sim.Board.Size;
-    private int Left => (Layout.WindowWidth - N * CellSize) / 2;
-    private int Top => Layout.HudHeight + (Layout.WindowHeight - Layout.HudHeight - N * CellSize) / 2;
-    private Rectangle BoardRect => new(Left, Top, N * CellSize, N * CellSize);
+    private Rectangle BoardRect => Layout.BoardRect(N);
+    private int Left => BoardRect.X;
+    private int Top => BoardRect.Y;
     private Cell? _sel;
     private Piece? _selPiece;
     private float _time;
@@ -59,16 +59,15 @@ public class GameScreen(Match3Game game) : IScreen
 
     public void Draw(SpriteBatch sb)
     {
-        for (int r = 0; r < N; r++)
-        for (int c = 0; c < N; c++)
-            sb.Draw(game.Pixel, new Rectangle(Left + c * CellSize, Top + r * CellSize, CellSize, CellSize),
-                (r + c) % 2 == 0 ? Layout.CellLight : Layout.CellDark);
+        sb.Draw(game.BoardBackdrop, Vector2.Zero, Color.White);
         if (_sel is { } s)
-            sb.Draw(game.Pixel, new Rectangle(Left + s.Col * CellSize, Top + s.Row * CellSize, CellSize, CellSize), Layout.CellSelected);
+            game.Sprites.DrawSelection(sb, new Rectangle(Left + s.Col * CellSize, Top + s.Row * CellSize, CellSize, CellSize));
 
-        // Clip to the board so pieces spawning above it don't overlap the HUD.
+        // Clip to the inside of the panel: pieces spawning above the board stay off the HUD, halos at its edge stay whole.
         sb.End();
-        game.GraphicsDevice.ScissorRectangle = BoardRect;
+        var clip = BoardRect;
+        clip.Inflate(Layout.PanelMargin - Layout.PanelRimWidth, Layout.PanelMargin - Layout.PanelRimWidth);
+        game.GraphicsDevice.ScissorRectangle = clip;
         sb.Begin(rasterizerState: Scissor);
         var board = Session.Sim.Board;
         foreach (var layer in Enum.GetValues<Layer>()) // Bottom -> Main -> Cover
@@ -90,37 +89,33 @@ public class GameScreen(Match3Game game) : IScreen
             var center = new Vector2(Left + (c + offset.X + 0.5f) * CellSize, Top + (r + offset.Y + 0.5f) * CellSize);
             game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha);
         }
-        // Spec 19-21: destroyers fly as bright bars with a trail.
+        // Spec 19-21: destroyers fly as beams.
         foreach (var d in Session.Sim.Destroyers)
-        {
-            var dir = new Vector2(d.Dir.X, d.Dir.Y);
-            var head = new Vector2(Left + (d.Pos.X + 0.5f) * CellSize, Top + (d.Pos.Y + 0.5f) * CellSize);
-            float rot = MathF.Atan2(dir.Y, dir.X);
-            DrawBar(sb, head - dir * Layout.TrailLength / 2, Layout.TrailLength, Layout.DestroyerWidth, rot, Layout.Trail);
-            DrawBar(sb, head, Layout.DestroyerLength, Layout.DestroyerWidth, rot, Layout.Destroyer);
-        }
+            game.Sprites.DrawBeam(sb, new Vector2(Left + (d.Pos.X + 0.5f) * CellSize, Top + (d.Pos.Y + 0.5f) * CellSize), new Vector2(d.Dir.X, d.Dir.Y));
         // Spec 27: the 3x3 blast flashes and expands once BombDelay has passed.
         foreach (var (at, age) in _blasts)
         {
             float t = (age - Cfg.BombDelay) / Layout.BlastFlashTime;
-            if (t < 0) continue;
-            float side = CellSize * MathHelper.Lerp(1, 2 * Cfg.BombRadius + 1, MathF.Sqrt(t));
-            DrawBar(sb, new Vector2(Left + (at.Col + 0.5f) * CellSize, Top + (at.Row + 0.5f) * CellSize), side, side, 0, Layout.BlastFlash * (1 - t));
+            if (t >= 0) game.Sprites.DrawBlast(sb, new Vector2(Left + (at.Col + 0.5f) * CellSize, Top + (at.Row + 0.5f) * CellSize), CellSize * (2 * Cfg.BombRadius + 1), t);
         }
         sb.End();
         sb.Begin();
 
         // Spec 12-13: score and time left.
-        game.DrawTextCentered($"Score: {Session.Score}", Layout.HudFont, Layout.ScorePos, Layout.Text);
-        game.DrawTextCentered($"Time: {MathF.Ceiling(Session.TimeLeft)}", Layout.HudFont, Layout.TimePos, Layout.Text);
+        DrawStat("SCORE", Session.Score, Layout.ScorePos);
+        DrawStat("TIME", (int)MathF.Ceiling(Session.TimeLeft), Layout.TimePos);
         if (!Session.IsOver) return;
         sb.Draw(game.Pixel, new Rectangle(0, 0, Layout.WindowWidth, Layout.WindowHeight), Color.Black * Layout.OverlayAlpha);
+        game.Sprites.DrawDialog(sb);
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
         game.DrawButton(OkButton, "Ok");
     }
 
-    // A rotated filled rectangle centred on `center`.
-    private void DrawBar(SpriteBatch sb, Vector2 center, float length, float width, float rot, Color color) =>
-        sb.Draw(game.Pixel, center, null, color, rot, new Vector2(0.5f), new Vector2(length, width), SpriteEffects.None, 0);
+    // A small label with a big number under it.
+    private void DrawStat(string label, int value, Vector2 at)
+    {
+        game.DrawTextCentered(label, Layout.HudLabelFont, at, Layout.LabelText);
+        game.DrawTextCentered($"{value}", Layout.HudFont, at + new Vector2(0, Layout.HudValueDrop), Layout.Text);
+    }
 }
