@@ -1,6 +1,6 @@
 # New mechanics, bonuses and levels plan
 
-Status: approved by Levon 2026-12-20, with diagonal fall added. Being built. Branch: `extra`.
+Status: approved by Levon 2026-12-20, with diagonal fall added. All 12 steps done 2026-12-20, see Result; Levon reviews. Branch: `extra`.
 
 ## Decisions (Levon, 2026-12-20)
 
@@ -76,7 +76,7 @@ Starting values ("-" = 0 or none):
 - **Collect**: a cherry that stands still in the bottom row, not under ice, leaves the board. It counts and scores like a destroyed piece, with the multiplier of the chain it comes in, but does not make the chain longer.
 - **Turns**: all pieces of a type act together, on one clock. In a moves game a turn comes once the board is at rest after the move, so its whole cascade counts; quick moves made before that share one turn. Only pieces that stand still and are not iced take part. The clock stands still during a reshuffle, while paused and once the game is decided.
 - **Slime**: when its turn comes and no slime was hit since the last one, one random slime takes over a plain candy beside it.
-- **Chameleon**: at each turn all of them change to another random colour. They shine up in the last second before it; in a moves game they shine all the time, because every move changes them.
+- **Chameleon**: at each turn all of them change to another random colour. A match this makes is found on the next simulation step. They shine up in the last second before it; in a moves game they shine all the time, because every move changes them.
 - **Colour ball**: hit by a bonus instead of swapped, it takes a random colour.
 - **Butterfly**: flies to a random piece the goal still needs, else a random candy, and hits it once. If its target disappears on the way, it picks another.
 - **Paint**: gives its colour to the coloured pieces in the 3x3 around it.
@@ -114,11 +114,12 @@ cover:
 |---|---|
 | `PieceType` | New columns, loader by header |
 | `Board` | A multicell piece sits in all its cells and knows its top-left one. `Pieces` lists each piece once. |
-| `Simulation` | `Kill` becomes `Hit(cell, cause)`: layer, hp, then death and effect. New events `Damaged`, `Collected`, `Recolored`. |
+| `Simulation` | `Kill` becomes `Hit(cell, cause)`: layer, hp, then death and effect. New events, such as `Damaged`, `Collected`, `Recolored`, `Spread`, `Dropped`, `Painted`, `Zapped`. |
 | `Falling` | Blocked cells, diagonal slides, growing in place, spawn weights. Row by row instead of column by column, so a piece can change column, and a Wafer can rest on the highest thing under any of its cells. |
 | `Matcher` | Squares; candies held by a blocker match but do not swap; a colour ball swap counts as a move |
 | `Bonuses` | Colour, fly and paint effects; drops |
 | `Actors` (new) | Spread and recolor, by seconds or moves |
+| `LevelFiles` (new, Game) | Reads all levels, again after an edit of the table; keeps the last good version of one that breaks |
 | `Generator`, `Reshuffler` | Work around blockers and level layouts |
 | `Level` (new) | Reads a level file |
 | `GameSession` | Goals, time or moves, win or lose. It always counts both time and moves, so the switch works in the middle of a game. |
@@ -152,6 +153,37 @@ The debug window gets two tabs: **Play** (what is there now) and **Pieces**.
 | 12 | Mix level, goals tuned with a simulated player, README, CLAUDE.md | Levon reviews |
 
 The Wafer is the first to cut if the deadline (about 25 December) gets close.
+
+## Result
+
+1000 games per level and mode, with a simulated player who takes the best swap he sees and thinks 1 to 1.5 seconds before each. The goal was 65-80%, easier rather than harder with time, and at least 45 seconds.
+
+| Level | Goal | Time | Moves | Wins, time | Wins, moves |
+|---|---|---|---|---|---|
+| Classic | best score | 60 s | 30 | - | - |
+| Ice | ice 28 | 48 s | 36 | 78% | 70% |
+| Box | box 44 | 45 s | 29 | 81% | 69% |
+| Jelly | jelly 64 | 46 s | 31 | 80% | 71% |
+| Stone | stone 30 | 47 s | 34 | 80% | 73% |
+| Cherry | cherry 8 | 48 s | 39 | 80% | 77% |
+| Chameleon | chameleon 40 | 52 s | 34 | 74% | 76% |
+| Slime | slime all | 45 s | 36 | 84% | 73% |
+| Butterfly | butterfly 18 | 51 s | 37 | 74% | 70% |
+| Paint | paint 13, box 20 | 45 s | 27 | 76% | 72% |
+| Colour ball | color ball 12, box 24 | 49 s | 27 | 76% | 70% |
+| Cake | cake 6 | 46 s | 33 | 76% | 71% |
+| Wafer | wafer 11, box 28 | 45 s | 31 | 77% | 75% |
+| Mix | jelly 40, ice 12, cherry 3 | 49 s | 41 | 75% | 75% |
+
+Slime stays a little easy with time: it is at the shortest time already.
+
+Release build on Levon's PC: first frame after 1.2-1.3 s. A typical frame takes 0.9-1.4 ms and 99% stay under 3.5 ms, of 16.7 ms at 60 fps. A simulation step takes 0.02 ms, the worst one 1.9 ms, of 4.2 ms at 240 steps per second. The first use of some code or text in a run costs a single slow frame: up to 106 ms for the first frames of a game, 20-30 ms for a few later ones.
+
+Built differently than planned:
+
+- The Wafer was not cut.
+- Many levels have boxes beside their own piece, for a goal that takes the whole time.
+- `slime all` as a goal, and a level file with a mistake is left out of the menu instead of stopping the game.
 
 ## Not included
 

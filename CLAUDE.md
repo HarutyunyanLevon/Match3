@@ -5,13 +5,13 @@ Deadline: **7 days**. Any third-party library or framework is allowed **except U
 
 Status: `spec-version` complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
-On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refactor, board generation and animated reshuffle (`docs/plans/falling-refactor.md`); candy visuals, effects and sound (`docs/plans/candy-visuals.md`). All done.
+On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refactor, board generation and animated reshuffle (`docs/plans/falling-refactor.md`); candy visuals, effects and sound (`docs/plans/candy-visuals.md`); 14 levels with goals, Time / Moves, 12 new pieces and an editor for them (`docs/plans/mechanics.md`). All done; Levon reviews the last one.
 
 ## Environment
 
 - Windows 11, .NET SDKs installed: 9.0, 10.0.
 - Git repo, GitHub remote `origin` (HarutyunyanLevon/Match3). New work goes on `extra`.
-- Solution: `Match3.slnx` → `src/Match3.Core`, `src/Match3.Game` (MonoGame.Framework.DesktopGL 3.8.6.1, FontStashSharp.MonoGame 1.6.2, raw assets in `Assets/`), `tests/Match3.Tests` (xUnit).
+- Solution: `Match3.slnx` → `src/Match3.Core`, `src/Match3.Game` (MonoGame.Framework.DesktopGL 3.8.6.1, FontStashSharp.MonoGame 1.6.2, Myra 1.6.8 for the debug window, raw assets in `Assets/`), `tests/Match3.Tests` (xUnit).
 - Build/test: `dotnet build`, `dotnet test`. Run: `dotnet run --project src/Match3.Game`.
 
 ## Branch plan
@@ -74,7 +74,7 @@ Rule (changed 2026-12-20): extras may change the spec's behaviour on `extra`. Th
 - Points → 10 per destroyed element, bonus kills included, cascade multiplier.
 - Initial board → no ready matches, at least one move (`MinMoves` = 5 on `extra`); reshuffle when no moves.
 - Input during cascades → allowed for idle pieces; hard stop at 0 s.
-- L/T vs 4/5 lines → Bomb > Line.
+- L/T vs 4/5 lines → Bomb > Line (> Butterfly from a 2x2 square, `extra`, not in Classic).
 
 ## Decisions
 
@@ -85,10 +85,10 @@ Rule (changed 2026-12-20): extras may change the spec's behaviour on `extra`. Th
 - **Visuals** (2026-12-20): sugar candies on a dusk board, a little squishy when they fall, land or swap. All drawn in code and baked to textures once at startup; no image assets. `extra` adds particles, glow, combo text, timer bar and fades (`docs/plans/candy-visuals.md`).
 - **Tests**: xUnit tests for the logic layer (matching, gravity, bonus creation/triggering) from day1.
 - **Line direction**: perpendicular to the match (horizontal 4 → vertical Line, and vice versa).
-- **Board start**: no ready matches and at least one possible move (`extra`: at least `MinMoves`, planted). Reshuffle when no moves are left.
+- **Board start**: no ready matches and at least one possible move (`extra`: at least `MinMoves`, planted). On a level's layout: as many as fit, at least one. Reshuffle when no moves are left; if that cannot make one, the level ends with "No moves left".
 - **Input during cascades**: allowed (pieces that are idle can be swapped while others fall), hard stop at 0 s. Levon wants this "if it's easy": fallback is input lock + finish cascade, then Game Over.
 - **Scoring**: 10 points per destroyed element (bonus kills included), cascade multiplier x2, x3, ... up to x10 (`MaxMultiplier`, 2026-12-20).
-- **Bonus placement in cascades** (default, not grilled): no "moved last" element, so the bonus goes to the lowest-then-leftmost cell of the match; for L/T the intersection gets a Bomb. Priority: 5-line/intersection Bomb > 4-line Line.
+- **Bonus placement in cascades** (default, not grilled): no "moved last" element, so the bonus goes to the lowest-then-leftmost cell of the match; for L/T the intersection gets a Bomb. Priority: 5-line/intersection Bomb > 4-line Line > 2x2 Butterfly (`extra`). Only a matched cell whose candy died can hold it.
 - **Framework**: MonoGame.
 - **Engine model**: time-based simulation. Board ticks with a fixed timestep (`extra`: `StepsPerSecond` = 240, so slow motion stays smooth); every piece has a state (idle, swapping, falling, dying). Idle pieces stay swappable during cascades. Destroyer flight and the 250 ms Bomb delay are simulated time. Tests drive it by ticking.
 - **Solution layout**: `Match3.Core` (pure logic, no MonoGame reference) + `Match3.Game` (MonoGame) + `Match3.Tests` (xUnit).
@@ -96,18 +96,18 @@ Rule (changed 2026-12-20): extras may change the spec's behaviour on `extra`. Th
 - **Matching**: checked every tick among idle pieces only; a piece joins matches the moment it lands.
 - **Screens/UI**: small hand-rolled screen system (Menu, Game, Game Over overlay); UI library only on `extra`, C# only (no native ImGui): Myra, for the debug window.
 - **Randomness**: one seeded RNG injected into Core.
-- **Assets**: no MGCB content pipeline. The font (TTF), `config.json` and `pieces.csv` are copied to the output; text via FontStashSharp. No PNG or WAV: textures and sounds are made in code at startup. No music.
+- **Assets**: no MGCB content pipeline. The font (TTF), `config.json`, `pieces.csv` and `Levels/*.txt` are copied to the output; text via FontStashSharp. No PNG or WAV: textures and sounds are made in code at startup. No music.
 - **GitHub layout**: only two branches, no `main`: `spec-version` (default) is the spec-only game, `extra` is built on top. README explains branches and build/run.
-- **Config**: gameplay values (timer, scoring, timings, speeds, colour count) in `Assets/config.json` → `GameConfig` record with defaults, injected into Core; layout/visual values (window, cell size, HUD, colours) as named C# constants in Game. No magic numbers.
-- **Cell layers**: each cell has 3 layers: Bottom, Main, Cover. Layers are for drawing and click hit-testing: a click hits only the top-most non-empty layer, never passes through. Gameplay then asks that piece's behaviours (matchable, fallable, ...). Cross-layer rules (e.g. a cover locking the main piece) are deferred; day1 only fills Main.
-- **Piece types**: data-driven. `Assets/pieces.csv`, one row per type with behaviour flag columns (layer, hp, can_fall, can_swap, can_match, hit_by_match, ...) → `PieceType`. A piece = `{ Type, Color?, State, Offset, Hp, Progress }`. Stay abstract; no box-specific code yet.
+- **Config**: gameplay values (scoring, timings, speeds, colour count, drops) in `Assets/config.json` → `GameConfig` record with defaults, injected into Core; on `extra` time, moves, goals and what falls in are per level (`Assets/Levels` → `Level`); layout/visual values (window, cell size, HUD, colours) as named C# constants in Game. No magic numbers.
+- **Cell layers**: each cell has 3 layers: Bottom, Main, Cover. Layers are for drawing and click hit-testing: a click hits only the top-most non-empty layer, never passes through. Gameplay then asks that piece's behaviours. `spec-version` only fills Main. On `extra` a `can_block` cover holds its cell, a hit takes 1 hp from the top layer the cause can damage, and a Main piece that dies hits what is under it. A piece larger than one cell sits in all its cells.
+- **Piece types**: data-driven. `Assets/pieces.csv`, one row per type with behaviour columns → `PieceType` (columns: `docs/plans/mechanics.md`). A piece = `{ Type, Color?, State, Offset, Hp, Progress }`. Core asks the table, never a piece's name, except `gem` and what matches and drops create.
 - **Colours**: one `gem` type with a colour property; matchable coloured pieces match by colour regardless of type (so a Line matches gems of its colour). Bonuses carry a colour too.
 - **Animation**: Core exposes per-piece animation progress (0..1); the view applies easing (swap ease-in-out, dying pop then shrink+fade, accelerating fall). Values from config.
-- **Simulation structure**: `Simulation` runs the phases and owns events, chain and `Kill`; on `extra` the work is split into `Falling`, `Swaps`, `Bonuses` and `Reshuffler`. Per-tick event list (Matched, Destroyed, Landed, ...); score/sound read events.
+- **Simulation structure**: `Simulation` runs the phases and owns events, chain and `Kill`; on `extra` the work is split into `Falling`, `Swaps`, `Bonuses`, `Reshuffler` and `Actors`, damage goes through `Hit`, and `GameSession` owns goals, time or moves, won or lost. Per-tick event list (Matched, Destroyed, Landed, ...); score/sound read events.
 - **Working style**: plan doc first, Levon approves it, then one step at a time (fresh subagent each), commit per step, keep code minimal.
 - **Git flow** (changed 2026-12-19): `spec-version` → merged into `extra`. Never the other way.
-- **Falling, refactor, generation, reshuffle** (2026-12-19, plan `docs/plans/falling-refactor.md`; built): columns fall as stacks; bombs and destroyers hit the piece drawn in the cell; boards are built without retries with at least `MinMoves` moves; a reshuffle moves the same pieces, shows "No moves, reshuffling", and stops the timer (agreed exception to the 60 s rule, `extra` only). Falling and hit fixes go to `spec-version` first.
-- **New mechanics and levels** (2026-12-20, plan `docs/plans/mechanics.md`, approved, being built): 12 new pieces, diagonal fall, a level per mechanic with a goal, time or moves switch, behaviours in `pieces.csv` with an editor tab in the debug window.
+- **Falling, refactor, generation, reshuffle** (2026-12-19, plan `docs/plans/falling-refactor.md`; built): columns fall as stacks (later: row by row, with slides); bombs and destroyers hit the piece drawn in the cell; boards are built without retries with at least `MinMoves` moves; a reshuffle moves the same pieces, shows "No moves, reshuffling", and stops the timer (agreed exception to the 60 s rule, `extra` only). Falling and hit fixes go to `spec-version` first.
+- **New mechanics and levels** (2026-12-20, plan `docs/plans/mechanics.md`; built): 12 new pieces, diagonal fall, 2x2 squares and drops, 14 levels (Classic, one per piece, Mix) with goals, time or moves switch, behaviours in `pieces.csv` with an editor tab in the debug window. Goals are tuned so that a greedy simulated player wins about 65–80%.
 
 ## Working rules
 

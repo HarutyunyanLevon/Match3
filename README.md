@@ -1,6 +1,6 @@
 # Match3
 
-A 60-second Match-3 game in C# with MonoGame, made as a test task for Game Forest. Game logic lives in a pure C# library with xUnit tests; the MonoGame project only draws, plays sounds and reads input.
+A Match-3 game in C# with MonoGame, made as a test task for Game Forest. Game logic lives in a pure C# library with xUnit tests; the MonoGame project only draws, plays sounds and reads input.
 
 Sugar candies on a dusk-coloured board, all drawn in code: the textures are computed at startup, there are no image or sound files.
 
@@ -15,9 +15,13 @@ Sugar candies on a dusk-coloured board, all drawn in code: the textures are comp
 
 ## What `extra` adds
 
+<img src="docs/img/levels-menu.png" width="400" alt="The menu: 14 levels, the goal, the Time / Moves switch"> <img src="docs/img/levels-mix.png" width="400" alt="The Mix level: a colour ball fires beside the cake">
+
+- **14 levels**, all open from the start: Classic, one for each new piece, and Mix. See below.
+- **12 new pieces**, blockers of any size, diagonal falls around them, and three new bonuses.
 - **Effects**: sugar bursts, glowing beams with sparks, bombs that swell for their 250 ms and burst with a shockwave and a small shake. Lines glint and bomb cores pulse.
 - **Score and time**: floating points, a score that counts up, combo text from x2 to x10, a timer bar that turns red in the last 10 seconds.
-- **Menu**: drifting candies and a hopping title; fades between screens. The 60 seconds start after the fade.
+- **Menu**: level tiles, drifting candies and a hopping title; fades between screens. The time starts after the fade.
 - **Sound**: all effects are made in code at startup. **M** mutes, on every screen.
 - **Boards** start with at least 5 possible moves; with no moves left, the pieces visibly slide to new places.
 - **Debug window** (F1), see below.
@@ -33,25 +37,61 @@ dotnet run --project src/Match3.Game
 dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 ```
 
+## Levels and goals
+
+Pick a level, then **Time** or **Moves**, then Play. The line above the switch says what to do, for example "Clear 40 jellies, break 12 ice, collect 3 cherries · 49 seconds".
+
+- Reaching all goals wins. Running out of time or moves before that loses, and so does a board where not even a reshuffle can make a move.
+- **Classic** has no goal and none of the new pieces: 60 seconds (or 30 moves) for the best score, by the rules of the spec.
+- A move is a swap that stays; swapping back is free. After the last move its cascade still counts. At 0 seconds the game stops at once.
+- In all levels but Classic a 2x2 square of one colour matches too and makes a Butterfly, and a cascade that reaches x5 turns a candy into a new bonus.
+
+## Controls
+
+| Input | Does |
+|---|---|
+| Click | Selects a candy; a click on one beside it swaps the two |
+| M | Sound on / off |
+| F1 | Debug window, on the Game Screen |
+
+## The new pieces
+
+| Piece | What it does | What breaks it |
+|---|---|---|
+| Ice | Holds the candy under it | 2 hits: matches with that candy, bonuses |
+| Box | Stands still, sometimes leaves a new bonus | 2 hits: matches beside it, bonuses |
+| Jelly | Lies under the pieces | A piece destroyed on it |
+| Stone | Falls, but cannot be swapped or matched | Bonuses only |
+| Cherry | Collected when it reaches the bottom row | Nothing |
+| Chameleon | Changes colour every 3 seconds or every move | Matches, bonuses |
+| Slime | Takes over a candy beside it every 4 seconds or every move, unless slime was hit | Matches beside it, bonuses |
+| Butterfly | Flies to a piece the goal still needs and hits it | Matches, bonuses |
+| Paint | Gives its colour to the 3x3 around it | Matches, bonuses |
+| Colour ball | Swapped with a candy, destroys all of that colour; two of them clear the board | Bonuses, or its own swap |
+| Cake | 2x2, stands still, always leaves a new bonus | 8 hits: matches beside it, bonuses |
+| Wafer | 2x1, falls as one piece | 2 hits: matches beside it, bonuses |
+
 ## Layout
 
 - `src/Match3.Core` — pure logic, no MonoGame:
-  - `GameConfig` — every gameplay value (board size, colours, minimum moves on a new board, simulation steps per second, duration, points, multiplier cap, swap/death/fall timings, bonus run lengths, destroyer speed, bomb delay/radius, reshuffle text/slide times), loaded from `Assets/config.json`.
-  - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer, size, hp, what it can do, what hits it, its effect).
-  - `Board` — each cell has three layers (`Bottom`, `Main`, `Cover`); gameplay uses `Main`, a click hits `Board.Top(cell)`.
-  - `Simulation` — fixed-step phases (deaths, gravity, falls, swaps, reshuffle, matches); each tick fills `Events` (see `SimEvent.cs`). `Piece.Progress` drives swap/death/reshuffle animation. When no moves are left the same pieces slide to new cells (`Reshuffler`).
-  - `Falling`, `Swaps`, `Bonuses`, `Reshuffler` — the parts `Simulation` runs. A column falls as a stack: pieces never overlap. Destroyers and bombs hit the piece drawn in a cell.
+  - `GameConfig` — every gameplay value (board size, colours, minimum moves on a new board, simulation steps per second, time and moves of levels that do not say, points, multiplier cap, timings and speeds, bonus run lengths and radii, drops), loaded from `Assets/config.json`.
+  - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer, size, hp, what it can do, what hits it, its effect). The code asks these columns, not a piece's name.
+  - `Level` — reads a level file from `Assets/Levels`.
+  - `Board` — each cell has three layers: `Bottom` (jelly), `Main`, `Cover` (ice); a click hits only the top-most piece. A large piece is in all its cells.
+  - `Simulation` — fixed-step phases (deaths, bonuses, gravity, falls, swaps, reshuffle, matches, pieces that act), and the one way a piece is hit and destroyed; each tick fills `Events` (see `SimEvent.cs`). `Piece.Progress` drives swap/death/reshuffle animation. When no moves are left the same pieces slide to new cells (`Reshuffler`).
+  - `Falling`, `Swaps`, `Bonuses`, `Reshuffler`, `Actors` (slime, chameleon) — the parts `Simulation` runs. Pieces fall straight down first, then slide diagonally into gaps under blockers; where none can come, new ones grow. They never overlap. Destroyers and bombs hit the piece drawn in a cell.
   - `Generator` — new boards with planted moves, and the new arrangement for a reshuffle; no retries.
-  - `GameSession` — timer (stopped during a reshuffle), score (read from events), game over.
-- `src/Match3.Game` — MonoGame screens, input, easing. `BoardView.cs` draws the board and its effects, `Hud.cs` score, combo and time. `Shapes.cs` (candies), `Sprites.cs` (buttons, selection, beam, effects), `Backdrop.cs` (background, board) and `Sounds.cs` compute their textures and samples once at startup; `Squish.cs` deforms candies that fall, land or swap. `Layout.cs` holds every visual constant (window, cell size, fonts, colours). Font in `Assets/Fonts`.
-- `tests/Match3.Tests` — xUnit tests for Core, squish, effects and sounds (a test keeps `config.json` equal to `GameConfig` defaults).
+  - `GameSession` — time (stopped during a reshuffle) or moves, score and goals (read from events), won or lost.
+- `src/Match3.Game` — MonoGame screens, input, easing. `BoardView.cs` draws the board and its effects, `Hud.cs` score, combo, goals, time or moves. `Shapes.cs` (candies), `Blocks.cs` (the other pieces), `Sprites.cs` (buttons, selection, beam, effects), `Backdrop.cs` (background, board) and `Sounds.cs` compute their textures and samples once at startup; `Squish.cs` deforms candies that fall, land or swap. `Layout.cs` holds every visual constant (window, cell size, fonts, colours). Font in `Assets/Fonts`.
+- `tests/Match3.Tests` — xUnit tests for Core, levels, menu layout, squish, effects and sounds (a test keeps `config.json` equal to `GameConfig` defaults).
 
 ## Debug window (`extra` only)
 
-Press **F1** on the Game Screen. Until then the game plays by the rules of `spec-version`; what differs is the look and sound, how boards are generated and the animated reshuffle.
+Press **F1** on the Game Screen. It has two tabs, **Play** and **Pieces**.
 
 - **Seed / Generate** — new game from the typed seed; an empty field picks a random one. The same seed gives the same starting board.
 - **Pause** (Space) — stops the timer and the whole simulation. `.` runs one step while paused.
+- **Time / Moves** — switches the limit of the running game and the next ones.
 - **Speed** — keys 1–4: 1x, 1/2, 1/3, 1/4; 5–8: 5/4, 6/4, 7/4, 2x. The timer is scaled too.
 - **E** ends the game. The **Shortcuts** button lists all keys; they are ignored while typing a seed.
 - **Destroy everything** — kills every piece like a real hit: bonuses fire, points count.
@@ -66,27 +106,62 @@ Code: `DebugWindow.cs` and `PiecesTab.cs` (Myra UI), `PieceTable.cs` (undo, save
 ## Tweaking
 
 - `src/Match3.Game/Assets/config.json` — edit values, missing keys keep their defaults. If you change a default in `GameConfig`, change the json too.
-- `src/Match3.Game/Assets/pieces.csv` — one row per piece type, columns explained in `docs/plans/mechanics.md` (flags are `1`/`0`). A wrong value stops the start with a message naming the row and column.
+- `src/Match3.Game/Assets/pieces.csv` — one row per piece type, flags are `1`/`0`. Edit it in the Pieces tab or as text. Columns: `symbol` (its letter in level files), `layer`, `width`, `height`, `hp`, `can_...` (fall, swap, match, block), `has_color`, `hit_by_...` (a match on it, a match near it, a bonus, the piece above it), `effect` and `fires_on_swap`, `act` with `act_seconds` and `act_moves`, `collect`, `drop_chance`. More in `docs/plans/mechanics.md`. A wrong value stops the start with a message naming the row and column.
+- `src/Match3.Game/Assets/Levels/*.txt` — one level per file, in the menu by file name. A new file is a new level; 15 fit.
+
+```
+name: Frozen jelly
+shows: ice, jelly
+goal: ice 2, jelly 8
+time: 60
+moves: 25
+spawn: gem 20, cherry 1
+bottom:
+........
+........
+........
+........
+........
+........
+........
+JJJJJJJJ
+cover:
+...II...
+........
+........
+........
+........
+........
+........
+........
+```
+
+- `shows` is what the menu tile shows, `spawn` what falls in from the top, with weights.
+- `goal: slime all` means until none is left; no goal means best score. `squares: 0` turns off 2x2 squares and new bonuses.
+- The grids are `bottom`, `main` and `cover`, with the symbols of `pieces.csv`. In `main` a `.` is a random candy, in the others nothing. A large piece writes its letter in every cell.
+- A file with a mistake is left out of the menu, and the debug console says why.
 
 ## Bonuses
 
-- Chosen in `Bonuses.For`: exactly 4 in a row → **Line** perpendicular to the run; 5+ in a row, or a horizontal and vertical run crossing (L/T) → **Bomb** (Bomb wins). Same colour as the run. It lands on the cell a player swap moved a piece into; in cascades on the crossing, else the lowest-then-leftmost cell.
+- Chosen in `Bonuses.For`: a 2x2 square → **Butterfly** (not in Classic); exactly 4 in a row → **Line** perpendicular to the run; 5+ in a row, or a horizontal and vertical run crossing (L/T) → **Bomb**. The bigger one wins: Bomb, Line, Butterfly. Same colour as the run. It lands on the cell a player swap moved a piece into; in cascades on the crossing, else the lowest-then-leftmost cell.
 - Fired when destroyed (match, Destroyer or blast). A Line sends two Destroyers to the board edges, killing every cell they pass; a Bomb kills the 3x3 around it after 250 ms. Bonuses hit this way fire too.
 - Look: a Line is a candy with white stripes in its direction, a Bomb is a cracked sugar shell around a hot core; both have a halo. Destroyers are beams with a trail; a blast is a growing ring of light with sugar shards.
 
 ## Spec checklist (items 1–28)
 
+The Classic level keeps these rules.
+
 | # | Requirement | Where |
 |---|-------------|-------|
-| 1 | Main Menu with Play | `MenuScreen.cs`, `Match3Game.cs` |
+| 1 | Main Menu with Play (and, on `extra`, level tiles and the Time / Moves switch) | `MenuScreen.cs`, `Match3Game.cs` |
 | 2 | Play opens Game Screen | `MenuScreen.cs` |
-| 3–4 | 8x8 board, one element per cell | `GameConfig.cs`, `Board.cs`, `Simulation.cs` (gravity/refill) |
+| 3–4 | 8x8 board, one element per cell | `GameConfig.cs`, `Board.cs`, `Falling.cs` (gravity/refill) |
 | 5 | Five coloured shapes | `PieceColor.cs`, `Shapes.cs` |
 | 6 | Random placement (no ready matches, at least `MinMoves` moves) | `Generator.cs`, `GeneratorTests` |
-| 7 | 3+ in a row disappear, fall, refill from above | `Matcher.cs`, `Simulation.cs`, `MatcherTests`, `SimulationTests` |
+| 7 | 3+ in a row disappear, fall, refill from above | `Matcher.cs`, `Simulation.cs`, `Falling.cs`, `MatcherTests`, `SimulationTests` |
 | 8–9 | Click selects; the selected piece bounces in a bright outline | `GameScreen.cs`, `BoardView.cs` |
-| 10 | Adjacent swap, non-adjacent resets, no match swaps back | `GameScreen.cs`, `Simulation.TrySwap`, `SimulationTests` |
-| 11 | All movement animated | `Simulation.cs` (offsets), `BoardView.cs` |
+| 10 | Adjacent swap, non-adjacent resets, no match swaps back | `GameScreen.cs`, `Swaps.cs`, `SimulationTests` |
+| 11 | All movement animated | `Swaps.cs`, `Falling.cs`, `Reshuffler.cs` (offsets), `BoardView.cs` |
 | 12 | Score per destroyed element, shown | `GameSession.cs` (from `Killed` events), `Hud.cs`, `GameSessionTests` |
 | 13 | 60 s timer, shown, hard stop | `GameSession.cs`, `Hud.cs`, `GameSessionTests` |
 | 14 | Game Over with Ok → Main Menu | `GameScreen.cs`, `CandyButton.cs` |
