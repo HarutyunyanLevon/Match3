@@ -31,6 +31,7 @@ public class GameScreen(Match3Game game) : IScreen
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
         {
+            _sel = null; // the frozen board must not keep a bouncing candy
             if (game.ButtonClicked(OkButton)) game.Screen = new MenuScreen(game);
             return;
         }
