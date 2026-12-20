@@ -198,6 +198,15 @@ public class SimulationTests
     }
 
     [Fact]
+    public void MultiplierStopsAtTheCap()
+    {
+        var cfg = Cfg with { MaxMultiplier = 1 };
+        var s = new GameSession(cfg, new Simulation(TestBoards.Full("", "", "", "", "G", "R", "R", "RGG"), new Random(1), cfg, TestBoards.Types));
+        for (int i = 0; i < 1000 && s.Score <= 30; i++) s.Tick(0.01f);
+        Assert.Equal(30 + 3 * 10, s.Score); // the second pass would be x2
+    }
+
+    [Fact]
     public void SecondCascadePassScoresDouble()
     {
         var s = Session(TestBoards.Full("", "", "", "", "G", "R", "R", "RGG"));

@@ -13,7 +13,7 @@ public class Simulation
     readonly Swaps _swaps;
     readonly Bonuses _bonuses;
     readonly Reshuffler _reshuffler;
-    int _chain; // match passes since the board was last fully idle
+    int _chain; // match passes since the board was last fully idle, at most MaxMultiplier
     bool _destroyAll, _reshuffle; // requests
     bool _rested; // still since the last search for a possible move
 
@@ -83,7 +83,7 @@ public class Simulation
         var groups = Matcher.Groups(Matcher.FindRuns(Board));
         if (groups.Count > 0)
         {
-            _chain++;
+            _chain = Math.Min(_chain + 1, _cfg.MaxMultiplier);
             _rested = false;
             var matched = new List<(PieceColor?, List<Cell>)>();
             foreach (var group in groups)
