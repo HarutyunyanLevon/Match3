@@ -5,8 +5,8 @@ public record Matched(List<(PieceColor? Color, List<Cell> Cells)> Groups, int Ch
 public record Destroyed(Cell Cell) : SimEvent;
 public record Landed(Cell Cell) : SimEvent;
 public record Created(Cell Cell, PieceType Type) : SimEvent;
-public record Killed(Cell Cell, int Chain) : SimEvent; // a piece started dying (match, destroyer or blast) drawn in Cell; scores
-public record Fired(Cell Cell, Effect Effect) : SimEvent;
+public record Killed(Cell Cell, PieceColor? Color, int Chain) : SimEvent; // a piece started dying (match, destroyer or blast) drawn in Cell; scores
+public record Fired(Cell Cell, Effect Effect, PieceColor? Color) : SimEvent;
 public record Exploded(Cell Cell) : SimEvent; // a bomb's blast hit, BombDelay after it fired
 public record Swapped(Cell A, Cell B) : SimEvent; // a swap finished and stays
 public record SwappedBack(Cell A, Cell B) : SimEvent; // the return slide of a failed swap finished

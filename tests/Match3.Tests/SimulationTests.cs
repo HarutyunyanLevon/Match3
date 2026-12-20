@@ -409,7 +409,7 @@ public class SimulationTests
         var line = Enumerable.Range(0, TestBoards.Size).Select(i => vertical ? b[i, 0]! : b[0, i]!).ToList();
         var s = Sim(b);
         s.Tick(0.01f);
-        Assert.Contains(s.Events, e => e is Fired(var at, _) && at == new Cell(0, 0));
+        Assert.Contains(s.Events, e => e is Fired(var at, _, _) && at == new Cell(0, 0));
         Assert.Equal(PieceState.Idle, line[^1].State); // destroyers have not reached the edge yet
         Assert.Equal(2, s.Destroyers.Count);
         Run(s, 1f);
@@ -424,7 +424,7 @@ public class SimulationTests
         Piece below = b[1, 5]!;
         var s = Sim(b);
         bool fired = false;
-        for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(var at, Effect.Bomb) && at == new Cell(0, 5)); }
+        for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(var at, Effect.Bomb, _) && at == new Cell(0, 5)); }
         Assert.True(fired);
         Assert.False(TestBoards.Contains(b, below));
     }
@@ -455,7 +455,7 @@ public class SimulationTests
         {
             s.Tick(0.01f);
             now += 0.01f;
-            if (s.Events.Contains(new Fired(new(3, 1), Effect.Bomb))) fired = now;
+            if (s.Events.Contains(new Fired(new(3, 1), Effect.Bomb, PieceColor.Red))) fired = now;
             foreach (var e in s.Events.OfType<Exploded>()) exploded.Add((e.Cell, now));
             Assert.Equal(exploded.Count > 0, near.State == PieceState.Dying || !TestBoards.Contains(b, near));
         }
@@ -471,7 +471,7 @@ public class SimulationTests
         Piece bottom = b[7, 1]!;
         var s = Sim(b);
         bool fired = false;
-        for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(_, Effect.LineV)); }
+        for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(_, Effect.LineV, _)); }
         Assert.True(fired);
         Assert.False(TestBoards.Contains(b, bottom));
     }
@@ -541,7 +541,7 @@ public class SimulationTests
         var s = FireAtColumn3(b);
         Assert.Equal(PieceState.Dying, drawn.State);
         Assert.Equal(-2, drawn.Offset.Y, 0.01f); // no jump
-        Assert.Contains(s.Events, e => e is Killed(var at, _) && at == new Cell(5, 3));
+        Assert.Contains(s.Events, e => e is Killed(var at, _, _) && at == new Cell(5, 3));
         Assert.NotEqual(PieceState.Dying, assigned.State);
     }
 
@@ -555,7 +555,7 @@ public class SimulationTests
         Piece inBlast = b[6, 4]!, below = b[7, 4]!;
         var s = FireAtColumn3(b);
         var from = new Cell(5, 3);
-        Assert.Contains(s.Events, e => e is Fired(var at, _) && at == from);
+        Assert.Contains(s.Events, e => e is Fired(var at, _, _) && at == from);
         if (bonus == "line_v")
         {
             Assert.Equal(2, s.Destroyers.Count(d => d.From == from && d.Dir.X == 0));
@@ -773,7 +773,8 @@ public class SimulationTests
         s.Tick(0.01f);
         Assert.Equal(64, CountKilled(s));
         Assert.All(s.Events.OfType<Killed>(), k => Assert.Equal(1, k.Chain));
-        Assert.Equal([new Fired(new(3, 3), Effect.Bomb), new Fired(new(6, 6), Effect.LineH)], s.Events.OfType<Fired>());
+        Assert.All(s.Events.OfType<Killed>(), k => Assert.Equal(b[k.Cell]!.Color, k.Color));
+        Assert.Equal([new Fired(new(3, 3), Effect.Bomb, PieceColor.Red), new Fired(new(6, 6), Effect.LineH, PieceColor.Blue)], s.Events.OfType<Fired>());
         Assert.Equal(2, s.Destroyers.Count);
         AssertAllDyingThenRefills(s);
     }
@@ -894,7 +895,7 @@ public class SimulationTests
         var s = Sim(b);
         Assert.True(s.Place(new(0, 2), TestBoards.Bomb, PieceColor.Red));
         s.Tick(0.01f);
-        Assert.Contains(new Fired(new(0, 2), Effect.Bomb), s.Events);
+        Assert.Contains(new Fired(new(0, 2), Effect.Bomb, PieceColor.Red), s.Events);
         Run(s, Cfg.BombDelay + 0.01f);
         Assert.Equal(PieceState.Dying, near.State);
     }

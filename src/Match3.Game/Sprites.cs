@@ -12,22 +12,32 @@ public class Sprites(GraphicsDevice gd)
     private readonly Texture2D _button = Boxed(gd, Layout.CenterButton.Size, Button);
     private readonly Texture2D _dialog = Boxed(gd, Layout.Dialog.Size, (p, half) => Backdrop.Panel(Vector4.Zero, p, half));
     private readonly Texture2D _selection = Boxed(gd, new(Layout.CellSize), Selection);
-    private readonly Texture2D _beam = Texture(gd, Layout.TrailLength + 2 * Layout.BeamReach, 2 * Layout.BeamReach, Beam);
-    private readonly Texture2D _blast = Texture(gd, Layout.BlastTextureSize, Layout.BlastTextureSize, p => Blast(p.Length() / (Layout.BlastTextureSize / 2f)));
+    private readonly Texture2D _streak = Texture(gd, Layout.StreakLength, Layout.GlowTextureSize, Streak);
+    // Glow, ring and grain are square; glow and ring are additive (alpha 0).
+    public Texture2D Glow { get; } = Texture(gd, Layout.GlowTextureSize, Layout.GlowTextureSize, p => Light(Vector3.One, Falloff(p.Length() / (Layout.GlowTextureSize / 2f))));
+    public Texture2D Ring { get; } = Texture(gd, Layout.RingTextureSize, Layout.RingTextureSize, p => ShockRing(p.Length() / (Layout.RingTextureSize / 2f)));
+    public Texture2D Grain { get; } = Texture(gd, Layout.GrainTextureSize, Layout.GrainTextureSize, p => SugarGrain(p / (Layout.GrainTextureSize / 2f)));
 
     public void DrawButton(SpriteBatch sb, Rectangle r, bool hover) => DrawBoxed(sb, _button, r, hover ? Color.White : Layout.ButtonIdle);
     public void DrawDialog(SpriteBatch sb) => DrawBoxed(sb, _dialog, Layout.Dialog, Color.White);
     public void DrawSelection(SpriteBatch sb, Rectangle cell) => DrawBoxed(sb, _selection, cell, Color.White);
 
-    // Spec 21: a bright head with a tapered trail behind it.
-    public void DrawBeam(SpriteBatch sb, Vector2 head, Vector2 dir) =>
-        sb.Draw(_beam, head, null, Color.White, Atan2(dir.Y, dir.X), new Vector2(_beam.Width - Layout.BeamReach, Layout.BeamReach), 1, SpriteEffects.None, 0);
+    // Textures are premultiplied, so alpha 0 adds light inside the normal blend state.
+    public static Color Additive(Color color, float strength) => (color * strength) with { A = 0 };
 
-    // Spec 27: t = 0..1 over the flash; its ring grows from one cell to `span`, the width of the blast, in pixels.
-    public void DrawBlast(SpriteBatch sb, Vector2 center, float span, float t)
+    // size = width in pixels on screen.
+    public static void DrawCentered(SpriteBatch sb, Texture2D tex, Vector2 center, float size, Color color, float angle = 0) =>
+        sb.Draw(tex, center, null, color, angle, new Vector2(tex.Width / 2f), size / tex.Width, SpriteEffects.None, 0);
+
+    // Spec 21: a white-hot head with a glowing trail back to the tail.
+    public void DrawBeam(SpriteBatch sb, Vector2 tail, Vector2 head, Color color)
     {
-        float ring = MathHelper.Lerp(Layout.CellSize, span, Sqrt(t));
-        sb.Draw(_blast, center, null, Color.White * (1 - t * t), 0, new Vector2(_blast.Width / 2f), ring / Layout.BlastRing / _blast.Width, SpriteEffects.None, 0);
+        var way = head - tail;
+        foreach (var (tint, trail, round) in new[] { (Additive(color, 1), Layout.BeamWidth, Layout.BeamHead), (Additive(Color.White, 1), Layout.BeamCoreWidth, Layout.BeamCoreHead) })
+        {
+            sb.Draw(_streak, head, null, tint, Atan2(way.Y, way.X), new Vector2(_streak.Width, _streak.Height / 2f), new Vector2(way.Length() / _streak.Width, trail / _streak.Height), SpriteEffects.None, 0);
+            DrawCentered(sb, Glow, head, round, tint);
+        }
     }
 
     private static Texture2D Boxed(GraphicsDevice gd, Point size, Func<Vector2, Vector2, Vector4> sample) =>
@@ -62,23 +72,32 @@ public class Sprites(GraphicsDevice gd)
         return Over(c, Vector3.One, Inside(Abs(d) - width / 2));
     }
 
-    // Flies to the right; the head is BeamReach from the right edge.
-    private static Vector4 Beam(Vector2 p)
+    private static Vector4 Light(Vector3 color, float strength) => new(color * strength, 0);
+
+    // 1 in the middle, 0 at r = 1.
+    private static float Falloff(float r) => r < 1 ? Pow(1 - r * r, 3) : 0;
+
+    // Flies to the right: thin and dark at the left end, widest near the right end, where it fades into the head.
+    private static Vector4 Streak(Vector2 p)
     {
-        const float tail = 4, head = 16, fade = 0.8f, solid = 1.4f;
-        float x = p.X - Layout.TrailLength / 2f; // 0 at the head
-        float along = Math.Clamp(1 + x / Layout.TrailLength, 0, 1), width = MathHelper.Lerp(tail, head, along);
-        float v = Exp(-(p.Y * p.Y + Max(x, 0) * Max(x, 0)) / (width * width)) * Pow(along, fade);
-        var glow = Vector3.Lerp(Layout.BeamEdge.ToVector3(), Layout.BeamGlow.ToVector3(), Smooth(0, 0.5f, v));
-        return Over(Vector4.Zero, Vector3.Lerp(glow, Vector3.One, Smooth(0.4f, 0.8f, v)), Min(1, v * solid));
+        const float tail = 0.3f, end = 0.75f;
+        float along = p.X / Layout.StreakLength + 0.5f;
+        return Light(Vector3.One, along * (1 - Smooth(end, 1, along)) * Falloff(Abs(p.Y) / (Layout.GlowTextureSize / 2f * MathHelper.Lerp(tail, 1, along))));
     }
 
     // r = 0 in the middle, 1 at the texture's edge.
-    private static Vector4 Blast(float r)
+    private static Vector4 ShockRing(float r)
     {
-        const float ringWidth = 0.09f, coreWidth = 0.35f, fill = 0.3f, white = 0.8f;
-        float ring = Exp(-Pow((r - Layout.BlastRing) / ringWidth, 2)), core = Exp(-r * r / (coreWidth * coreWidth));
-        float strength = Max(Max(ring, core), fill * (1 - Smooth(Layout.BlastRing - ringWidth, Layout.BlastRing, r)));
-        return Over(Vector4.Zero, Vector3.Lerp(Layout.Ember.ToVector3(), Layout.Core.ToVector3(), Smooth(fill, white, strength)), strength);
+        const float line = 0.04f, glow = 0.13f, glowAlpha = 0.9f;
+        float d = (r - Layout.RingRadius) * (r - Layout.RingRadius), edge = 1 - Smooth(0.9f, 1, r);
+        return Light(Layout.Core.ToVector3(), Exp(-d / (line * line))) + Light(Layout.Ember.ToVector3(), edge * glowAlpha * Exp(-d / (glow * glow)));
+    }
+
+    // A small crystal, lit from the top, in a soft glow; p = -1..1.
+    private static Vector4 SugarGrain(Vector2 p)
+    {
+        const float half = 0.45f, radius = 0.2f, glow = 0.5f, dark = 0.82f, soft = 0.08f;
+        float body = 1 - Smooth(-soft, soft, RoundedBox(p, new Vector2(half), radius));
+        return Over(Light(Vector3.One, glow * Falloff(p.Length())), Vector3.One * MathHelper.Lerp(1, dark, Smooth(-half, half, p.X + p.Y)), body);
     }
 }

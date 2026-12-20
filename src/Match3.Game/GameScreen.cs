@@ -31,6 +31,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
         {
+            View.StepEffects(simTime); // the board is frozen, its last effects still finish
             if (game.ButtonClicked(OkButton))
             {
                 game.Debug.Close();
@@ -65,7 +66,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             {
                 Session.Tick(dt);
                 game.Log.Read(Session);
-                if (!Session.IsOver) View.Step(dt);
+                View.Step(dt);
             }
         }
         catch (Exception e) when (game.Debug.IsOpen)

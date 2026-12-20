@@ -1,77 +1,215 @@
 using Match3.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Effect = Match3.Core.Effect;
 
 namespace Match3.Game;
 
-// Where the board is on screen and how it looks: cells, selection, pieces, destroyers and blast flashes.
+// Where the board is on screen and how it looks: cells, selection, pieces and effects.
 public class BoardView(Match3Game game, Simulation sim)
 {
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
     private const int CellSize = Layout.CellSize;
-    private readonly List<(Cell At, float Age)> _blasts = []; // bomb flashes, spec 27
+    private const float PieceSize = CellSize - 2 * Layout.PiecePadding;
+
+    // A light that fades out, growing from the first to the second size.
+    private record struct Flash(Texture2D Texture, Vector2 At, Color Color, float From, float To, float Life, float Age = 0);
+    private record struct Beam(Vector2 From, Vector2 Dir, Color Color, float Length = 0); // pixels
+    private record struct Swell(Cell At, float Shift, PieceColor? Color, float Age = 0); // a fired bomb; Shift = rows from At to where it was hit
+
+    private readonly List<Flash> _under = [], _over = []; // the pieces
+    private readonly List<Beam> _beams = [];
+    private readonly List<Swell> _swells = [];
+    private readonly Particles _particles = new();
+    private readonly Random _rng = new(Layout.EffectSeed);
     private readonly Squish _squish = new(GameScreen.Cfg.FallMaxSpeed);
+    private float _time, _shakeAge = Layout.ShakeTime;
     private int N => sim.Board.Size;
     private Rectangle BoardRect => Layout.BoardRect(N);
     private int Left => BoardRect.X;
     private int Top => BoardRect.Y;
 
     public Cell? CellAt(Point p) => BoardRect.Contains(p) ? new Cell((p.Y - Top) / CellSize, (p.X - Left) / CellSize) : null;
+    private Vector2 Center(float row, float col) => new(Left + (col + 0.5f) * CellSize, Top + (row + 0.5f) * CellSize);
 
-    // Call after each simulation step: squish and flashes run in game time, flashes start from that step's events.
+    // Call after each simulation step: everything runs in game time, effects start from that step's events.
     public void Step(float dt)
     {
+        _time += dt;
         _squish.Step(sim, dt);
-        for (int i = _blasts.Count - 1; i >= 0; i--)
-            if ((_blasts[i] = (_blasts[i].At, _blasts[i].Age + dt)).Age > Layout.BlastFlashTime) _blasts.RemoveAt(i);
+        for (int i = 0; i < _swells.Count; i++) _swells[i] = _swells[i] with { Age = _swells[i].Age + dt };
+        StepEffects(dt);
         foreach (var e in sim.Events)
-            if (e is Exploded x) _blasts.Add((x.Cell, 0));
+            switch (e)
+            {
+                case Killed { Cell.Row: >= 0 } k: Pop(Center(k.Cell.Row, k.Cell.Col), Layout.ColorOf(k.Color)); break; // not above the board
+                case Fired { Effect: Effect.Bomb } f: _swells.Add(new(f.Cell, ShiftOf(f.Cell), f.Color)); break;
+                case Fired f: Shoot(Center(f.Cell.Row, f.Cell.Col), f.Effect == Effect.LineH ? Vector2.UnitX : Vector2.UnitY, Layout.ColorOf(f.Color)); break;
+                case Exploded x: Explode(x.Cell); break;
+            }
+    }
+
+    // What does not depend on the board; also finishes after Game Over, when the simulation stands still.
+    public void StepEffects(float dt)
+    {
+        _shakeAge += dt;
+        _particles.Step(dt);
+        Fade(_under, dt);
+        Fade(_over, dt);
+        // Spec 19-21: beams fly at the destroyers' speed, and on past the edge until their trail has left the board too.
+        for (int i = _beams.Count - 1; i >= 0; i--)
+        {
+            var b = _beams[i];
+            bool inside = BoardRect.Contains(b.From + b.Dir * b.Length);
+            b.Length += GameScreen.Cfg.DestroyerSpeed * CellSize * dt;
+            var head = b.From + b.Dir * b.Length;
+            if (BoardRect.Contains(head))
+            {
+                if (_rng.NextSingle() < Layout.SparkRate * dt)
+                    _particles.Burst(head, 1, Layout.SparkSpeed, Sprites.Additive(b.Color, 1), Sprites.Additive(Color.Lerp(b.Color, Color.White, 0.6f), 1));
+            }
+            else if (inside) Flare(head, b.Color);
+            _beams[i] = b;
+            if (b.Length > N * CellSize + Layout.TrailLength) _beams.RemoveAt(i);
+        }
+    }
+
+    private static void Fade(List<Flash> flashes, float dt)
+    {
+        for (int i = flashes.Count - 1; i >= 0; i--)
+            if ((flashes[i] = flashes[i] with { Age = flashes[i].Age + dt }).Age >= flashes[i].Life) flashes.RemoveAt(i);
+    }
+
+    private void Pop(Vector2 at, Color color)
+    {
+        _under.Add(new(game.Sprites.Glow, at, Sprites.Additive(color, Layout.MatchFlashAlpha), Layout.MatchFlashSize / 2, Layout.MatchFlashSize, Layout.MatchFlashTime));
+        _particles.Burst(at, Layout.BurstCount, Layout.BurstSpeed, color, color, Color.Lerp(color, Color.White, 0.45f), Color.White);
+    }
+
+    private void Shoot(Vector2 at, Vector2 dir, Color color)
+    {
+        _beams.Add(new(at, dir, color));
+        _beams.Add(new(at, -dir, color));
+        Flare(at, color);
+    }
+
+    private void Flare(Vector2 at, Color color)
+    {
+        _over.Add(new(game.Sprites.Glow, at, Sprites.Additive(color, 1), Layout.BeamFlashSize / 2, Layout.BeamFlashSize, Layout.BeamFlashTime));
+        _over.Add(new(game.Sprites.Glow, at, Sprites.Additive(Color.White, 1), Layout.BeamFlashSize / 2, Layout.BeamFlashSize / 4, Layout.BeamFlashTime));
+    }
+
+    // Spec 27: the ring grows from one cell to the edge of the blast.
+    private void Explode(Cell cell)
+    {
+        _swells.Remove(_swells.Find(s => s.At == cell));
+        _shakeAge = 0;
+        var at = Center(cell.Row, cell.Col);
+        const float ring = 1 / Layout.RingRadius;
+        _over.Add(new(game.Sprites.Glow, at, Sprites.Additive(Layout.BlastGlow, 1), Layout.BlastFlashSize / 2, Layout.BlastFlashSize, Layout.BlastFlashTime));
+        _over.Add(new(game.Sprites.Glow, at, Sprites.Additive(Layout.Core, 1), Layout.BlastCoreSize, Layout.BlastCoreSize / 2, Layout.BlastCoreTime));
+        _over.Add(new(game.Sprites.Ring, at, Color.White, CellSize * ring, CellSize * (2 * GameScreen.Cfg.BombRadius + 1) * ring, Layout.BlastTime));
+        _particles.Burst(at, Layout.BlastCount, Layout.BlastSpeed, Layout.BlastColors);
+    }
+
+    // A falling bomb is hit between two cells: how many rows below (or above) the cell it is drawn.
+    private float ShiftOf(Cell at) => Enumerable.Range(0, N)
+        .Where(r => sim.Board[r, at.Col] is { State: PieceState.Dying, Type.Effect: Effect.Bomb })
+        .Select(r => r + sim.Board[r, at.Col]!.Offset.Y - at.Row)
+        .FirstOrDefault(shift => MathF.Abs(shift) <= 0.5f);
+
+    // Offset `age` seconds after the last blast: never longer than ShakeSize.
+    public static Vector2 Shake(float age)
+    {
+        if (age >= Layout.ShakeTime) return Vector2.Zero;
+        var (sin, cos) = MathF.SinCos(age * Layout.ShakeTurn);
+        return new Vector2(cos, sin) * (Layout.ShakeSize * (1 - age / Layout.ShakeTime) * MathF.Sin(age * Layout.ShakeSpeed));
     }
 
     // time = seconds the screen is open, for the pulse of the selected piece.
     public void Draw(SpriteBatch sb, Cell? selected, float time)
     {
         sb.Draw(game.BoardBackdrop, Vector2.Zero, Color.White);
+        sb.End();
+        // The board shakes as a whole over the still backdrop, with enough of it around to cover the panel's still rim.
+        var shake = Shake(_shakeAge);
+        var shaken = Matrix.CreateTranslation(shake.X, shake.Y, 0);
+        sb.Begin(transformMatrix: shaken);
+        var panel = BoardRect;
+        panel.Inflate(Layout.ShakeMargin, Layout.ShakeMargin);
+        sb.Draw(game.BoardBackdrop, panel, panel, Color.White);
         if (selected is { } s)
             game.Sprites.DrawSelection(sb, new Rectangle(Left + s.Col * CellSize, Top + s.Row * CellSize, CellSize, CellSize));
+        sb.End();
 
         // Clip to the inside of the panel: pieces spawning above the board stay off the HUD, halos at its edge stay whole.
-        sb.End();
         var clip = BoardRect;
         clip.Inflate(Layout.PanelMargin - Layout.PanelRimWidth, Layout.PanelMargin - Layout.PanelRimWidth);
+        clip.Offset(shake);
         game.GraphicsDevice.ScissorRectangle = clip;
-        sb.Begin(rasterizerState: Scissor);
-        var board = sim.Board;
+        sb.Begin(rasterizerState: Scissor, transformMatrix: shaken);
+        DrawFlashes(sb, _under);
         foreach (var layer in Enum.GetValues<Layer>()) // Bottom -> Main -> Cover
         for (int r = 0; r < N; r++)
         for (int c = 0; c < N; c++)
-        {
-            if (board[r, c, layer] is not { } p) continue;
-            var offset = p.Offset;
-            float size = CellSize - 2 * Layout.PiecePadding, alpha = 1, t = p.Progress;
-            // Core moves swaps and reshuffles linearly; redraw them with ease-in-out (smoothstep) on the same remaining path.
-            if (p.State is PieceState.Swapping or PieceState.Shuffling && t < 1) offset *= (1 - t * t * (3 - 2 * t)) / (1 - t);
-            if (p.State == PieceState.Dying)
-            {
-                const float pop = Layout.DeathPopPart;
-                if (t < pop) size *= MathHelper.Lerp(1, Layout.DeathPopScale, t / pop);
-                else (size, alpha) = (size * Layout.DeathPopScale * (1 - (t - pop) / (1 - pop)), 1 - (t - pop) / (1 - pop));
-            }
-            if (selected == new Cell(r, c) && layer == Layer.Main) size *= 1 + Layout.PulseAmount * MathF.Sin(time * Layout.PulseSpeed);
-            var center = new Vector2(Left + (c + offset.X + 0.5f) * CellSize, Top + (r + offset.Y + 0.5f) * CellSize);
-            var (scale, drop) = _squish.Of(p);
-            center.Y += drop * size;
-            game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale);
-        }
-        // Spec 19-21: destroyers fly as beams.
-        foreach (var d in sim.Destroyers)
-            game.Sprites.DrawBeam(sb, new Vector2(Left + (d.Pos.X + 0.5f) * CellSize, Top + (d.Pos.Y + 0.5f) * CellSize), new Vector2(d.Dir.X, d.Dir.Y));
-        // Spec 27: the 3x3 blast flashes and expands when a bomb explodes.
-        foreach (var (at, age) in _blasts)
-            game.Sprites.DrawBlast(sb, new Vector2(Left + (at.Col + 0.5f) * CellSize, Top + (at.Row + 0.5f) * CellSize),
-                CellSize * (2 * GameScreen.Cfg.BombRadius + 1), age / Layout.BlastFlashTime);
+            if (sim.Board[r, c, layer] is { } p) DrawPiece(sb, p, r, c, selected == new Cell(r, c) && layer == Layer.Main ? time : null);
+        foreach (var swell in _swells) DrawSwell(sb, swell);
+        foreach (var b in _beams)
+            game.Sprites.DrawBeam(sb, b.From + b.Dir * Math.Max(0, b.Length - Layout.TrailLength), b.From + b.Dir * b.Length, b.Color);
+        sb.End();
+
+        // Bursts and flashes may fly over the rim.
+        sb.Begin(transformMatrix: shaken);
+        DrawFlashes(sb, _over);
+        _particles.Draw(sb, game.Sprites.Grain);
         sb.End();
         sb.Begin();
+    }
+
+    // pulse = time for the pulse of the selected piece.
+    private void DrawPiece(SpriteBatch sb, Piece p, int r, int c, float? pulse)
+    {
+        var offset = p.Offset;
+        float size = PieceSize, alpha = 1, t = p.Progress;
+        // Core moves swaps and reshuffles linearly; redraw them with ease-in-out (smoothstep) on the same remaining path.
+        if (p.State is PieceState.Swapping or PieceState.Shuffling && t < 1) offset *= (1 - t * t * (3 - 2 * t)) / (1 - t);
+        if (p.State == PieceState.Dying)
+        {
+            if (p.Type.Effect == Effect.Bomb) return; // drawn as a swell
+            const float pop = Layout.DeathPopPart;
+            if (t < pop) size *= MathHelper.Lerp(1, Layout.DeathPopScale, t / pop);
+            else (size, alpha) = (size * Layout.DeathPopScale * (1 - (t - pop) / (1 - pop)), 1 - (t - pop) / (1 - pop));
+        }
+        if (pulse is { } time) size *= 1 + Layout.PulseAmount * MathF.Sin(time * Layout.PulseSpeed);
+        var center = Center(r + offset.Y, c + offset.X);
+        var (scale, drop) = _squish.Of(p);
+        center.Y += drop * size;
+        game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale);
+        if (p.Type.Effect == Effect.Bomb)
+            game.Shapes.DrawHeat(sb, p.Type, p.Color, center, size, Layout.HeatAmount * (0.5f + 0.5f * MathF.Sin(_time * Layout.HeatSpeed)), scale);
+        else if (p.Type.Effect != Effect.None && p.State != PieceState.Dying && _time / Layout.GlintTime % 1 / Layout.GlintSweep is < 1 and var glint)
+            game.Shapes.DrawGlint(sb, p.Type, p.Color, center, size, glint, scale);
+    }
+
+    // Spec 27: for the delay before its blast a fired bomb swells and its fire flares.
+    private void DrawSwell(SpriteBatch sb, Swell s)
+    {
+        float t = Math.Min(1, s.Age / GameScreen.Cfg.BombDelay), size = PieceSize * MathHelper.Lerp(1, Layout.SwellScale, t);
+        var center = Center(s.At.Row + s.Shift * (1 - t), s.At.Col);
+        var bomb = GameScreen.Types["bomb"];
+        Sprites.DrawCentered(sb, game.Sprites.Glow, center, Layout.SwellGlowSize, Sprites.Additive(Layout.BlastGlow, t));
+        game.Shapes.DrawPiece(sb, bomb, s.Color, center, size);
+        game.Shapes.DrawHeat(sb, bomb, s.Color, center, size, 1, Vector2.One);
+        Sprites.DrawCentered(sb, game.Sprites.Glow, center, size, Sprites.Additive(Layout.Core, t * t * 0.6f));
+    }
+
+    private static void DrawFlashes(SpriteBatch sb, List<Flash> flashes)
+    {
+        foreach (var f in flashes)
+        {
+            float t = f.Age / f.Life;
+            Sprites.DrawCentered(sb, f.Texture, f.At, MathHelper.Lerp(f.From, f.To, MathF.Sqrt(t)), f.Color * (1 - t * t));
+        }
     }
 
     public void DrawReshuffleText(SpriteBatch sb)

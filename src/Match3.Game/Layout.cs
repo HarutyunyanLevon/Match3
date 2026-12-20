@@ -1,3 +1,4 @@
+using Match3.Core;
 using Microsoft.Xna.Framework;
 
 namespace Match3.Game;
@@ -52,6 +53,7 @@ public static class Layout
         [new(245, 66, 78), new(60, 200, 104), new(48, 146, 246), new(255, 190, 40), new(164, 84, 232)];
     public static readonly Color Neutral = new(160, 120, 80);
     public const int NeutralShape = 1; // square
+    public static Color ColorOf(PieceColor? color) => color is { } c ? PieceColors[(int)c] : Neutral;
 
     // Candy textures (Shapes.cs). Lengths are in candy half-sizes; Reach leaves room for the shadow and halo, Size is 2x what is on screen.
     public const float CandyTextureReach = 1.5f;
@@ -66,10 +68,26 @@ public static class Layout
     public static readonly Color ReshuffleBand = Shadow * 0.8f;
 
     public const float PulseSpeed = 10, PulseAmount = 0.1f;
-    // Destroyers and blast, in pixels / seconds. The blast uses the bomb's Ember and Core colours.
-    public static readonly Color BeamGlow = new(120, 205, 255), BeamEdge = new(255, 130, 220);
-    public const int TrailLength = 140, BeamReach = 32, BlastTextureSize = 300;
-    public const float BlastRing = 0.8f, BlastFlashTime = 0.2f; // ring radius inside its texture
+    // Effects (BoardView.cs, Sprites.cs, Particles.cs), in pixels / seconds. The blast uses the bomb's Ember and Core colours.
+    public const int GlowTextureSize = 128, StreakLength = 256, RingTextureSize = 320, GrainTextureSize = 32;
+    public const float RingRadius = 0.8f; // inside its texture
+    public const float MatchFlashSize = 170, MatchFlashTime = 0.22f, MatchFlashAlpha = 0.8f;
+    public const float TrailLength = 240, BeamWidth = 100, BeamCoreWidth = 34, BeamHead = 120, BeamCoreHead = 48; // the trail glows 0.15 s at DestroyerSpeed
+    public const float BeamFlashSize = 190, BeamFlashTime = 0.2f;
+    public const float SwellScale = 1.25f, SwellGlowSize = 200;
+    public const float BlastTime = 0.35f, BlastFlashSize = 330, BlastFlashTime = 0.25f, BlastCoreSize = 170, BlastCoreTime = 0.2f;
+    public const float ShakeSize = 4, ShakeTime = 0.2f, ShakeSpeed = 110, ShakeTurn = 9; // speeds in radians per second
+    public const int ShakeMargin = 36; // of the backdrop around the board that shakes with it: the panel's rim and shadow
+    public const float HeatSpeed = 4, HeatAmount = 0.45f; // pulse of a bomb's core
+    public const float GlintTime = 2.2f, GlintSweep = 0.4f, GlintAlpha = 0.6f; // every GlintTime, for this part of it
+    public const int GlintWidth = 64, GlintSlice = 4; // in texture pixels
+    // Sugar particles.
+    public const int MaxParticles = 900, EffectSeed = 5;
+    public const int BurstCount = 12, BlastCount = 36;
+    public const float BurstSpeed = 430, BlastSpeed = 620, SparkSpeed = 130, SparkRate = 90; // sparks per second of each beam
+    public const float GrainGravity = 750, GrainMinSize = 9, GrainMaxSize = 22, GrainMinLife = 0.3f, GrainMaxLife = 0.6f, GrainMaxSpin = 12;
+    public static readonly Color BlastGlow = new(255, 160, 40);
+    public static readonly Color[] BlastColors = [Ember, Core, new(255, 190, 40), new(255, 90, 90), new(255, 130, 200)];
 
     // Squish (Squish.cs), as a part of the candy's height; seconds.
     public const float FallStretch = 0.08f, LandSquash = 0.12f, SwapStretch = 0.05f, WobbleTime = 0.25f;

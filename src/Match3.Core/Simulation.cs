@@ -136,10 +136,10 @@ public class Simulation
         if (p.State == PieceState.Swapping) p.Offset = Vector2.Zero;
         p.State = PieceState.Dying;
         p.Progress = p.Velocity = 0;
-        Events.Add(new Killed(drawn, _chain));
+        Events.Add(new Killed(drawn, p.Color, _chain));
         var e = p.Type.Effect;
         if (e == Effect.None) return;
-        Events.Add(new Fired(drawn, e));
+        Events.Add(new Fired(drawn, e, p.Color));
         _bonuses.Fire(drawn, e);
     }
 

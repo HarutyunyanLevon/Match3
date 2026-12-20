@@ -34,35 +34,64 @@ public class Shapes
         [new(0.02f, 0.04f), .. Enumerable.Range(1, 7).Select(i => Direction(i * Tau / 7 + 0.35f * Sin(i * 5)) * (0.62f + 0.1f * Sin(i * 9)))];
 
     private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Effect]
+    private readonly Texture2D[][] _lights; // same indexes: the part of a bonus that lights up, additive
 
     public Shapes(GraphicsDevice gd)
     {
         const int size = Layout.CandyTextureSize;
         var effects = Enum.GetValues<Effect>();
-        var baked = new Color[(Layout.PieceColors.Length + 1) * effects.Length][];
-        Parallel.For(0, baked.Length, i =>
+        _textures = BakeAll((form, color, effect, p) => Sample(form, color, effect, p));
+        _lights = BakeAll((form, _, effect, p) => effect == Effect.None ? Vector4.Zero : Lights(form, effect, p));
+
+        Texture2D[][] BakeAll(Func<Form, Vector3, Effect, Vector2, Vector4> sample)
         {
-            var (color, effect) = (i / effects.Length, effects[i % effects.Length]);
-            baked[i] = color < Layout.PieceColors.Length
-                ? Bake(Forms[color], Layout.PieceColors[color].ToVector3(), effect)
-                : Bake(Forms[Layout.NeutralShape], Layout.Neutral.ToVector3(), effect);
-        });
-        _textures = [.. baked.Select(data =>
-        {
-            var tex = new Texture2D(gd, size, size);
-            tex.SetData(data);
-            return tex;
-        }).Chunk(effects.Length)];
+            var baked = new Color[(Layout.PieceColors.Length + 1) * effects.Length][];
+            Parallel.For(0, baked.Length, i =>
+            {
+                var (color, effect) = (i / effects.Length, effects[i % effects.Length]);
+                var (form, rgb) = color < Layout.PieceColors.Length
+                    ? (Forms[color], Layout.PieceColors[color].ToVector3())
+                    : (Forms[Layout.NeutralShape], Layout.Neutral.ToVector3());
+                baked[i] = Bake(p => sample(form, rgb, effect, p));
+            });
+            return [.. baked.Select(data =>
+            {
+                var tex = new Texture2D(gd, size, size);
+                tex.SetData(data);
+                return tex;
+            }).Chunk(effects.Length)];
+        }
     }
 
     // size = the candy without its shadow and halo; scale = its squish.
-    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null)
+    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null) =>
+        Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size);
+
+    // Over a bomb: its core and cracks glow by heat = 0..1.
+    public void DrawHeat(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float heat, Vector2 scale) =>
+        Draw(sb, _lights, type, color, center, null, Sprites.Additive(Color.White, heat), scale * size);
+
+    // Over a Line: a band of light at t = 0..1 of its way along the stripes, made of thin slices of the light texture.
+    public void DrawGlint(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float t, Vector2 scale)
     {
-        var tex = _textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect];
-        sb.Draw(tex, center, null, Color.White * alpha, 0, new Vector2(tex.Width / 2f), (scale ?? Vector2.One) * size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
+        const int tex = Layout.CandyTextureSize, slice = Layout.GlintSlice, half = Layout.GlintWidth / 2;
+        int middle = (int)MathHelper.Lerp(-half, tex + half, t);
+        for (int x = Math.Max(0, middle - half); x < Math.Min(tex, middle + half); x += slice)
+        {
+            float light = Layout.GlintAlpha * (1 - Smooth(0, half, Abs(x + slice / 2f - middle)));
+            var part = type.Effect == Effect.LineH ? new Rectangle(x, 0, slice, tex) : new Rectangle(0, x, tex, slice);
+            Draw(sb, _lights, type, color, center, part, Sprites.Additive(Color.White, light), scale * size);
+        }
     }
 
-    private static Color[] Bake(Form form, Vector3 color, Effect effect)
+    private static void Draw(SpriteBatch sb, Texture2D[][] textures, PieceType type, PieceColor? color, Vector2 center, Rectangle? part, Color tint, Vector2 size)
+    {
+        var tex = textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect];
+        var origin = new Vector2(tex.Width / 2f) - (part?.Location.ToVector2() ?? Vector2.Zero);
+        sb.Draw(tex, center, part, tint, 0, origin, size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
+    }
+
+    private static Color[] Bake(Func<Vector2, Vector4> sample)
     {
         const int size = Layout.CandyTextureSize, ss = Layout.CandySupersample;
         var data = new Color[size * size];
@@ -72,7 +101,7 @@ public class Shapes
             for (int s = 0; s < ss * ss; s++)
             {
                 var pixel = new Vector2(i % size + (s % ss + 0.5f) / ss, i / size + (s / ss + 0.5f) / ss);
-                sum += Sample(form, color, effect, (pixel / size * 2 - Vector2.One) * Layout.CandyTextureReach);
+                sum += sample((pixel / size * 2 - Vector2.One) * Layout.CandyTextureReach);
             }
             data[i] = new Color(sum / (ss * ss));
         }
@@ -82,13 +111,25 @@ public class Shapes
     // Premultiplied colour of one point: shadow, then the halo of a bonus, then the candy.
     private static Vector4 Sample(Form form, Vector3 color, Effect effect, Vector2 p)
     {
-        const float edge = 0.02f, shadowInner = -0.12f, shadowOuter = 0.2f;
+        const float shadowInner = -0.12f, shadowOuter = 0.2f;
         float d = Distance(form, p), shadow = Distance(form, p - new Vector2(0, Layout.CandyShadowDrop));
         var result = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(shadowInner, shadowOuter, shadow)));
         if (effect != Effect.None && d > 0)
             result = Over(result, Vector3.Lerp(color, Vector3.One, Layout.HaloWhiteness), Layout.HaloAlpha * Exp(-d * d / (Layout.HaloWidth * Layout.HaloWidth)));
-        float body = 1 - Smooth(-edge, edge, d);
+        float body = Body(d);
         return body > 0 ? Over(result, Candy(form, color, effect, p), body) : result;
+    }
+
+    private static float Body(float distance) => 1 - Smooth(-0.02f, 0.02f, distance);
+
+    // The fire of a Bomb, or the whole Line with its stripes brightest. Alpha 0 = additive.
+    private static Vector4 Lights(Form form, Effect effect, Vector2 p)
+    {
+        const float plain = 0.5f;
+        float body = Body(Distance(form, p));
+        if (effect != Effect.Bomb) return new(Vector3.One * (body * MathHelper.Lerp(plain, 1, Stripes(effect == Effect.LineH ? p.Y : p.X))), 0);
+        var (fire, hot, _) = Fire(p);
+        return new(fire * (hot * body), 0);
     }
 
     private static Vector3 Candy(Form form, Vector3 color, Effect effect, Vector2 p)
@@ -132,7 +173,19 @@ public class Shapes
     // Breaks the sugar into plates with a glowing core and hot cracks between them.
     private static Vector3 Crack(Vector3 sugar, Vector2 p)
     {
-        const float crackInner = 0.035f, crackOuter = 0.1f, bevel = 0.22f, bevelShade = 0.35f, coreInner = 0.12f, coreOuter = 0.42f, glow = 0.55f, glowRadius = 0.5f;
+        const float bevel = 0.22f, bevelShade = 0.35f, glow = 0.55f, glowRadius = 0.5f;
+        var (fire, hot, gap) = Fire(p);
+        var c = Vector3.Lerp(sugar * (1 - bevelShade * (1 - Smooth(CrackOuter, bevel, gap))), fire, hot);
+        float spill = Exp(-Vector2.DistanceSquared(p, Plates[0]) / (glowRadius * glowRadius)); // core light on the plates around it
+        return c + Layout.Ember.ToVector3() * (glow * Max(hot, spill));
+    }
+
+    private const float CrackOuter = 0.1f;
+
+    // Colour and strength of the fire at a point, and how far it is from a crack.
+    private static (Vector3 Fire, float Hot, float Gap) Fire(Vector2 p)
+    {
+        const float crackInner = 0.035f, coreInner = 0.12f, coreOuter = 0.42f;
         float near = float.MaxValue, second = float.MaxValue;
         foreach (var plate in Plates)
         {
@@ -142,12 +195,9 @@ public class Shapes
         }
         float gap = second - near; // 0 on a crack
         float core = near == Vector2.Distance(p, Plates[0]) ? 1 - Smooth(coreInner, coreOuter, near) : 0;
-        float crack = (1 - Smooth(crackInner, crackOuter, gap)) * (1.1f - 0.45f * p.Length()); // cooler towards the rim
+        float crack = (1 - Smooth(crackInner, CrackOuter, gap)) * (1.1f - 0.45f * p.Length()); // cooler towards the rim
         float hot = Clamp01(crack + core);
-        var fire = Vector3.Lerp(Layout.Ember.ToVector3(), Layout.Core.ToVector3(), Clamp01(hot * 1.1f - 0.1f + core * 0.4f));
-        var c = Vector3.Lerp(sugar * (1 - bevelShade * (1 - Smooth(crackOuter, bevel, gap))), fire, hot);
-        float spill = Exp(-Vector2.DistanceSquared(p, Plates[0]) / (glowRadius * glowRadius)); // core light on the plates around it
-        return c + Layout.Ember.ToVector3() * (glow * Max(hot, spill));
+        return (Vector3.Lerp(Layout.Ember.ToVector3(), Layout.Core.ToVector3(), Clamp01(hot * 1.1f - 0.1f + core * 0.4f)), hot, gap);
     }
 
     // Negative inside, 0 on the outline.
