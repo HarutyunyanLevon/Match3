@@ -17,7 +17,10 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public SpriteBatch Batch { get; private set; } = null!;
     public FontSystem Fonts { get; } = new();
     public Texture2D Pixel { get; private set; } = null!;
-    public Texture2D[] ShapeTextures { get; private set; } = null!;
+    public Shapes Shapes { get; private set; } = null!;
+    public Sprites Sprites { get; private set; } = null!;
+    public Texture2D MenuBackdrop { get; private set; } = null!;
+    public Texture2D BoardBackdrop { get; private set; } = null!;
     public IScreen Screen { get; set; } = null!;
     public Point Mouse { get; private set; } // in game space (800x900), also while the debug window shrinks the game
     public Point WindowMouse => _mouse.Position;
@@ -43,7 +46,10 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         Batch = new SpriteBatch(GraphicsDevice);
         Pixel = new Texture2D(GraphicsDevice, 1, 1);
         Pixel.SetData([Color.White]);
-        ShapeTextures = Shapes.Create(GraphicsDevice);
+        Shapes = new Shapes(GraphicsDevice);
+        Sprites = new Sprites(GraphicsDevice);
+        MenuBackdrop = Backdrop.Bake(GraphicsDevice);
+        BoardBackdrop = Backdrop.Bake(GraphicsDevice, Layout.BoardRect(GameScreen.Cfg.BoardSize));
         Fonts.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "Poppins-Bold.ttf")));
         Screen = new MenuScreen(this);
     }
@@ -97,13 +103,16 @@ public class Match3Game : Microsoft.Xna.Framework.Game
 
     public void DrawButton(Rectangle r, string text)
     {
-        Batch.Draw(Pixel, r, r.Contains(Mouse) ? Layout.ButtonHover : Layout.Button);
-        DrawTextCentered(text, Layout.ButtonFont, r.Center.ToVector2(), Layout.Text);
+        Sprites.DrawButton(Batch, r, r.Contains(Mouse));
+        DrawTextCentered(text, Layout.ButtonFont, r.Center.ToVector2() - new Vector2(0, Layout.ButtonLipHeight), Layout.Text);
     }
 
     public void DrawTextCentered(string text, int size, Vector2 center, Color color)
     {
         var font = Fonts.GetFont(size);
-        Batch.DrawString(font, text, center - font.MeasureString(text) / 2, color);
+        var at = center - font.MeasureString(text) / 2;
+        int blur = Math.Max(1, (int)(size * Layout.TextShadowBlur)); // also moves the glyphs right and down by this much
+        Batch.DrawString(font, text, at + new Vector2(-blur, size * Layout.TextShadowDrop - blur), Layout.Shadow, effect: FontSystemEffect.Blurry, effectAmount: blur);
+        Batch.DrawString(font, text, at, color);
     }
 }

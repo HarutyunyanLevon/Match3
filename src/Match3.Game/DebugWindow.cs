@@ -117,7 +117,7 @@ public class DebugWindow(Match3Game game)
     {
         CountFrame();
         game.Batch.Begin();
-        DrawPalette(Current);
+        DrawPalette();
         game.Batch.End();
         if (_shownVersion != game.Log.Version) UpdateConsole(_ui!.Value);
         _ui!.Value.Desktop.Render();
@@ -136,18 +136,18 @@ public class DebugWindow(Match3Game game)
         (_frames, _fpsTime, _slowest) = (0, 0, 0);
     }
 
-    private void DrawPalette(GameScreen screen)
+    private void DrawPalette()
     {
         DrawLabel("Type", 0);
         DrawLabel("Colour", ColorRow);
         for (int i = 0; i < Types.Length; i++)
         {
             var slot = Slot(0, i);
-            DrawSlot(screen, slot, Types[i], Types[i].Colored ? Picked?.Color ?? default : null, Picked?.Type == Types[i]);
+            DrawSlot(slot, Types[i], Types[i].Colored ? Picked?.Color ?? default : null, Picked?.Type == Types[i]);
             game.DrawTextCentered(Types[i].Id, Layout.PaletteFont, new(slot.Center.X, slot.Bottom + Layout.PaletteCaptionY), Layout.Text);
         }
         for (int i = 0; i < GameScreen.Cfg.Colors; i++)
-            DrawSlot(screen, Slot(ColorRow, i), Types[0], (PieceColor)i, Picked?.Color == (PieceColor)i);
+            DrawSlot(Slot(ColorRow, i), Types[0], (PieceColor)i, Picked?.Color == (PieceColor)i);
         var middle = Slot(ColorRow, GameScreen.Cfg.Colors / 2);
         if (Picked != null)
             game.DrawTextCentered("Esc: stop placing", Layout.PaletteFont, new(middle.Center.X, middle.Bottom + Layout.PaletteHintY), Layout.Text);
@@ -156,13 +156,13 @@ public class DebugWindow(Match3Game game)
     private void DrawLabel(string text, int row) => game.DrawTextCentered(text, Layout.PaletteFont,
         new(Layout.DebugGameView.Right + Layout.DebugMargin + Layout.PaletteLabelWidth / 2f, Slot(row, 0).Center.Y), Layout.Text);
 
-    private void DrawSlot(GameScreen screen, Rectangle slot, PieceType type, PieceColor? color, bool picked)
+    private void DrawSlot(Rectangle slot, PieceType type, PieceColor? color, bool picked)
     {
         var border = slot;
         border.Inflate(Layout.PaletteBorder, Layout.PaletteBorder);
         if (picked) game.Batch.Draw(game.Pixel, border, Layout.Text);
-        game.Batch.Draw(game.Pixel, slot, picked ? Layout.CellSelected : Layout.CellLight);
-        screen.View.DrawPiece(game.Batch, type, color, slot.Center.ToVector2(), slot.Width - 2 * Layout.PiecePadding);
+        game.Batch.Draw(game.Pixel, slot, Layout.CellLight);
+        game.Shapes.DrawPiece(game.Batch, type, color, slot.Center.ToVector2(), slot.Width - 2 * Layout.PiecePadding);
     }
 
     // The i-th palette square (window pixels) of a group that starts at `row` and wraps.

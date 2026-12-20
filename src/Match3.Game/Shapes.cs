@@ -1,40 +1,212 @@
+using Match3.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using static System.MathF;
+using Effect = Match3.Core.Effect;
 
 namespace Match3.Game;
 
-// White shape textures indexed by (int)PieceColor; tint with Layout.PieceColors[i] at draw time.
-public static class Shapes
+// Sugar candies, baked once at startup from distance fields: every colour x every effect.
+// Shape space: the candy fills about [-1, 1], y down; the texture reaches Layout.CandyTextureReach for the shadow and halo.
+public class Shapes
 {
+    // A soft maximum of the polygon's edges gives plump rounded corners; higher Sharpness = tighter corners.
+    private record Form(Vector2[] Normals, float Radius, float Sharpness, float Drop = 0, float Narrow = 1);
 
-    // Inside tests in [-1, 1] space, y down. Order matches PieceColor: circle, square, triangle, diamond, hexagon.
-    private static readonly Func<float, float, bool>[] Inside =
+    private static Form Polygon(int sides, float turn, float radius, float sharpness, float drop = 0, float narrow = 1) =>
+        new([.. Enumerable.Range(0, sides).Select(i => Direction(turn + i * Tau / sides))], radius, sharpness, drop, narrow);
+
+    // Order matches PieceColor: circle, square, triangle, diamond, hexagon.
+    private static readonly Form[] Forms =
     [
-        (x, y) => x * x + y * y <= 0.81f,
-        (x, y) => Math.Abs(x) <= 0.75f && Math.Abs(y) <= 0.75f,
-        (x, y) => y <= 0.75f && Math.Abs(x) <= (y + 0.85f) / 1.6f * 0.9f,
-        (x, y) => Math.Abs(x) + Math.Abs(y) <= 0.9f,
-        (x, y) => Math.Abs(y) <= 0.78f && 0.866f * Math.Abs(x) + 0.5f * Math.Abs(y) <= 0.78f,
+        new([], 0.88f, 0),
+        Polygon(4, 0, 0.84f, 9),
+        Polygon(3, PI / 2, 0.58f, 9, drop: 0.2f),
+        Polygon(4, PI / 4, 0.74f, 11, narrow: 1.1f),
+        Polygon(6, PI / 2, 0.9f, 11),
     ];
 
-    public static Texture2D[] Create(GraphicsDevice gd, int size = Layout.ShapeTextureSize)
+    private static readonly Vector3 Light = Vector3.Normalize(new(-0.45f, -0.75f, 0.8f)); // from the top left
+    private static readonly Vector3 Shine = Vector3.Normalize(Light + Vector3.UnitZ);
+
+    // Bomb: sugar plates are the Voronoi cells of these points; the first is the hot core, the rest an uneven ring around it.
+    private static readonly Vector2[] Plates =
+        [new(0.02f, 0.04f), .. Enumerable.Range(1, 7).Select(i => Direction(i * Tau / 7 + 0.35f * Sin(i * 5)) * (0.62f + 0.1f * Sin(i * 9)))];
+
+    private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Effect]
+
+    public Shapes(GraphicsDevice gd)
     {
-        const int ss = Layout.ShapeSupersample; // supersampling for anti-aliased edges
-        return Inside.Select(inside =>
+        const int size = Layout.CandyTextureSize;
+        var effects = Enum.GetValues<Effect>();
+        var baked = new Color[(Layout.PieceColors.Length + 1) * effects.Length][];
+        Parallel.For(0, baked.Length, i =>
         {
-            var data = new Color[size * size];
-            for (int py = 0; py < size; py++)
-            for (int px = 0; px < size; px++)
-            {
-                int hits = 0;
-                for (int sy = 0; sy < ss; sy++)
-                for (int sx = 0; sx < ss; sx++)
-                    if (inside((px + (sx + 0.5f) / ss) / size * 2 - 1, (py + (sy + 0.5f) / ss) / size * 2 - 1)) hits++;
-                data[py * size + px] = Color.White * (hits / (float)(ss * ss)); // premultiplied alpha
-            }
+            var (color, effect) = (i / effects.Length, effects[i % effects.Length]);
+            baked[i] = color < Layout.PieceColors.Length
+                ? Bake(Forms[color], Layout.PieceColors[color].ToVector3(), effect)
+                : Bake(Forms[Layout.NeutralShape], Layout.Neutral.ToVector3(), effect);
+        });
+        _textures = [.. baked.Select(data =>
+        {
             var tex = new Texture2D(gd, size, size);
             tex.SetData(data);
             return tex;
-        }).ToArray();
+        }).Chunk(effects.Length)];
+    }
+
+    // size = the candy without its shadow and halo; scale = its squish.
+    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null)
+    {
+        var tex = _textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect];
+        sb.Draw(tex, center, null, Color.White * alpha, 0, new Vector2(tex.Width / 2f), (scale ?? Vector2.One) * size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
+    }
+
+    private static Color[] Bake(Form form, Vector3 color, Effect effect)
+    {
+        const int size = Layout.CandyTextureSize, ss = Layout.CandySupersample;
+        var data = new Color[size * size];
+        for (int i = 0; i < data.Length; i++)
+        {
+            var sum = Vector4.Zero;
+            for (int s = 0; s < ss * ss; s++)
+            {
+                var pixel = new Vector2(i % size + (s % ss + 0.5f) / ss, i / size + (s / ss + 0.5f) / ss);
+                sum += Sample(form, color, effect, (pixel / size * 2 - Vector2.One) * Layout.CandyTextureReach);
+            }
+            data[i] = new Color(sum / (ss * ss));
+        }
+        return data;
+    }
+
+    // Premultiplied colour of one point: shadow, then the halo of a bonus, then the candy.
+    private static Vector4 Sample(Form form, Vector3 color, Effect effect, Vector2 p)
+    {
+        const float edge = 0.02f, shadowInner = -0.12f, shadowOuter = 0.2f;
+        float d = Distance(form, p), shadow = Distance(form, p - new Vector2(0, Layout.CandyShadowDrop));
+        var result = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(shadowInner, shadowOuter, shadow)));
+        if (effect != Effect.None && d > 0)
+            result = Over(result, Vector3.Lerp(color, Vector3.One, Layout.HaloWhiteness), Layout.HaloAlpha * Exp(-d * d / (Layout.HaloWidth * Layout.HaloWidth)));
+        float body = 1 - Smooth(-edge, edge, d);
+        return body > 0 ? Over(result, Candy(form, color, effect, p), body) : result;
+    }
+
+    private static Vector3 Candy(Form form, Vector3 color, Effect effect, Vector2 p)
+    {
+        const float step = 0.01f, ambient = 0.25f, lift = 0.16f, gloss = 0.12f, glossPower = 10;
+        var (dx, dy) = (new Vector2(step, 0), new Vector2(0, step));
+        var normal = Vector3.Normalize(new(
+            (Height(form, p - dx) - Height(form, p + dx)) / (2 * step),
+            (Height(form, p - dy) - Height(form, p + dy)) / (2 * step), 1));
+        float lit = Clamp01(Vector3.Dot(normal, Light));
+
+        var deep = color * color * 0.75f + color * 0.12f;
+        var c = Vector3.Lerp(deep, Vector3.Lerp(color, Vector3.One, lift), ambient + (1 - ambient) * lit);
+        c = Vector3.Lerp(c, Vector3.One, Sugar(p) * (0.35f + 0.65f * lit));
+        if (effect is Effect.LineH or Effect.LineV)
+            c = Vector3.Lerp(c, Layout.Stripe.ToVector3() * (0.72f + 0.3f * lit), Stripes(effect == Effect.LineH ? p.Y : p.X));
+        if (effect == Effect.Bomb) c = Crack(c, p);
+        return c + Vector3.One * (gloss * Pow(Clamp01(Vector3.Dot(normal, Shine)), glossPower));
+    }
+
+    // Sugar grains: one jittered dot per grid square, some squares empty; returns how white the point is.
+    private static float Sugar(Vector2 p)
+    {
+        const float density = 19, offset = 40, empty = 0.45f, jitter = 0.5f, inner = 0.2f, outer = 0.42f;
+        var g = p * density + new Vector2(offset); // the hash shows a pattern around (0, 0)
+        int x = (int)Floor(g.X), y = (int)Floor(g.Y);
+        float grain = Hash(x, y);
+        if (grain <= empty) return 0;
+        var dot = new Vector2(x + 0.5f, y + 0.5f) + new Vector2(0.5f - Hash(y, x), 0.5f - Hash(x + 9, y)) * jitter;
+        return (grain - 0.25f) * (1 - Smooth(inner, outer, Vector2.Distance(g, dot)));
+    }
+
+    // Spec 18: three stripes along the firing direction; across = distance from the candy's middle line.
+    private static float Stripes(float across)
+    {
+        const float middleHalf = 0.1f, sideAt = 0.52f, sideHalf = 0.08f, soft = 0.02f, strength = 0.95f;
+        across = Abs(across);
+        return strength * (1 - Smooth(-soft, soft, Min(across - middleHalf, Abs(across - sideAt) - sideHalf)));
+    }
+
+    // Breaks the sugar into plates with a glowing core and hot cracks between them.
+    private static Vector3 Crack(Vector3 sugar, Vector2 p)
+    {
+        const float crackInner = 0.035f, crackOuter = 0.1f, bevel = 0.22f, bevelShade = 0.35f, coreInner = 0.12f, coreOuter = 0.42f, glow = 0.55f, glowRadius = 0.5f;
+        float near = float.MaxValue, second = float.MaxValue;
+        foreach (var plate in Plates)
+        {
+            float l = Vector2.Distance(p, plate);
+            if (l < near) (near, second) = (l, near);
+            else second = Min(second, l);
+        }
+        float gap = second - near; // 0 on a crack
+        float core = near == Vector2.Distance(p, Plates[0]) ? 1 - Smooth(coreInner, coreOuter, near) : 0;
+        float crack = (1 - Smooth(crackInner, crackOuter, gap)) * (1.1f - 0.45f * p.Length()); // cooler towards the rim
+        float hot = Clamp01(crack + core);
+        var fire = Vector3.Lerp(Layout.Ember.ToVector3(), Layout.Core.ToVector3(), Clamp01(hot * 1.1f - 0.1f + core * 0.4f));
+        var c = Vector3.Lerp(sugar * (1 - bevelShade * (1 - Smooth(crackOuter, bevel, gap))), fire, hot);
+        float spill = Exp(-Vector2.DistanceSquared(p, Plates[0]) / (glowRadius * glowRadius)); // core light on the plates around it
+        return c + Layout.Ember.ToVector3() * (glow * Max(hot, spill));
+    }
+
+    // Negative inside, 0 on the outline.
+    private static float Distance(Form f, Vector2 p)
+    {
+        if (f.Normals.Length == 0) return p.Length() - f.Radius;
+        p = new Vector2(p.X * f.Narrow, p.Y - f.Drop);
+        float sum = 0;
+        foreach (var n in f.Normals) sum += Exp(f.Sharpness * (Vector2.Dot(p, n) - f.Radius));
+        return Log(sum) / f.Sharpness;
+    }
+
+    // Domed surface: rises from the outline, flat once `rim` inside it.
+    private static float Height(Form f, Vector2 p)
+    {
+        const float rim = 0.5f, height = 0.5f;
+        float t = 1 - Clamp01(-Distance(f, p) / rim);
+        return height * Sqrt(1 - t * t);
+    }
+
+    // Bakes a texture from a premultiplied colour per pixel; the sample point is in pixels from the texture's centre.
+    internal static Texture2D Texture(GraphicsDevice gd, int width, int height, Func<Vector2, Vector4> sample)
+    {
+        var data = new Color[width * height];
+        Parallel.For(0, height, y =>
+        {
+            for (int x = 0; x < width; x++) data[y * width + x] = new Color(sample(new(x + 0.5f - width / 2f, y + 0.5f - height / 2f)));
+        });
+        var tex = new Texture2D(gd, width, height);
+        tex.SetData(data);
+        return tex;
+    }
+
+    // Signed distance in pixels to a rounded box centred on (0, 0).
+    internal static float RoundedBox(Vector2 p, Vector2 half, float radius)
+    {
+        var q = new Vector2(Abs(p.X), Abs(p.Y)) - half + new Vector2(radius);
+        return Vector2.Max(q, Vector2.Zero).Length() + Min(Max(q.X, q.Y), 0) - radius;
+    }
+
+    // Opacity of a shape from its distance in pixels: one smooth pixel at the edge.
+    internal static float Inside(float distance) => 1 - Smooth(-0.6f, 0.6f, distance);
+    internal static float SoftShadow(float distance) => Layout.ShadowAlpha * (1 - Smooth(-8, 12, distance));
+
+    internal static Vector4 Over(Vector4 under, Vector3 color, float alpha) => under * (1 - alpha) + new Vector4(color * alpha, alpha);
+    private static Vector2 Direction(float angle) => new(Cos(angle), Sin(angle));
+    private static float Clamp01(float x) => Math.Clamp(x, 0, 1);
+
+    internal static float Smooth(float from, float to, float x)
+    {
+        float t = Clamp01((x - from) / (to - from));
+        return t * t * (3 - 2 * t);
+    }
+
+    // Repeatable pseudo-random 0..1 per grid square.
+    private static float Hash(int x, int y)
+    {
+        uint n = (uint)(x * 374761393 + y * 668265263);
+        n = (n ^ (n >> 13)) * 1274126177;
+        return ((n ^ (n >> 16)) & 0xffff) / 65535f;
     }
 }

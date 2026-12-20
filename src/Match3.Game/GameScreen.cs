@@ -105,8 +105,8 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         View.Draw(sb, _sel, _time);
 
         // Spec 12-13: score and time left.
-        game.DrawTextCentered($"Score: {Session.Score}", Layout.HudFont, Layout.ScorePos, Layout.Text);
-        game.DrawTextCentered($"Time: {MathF.Ceiling(Session.TimeLeft)}", Layout.HudFont, Layout.TimePos, Layout.Text);
+        DrawStat("SCORE", Session.Score, Layout.ScorePos);
+        DrawStat("TIME", (int)MathF.Ceiling(Session.TimeLeft), Layout.TimePos);
         game.DrawTextCentered("F1: debug mode", Layout.HintFont, Layout.HintPos, Layout.Hint);
         if (!Session.IsOver)
         {
@@ -114,8 +114,16 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             return;
         }
         sb.Draw(game.Pixel, new Rectangle(0, 0, Layout.WindowWidth, Layout.WindowHeight), Color.Black * Layout.OverlayAlpha);
+        game.Sprites.DrawDialog(sb);
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
         game.DrawButton(OkButton, "Ok");
+    }
+
+    // A small label with a big number under it.
+    private void DrawStat(string label, int value, Vector2 at)
+    {
+        game.DrawTextCentered(label, Layout.HudLabelFont, at, Layout.LabelText);
+        game.DrawTextCentered($"{value}", Layout.HudFont, at + new Vector2(0, Layout.HudValueDrop), Layout.Text);
     }
 }
