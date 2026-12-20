@@ -96,6 +96,13 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         Log.Board(screen.Session.Sim.Board);
     }
 
+    // The pieces table was edited: the running game and the levels follow it.
+    public void Retype()
+    {
+        (Screen as GameScreen)?.Session.Retype(GameScreen.Types);
+        foreach (string problem in GameScreen.LevelFiles.Read(GameScreen.Types)) Log.Error($"{problem}. Its next games use its last good version");
+    }
+
     protected override void Draw(GameTime gameTime)
     {
         if (Debug.IsOpen) GraphicsDevice.SetRenderTarget(_target ??= new(GraphicsDevice, Layout.WindowWidth, Layout.WindowHeight));
@@ -117,6 +124,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         base.Draw(gameTime);
     }
 
+    public bool CtrlDown => _keys.IsKeyDown(Keys.LeftControl) || _keys.IsKeyDown(Keys.RightControl);
     public bool KeyPressed(Keys key) => !Fading && _keys.IsKeyDown(key) && _prevKeys.IsKeyUp(key);
 
     public void DrawTextCentered(string text, int size, Vector2 center, Color color, float scale = 1, float alpha = 1, int outline = 0)

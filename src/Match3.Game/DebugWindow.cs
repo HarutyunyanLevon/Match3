@@ -10,24 +10,25 @@ using Myra.Graphics2D.UI;
 
 namespace Match3.Game;
 
-// The F1 window around the game (docs/plans/debug-window.md). All Myra code lives here.
+// The F1 window around the game (docs/plans/debug-window.md). All Myra code lives here and in PiecesTab.
 public class DebugWindow(Match3Game game)
 {
-    private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, Label LimitText, Label SpeedText, Label FpsText, VerticalStackPanel Lines, ScrollViewer Scroll);
+    private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, Label LimitText, Label SpeedText, Label FpsText, VerticalStackPanel Lines, ScrollViewer Scroll,
+        Widget Play, PiecesTab Pieces, Button PlayButton, Button PiecesButton);
     private Ui? _ui; // created on the first F1
     private GameScreen Current => (GameScreen)game.Screen; // the window is only open on the Game Screen
     public bool IsOpen { get; private set; }
     public bool Paused { get; private set; }
-    public bool Typing => _ui?.Desktop.FocusedKeyboardWidget != null; // only the seed field takes the keyboard focus
-    public (PieceType Type, PieceColor Color)? Picked { get; private set; } // board clicks place this piece
+    public bool Typing => _ui?.Desktop.FocusedKeyboardWidget != null; // a text field or an open list
+    public (string Id, PieceColor Color)? Picked { get; private set; } // board clicks place this piece
     private int _speed; // index in Layout.DebugSpeeds, kept while paused
     private bool _step; // "." was pressed this frame
     private readonly Stopwatch _frameClock = new();
     private double _fpsTime, _slowest; // seconds, since the last refresh of the FPS text
     private int _frames;
     private int _shownVersion = -1; // GameLog.Version the console shows
-    private static readonly PieceType[] Types = [.. GameScreen.Types.Values];
-    private static int ColorRow => (Types.Length - 1) / Layout.PalettePerRow + 1; // below the type rows
+    private bool Editing => _ui!.Value.Pieces.Root.Visible; // the Pieces tab is in front
+    private static int ColorRow => (GameScreen.Types.Count - 1) / Layout.PalettePerRow + 1; // below the type rows
 
     private static readonly (string Keys, string Action)[] Shortcuts =
     [
@@ -40,6 +41,7 @@ public class DebugWindow(Match3Game game)
         ("M", "mute / unmute"),
         ("Right-click", "pick the type and colour of a board piece"),
         ("Esc", "stop placing"),
+        ("Ctrl+Z, Ctrl+Y", "undo / redo in the Pieces tab"),
     ];
 
     public void Toggle(int seed)
@@ -102,19 +104,39 @@ public class DebugWindow(Match3Game game)
         var ui = _ui!.Value;
         _step = false;
         if (game.KeyPressed(Keys.Escape)) Picked = null;
+        // Before Myra reads the keys: undo leaves the text field, which has an undo of its own.
+        if (Editing && game.CtrlDown)
+        {
+            if (game.KeyPressed(Keys.Z)) ui.Pieces.Undo();
+            if (game.KeyPressed(Keys.Y)) ui.Pieces.Redo();
+        }
         // Myra buttons never take the keyboard focus, so Space cannot click one as well.
-        if (!Typing) Hotkeys();
-        else if (game.KeyPressed(Keys.Enter) || (game.Clicked || game.RightClicked) && !ui.Seed.ContainsGlobalPoint(game.WindowMouse))
+        else if (!Typing) Hotkeys();
+        // A list keeps the focus after a choice.
+        if (Typing && (ui.Desktop.FocusedKeyboardWidget is ComboView { IsExpanded: false } || game.KeyPressed(Keys.Enter) || (game.Clicked || game.RightClicked) && !ui.Desktop.FocusedKeyboardWidget.ContainsGlobalPoint(game.WindowMouse)))
             ui.Desktop.FocusedKeyboardWidget = null;
-        if (!game.Clicked) return;
-        for (int i = 0; i < Types.Length; i++)
-            if (Slot(0, i).Contains(game.WindowMouse)) Pick(Types[i], null);
-        for (int i = 0; i < GameScreen.Cfg.Colors; i++)
-            if (Slot(ColorRow, i).Contains(game.WindowMouse)) Picked = (Picked?.Type ?? Types[0], (PieceColor)i);
+        if (!game.Clicked || ui.Desktop.ContextMenu != null) return; // an open list lies over the palette
+        string[] types = [.. GameScreen.Types.Keys];
+        for (int i = 0; i < types.Length; i++)
+            if (Slot(0, i).Contains(game.WindowMouse)) Pick(types[i], null);
+        for (int i = 0; i < GameScreen.Cfg.Colors && !Editing; i++)
+            if (Slot(ColorRow, i).Contains(game.WindowMouse)) Picked = (Picked?.Id ?? types[0], (PieceColor)i);
     }
 
-    // A type without a colour keeps the picked colour, for the next type that has one.
-    public void Pick(PieceType type, PieceColor? color) => Picked = (type, color ?? Picked?.Color ?? default);
+    // To place it, or to edit it. A type without a colour keeps the picked colour, for the next type that has one.
+    public void Pick(string id, PieceColor? color)
+    {
+        if (Editing) _ui!.Value.Pieces.Pick(id);
+        else Picked = (id, color ?? Picked?.Color ?? default);
+    }
+
+    private void Open(bool pieces)
+    {
+        var ui = _ui!.Value;
+        Picked = null;
+        (ui.Play.Visible, ui.Pieces.Root.Visible) = (!pieces, pieces);
+        (ui.PlayButton.Opacity, ui.PiecesButton.Opacity) = (pieces ? Layout.BackTabAlpha : 1, pieces ? 1 : Layout.BackTabAlpha);
+    }
 
     private void Hotkeys()
     {
@@ -131,6 +153,7 @@ public class DebugWindow(Match3Game game)
         game.Batch.Begin();
         DrawPalette();
         game.Batch.End();
+        ((Label)_ui!.Value.PiecesButton.Content).Text = GameScreen.Table.Unsaved ? "Pieces *" : "Pieces";
         if (_shownVersion != game.Log.Version) UpdateConsole(_ui!.Value);
         _ui!.Value.Desktop.Render();
     }
@@ -150,22 +173,26 @@ public class DebugWindow(Match3Game game)
 
     private void DrawPalette()
     {
+        PieceType[] types = [.. GameScreen.Types.Values];
+        string? picked = Editing ? _ui!.Value.Pieces.Picked : Picked?.Id;
         DrawLabel("Type", 0);
-        DrawLabel("Colour", ColorRow);
-        for (int i = 0; i < Types.Length; i++)
+        for (int i = 0; i < types.Length; i++)
         {
             var slot = Slot(0, i);
-            DrawSlot(slot, Types[i], Types[i].HasColor ? Picked?.Color ?? default : null, Picked?.Type == Types[i]);
-            game.DrawTextCentered(Types[i].Id, Layout.PaletteFont, new(slot.Center.X, slot.Bottom + Layout.PaletteCaptionY), Layout.Text);
+            DrawSlot(slot, types[i], types[i].HasColor ? Picked?.Color ?? default : null, types[i].Id == picked);
+            float width = game.Fonts.GetFont(Layout.PaletteFont).MeasureString(types[i].Id).X;
+            game.DrawTextCentered(types[i].Id, Layout.PaletteFont, new(slot.Center.X, slot.Bottom + Layout.PaletteCaptionY), Layout.Text, Math.Min(1, Layout.PaletteCaptionWidth / width));
         }
+        if (Editing) return;
+        DrawLabel("Colour", ColorRow);
         for (int i = 0; i < GameScreen.Cfg.Colors; i++)
-            DrawSlot(Slot(ColorRow, i), Types[0], (PieceColor)i, Picked?.Color == (PieceColor)i);
+            DrawSlot(Slot(ColorRow, i), types[0], (PieceColor)i, Picked?.Color == (PieceColor)i);
         var free = Slot(ColorRow, GameScreen.Cfg.Colors); // the two empty places after the colours
         if (Picked != null)
-            game.DrawTextCentered("Esc: stop placing", Layout.PaletteFont, new(free.Right + Layout.DebugSpacing / 2, free.Center.Y), Layout.Text);
+            game.DrawTextCentered("Esc: stop placing", Layout.PaletteLabelFont, new(free.Right + Layout.DebugSpacing / 2, free.Center.Y), Layout.Text);
     }
 
-    private void DrawLabel(string text, int row) => game.DrawTextCentered(text, Layout.PaletteFont,
+    private void DrawLabel(string text, int row) => game.DrawTextCentered(text, Layout.PaletteLabelFont,
         new(Layout.DebugGameView.Right + Layout.DebugMargin + Layout.PaletteLabelWidth / 2f, Slot(row, 0).Center.Y), Layout.Text);
 
     private void DrawSlot(Rectangle slot, PieceType type, PieceColor? color, bool picked)
@@ -179,7 +206,7 @@ public class DebugWindow(Match3Game game)
 
     // The i-th palette square (window pixels) of a group that starts at `row` and wraps.
     private static Rectangle Slot(int row, int i) => new(
-        Layout.DebugGameView.Right + Layout.DebugMargin + Layout.PaletteLabelWidth + i % Layout.PalettePerRow * (Layout.PaletteSlot + Layout.DebugSpacing),
+        Layout.DebugGameView.Right + Layout.DebugMargin + Layout.PaletteLabelWidth + i % Layout.PalettePerRow * Layout.PaletteStep,
         Layout.PaletteTop + (row + i / Layout.PalettePerRow) * Layout.PaletteRowHeight, Layout.PaletteSlot, Layout.PaletteSlot);
 
     private void Resize(int width)
@@ -203,7 +230,6 @@ public class DebugWindow(Match3Game game)
         seedRow.Widgets.Add(seed);
         seedRow.Widgets.Add(BuildButton("Generate", () => Generate(seed)));
         seedRow.Widgets.Add(BuildButton("Shortcuts", () => shortcuts.Visible = !shortcuts.Visible));
-        seedRow.Widgets.Add(fpsText);
         var timeRow = new HorizontalStackPanel { Spacing = Layout.DebugSpacing };
         timeRow.Widgets.Add(BuildButton("Destroy everything", DestroyAll));
         timeRow.Widgets.Add(BuildButton("Reshuffle", Reshuffle));
@@ -212,13 +238,27 @@ public class DebugWindow(Match3Game game)
         timeRow.Widgets.Add(speedText);
         var panel = new VerticalStackPanel
         {
-            Left = Layout.DebugGameView.Right + Layout.DebugMargin, Top = Layout.DebugMargin, Spacing = Layout.DebugSpacing,
+            Left = Layout.DebugGameView.Right + Layout.DebugMargin, Top = Layout.DebugPanelTop, Spacing = Layout.DebugSpacing,
         };
         panel.Widgets.Add(seedRow);
         panel.Widgets.Add(timeRow);
         var root = new Panel();
-        root.Widgets.Add(panel);
-        root.Widgets.Add(shortcuts);
+        var play = new Panel();
+        play.Widgets.Add(panel);
+        play.Widgets.Add(shortcuts);
+        var pieces = new PiecesTab(game) { Root = { Visible = false } };
+        var (playButton, piecesButton) = (BuildButton("Play", () => Open(false)), BuildButton("Pieces", () => Open(true)));
+        piecesButton.Opacity = Layout.BackTabAlpha;
+        var tabs = new HorizontalStackPanel
+        {
+            Left = Layout.DebugGameView.Right + Layout.DebugMargin, Top = Layout.DebugMargin, Spacing = Layout.DebugSpacing, VerticalAlignment = VerticalAlignment.Top,
+        };
+        tabs.Widgets.Add(playButton);
+        tabs.Widgets.Add(piecesButton);
+        tabs.Widgets.Add(fpsText);
+        root.Widgets.Add(tabs);
+        root.Widgets.Add(play);
+        root.Widgets.Add(pieces.Root);
         var lines = new VerticalStackPanel();
         // The built-in wheel step grows with the content, so it is off and the handler scrolls.
         var scroll = new ScrollViewer
@@ -239,10 +279,10 @@ public class DebugWindow(Match3Game game)
         console.Widgets.Add(filters);
         console.Widgets.Add(scroll);
         root.Widgets.Add(console);
-        return new(new Desktop { Root = root }, seed, (Label)pause.Content, (Label)limit.Content, speedText, fpsText, lines, scroll);
+        return new(new Desktop { Root = root }, seed, (Label)pause.Content, (Label)limit.Content, speedText, fpsText, lines, scroll, play, pieces, playButton, piecesButton);
     }
 
-    private static Button BuildButton(string text, Action click)
+    public static Button BuildButton(string text, Action click)
     {
         var button = new Button { Content = new Label { Text = text }, Padding = new Thickness(Layout.DebugButtonPadding) };
         button.Click += (_, _) => click();
@@ -346,7 +386,7 @@ public class DebugWindow(Match3Game game)
             game.Log.Warning($"Bad seed \"{text}\": use a whole number from {int.MinValue} to {int.MaxValue}");
             return;
         }
-        game.NewGame(Current.Session.Level, seed);
+        game.NewGame(GameScreen.LevelFiles.Latest(Current.Session.Level), seed);
         field.Text = seed.ToString();
     }
 

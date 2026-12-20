@@ -8,7 +8,7 @@ public enum Result { None, Finished, Won, Lost }
 public class GameSession
 {
     public Simulation Sim { get; }
-    public Level Level { get; }
+    public Level Level { get; private set; }
     // What ends the game. Can change at any time: moves are always counted, the clock runs only while time is the limit.
     // Changing to moves when none are left ends the game as after a last move: once the board is at rest.
     public Limit Limit { get; set; }
@@ -52,6 +52,13 @@ public class GameSession
     public bool TrySwap(Cell a, Cell b) => TakesInput && (Limit == Limit.Time || MovesLeft > Sim.SwapsInFlight) && Sim.TrySwap(a, b);
     public void DestroyAll() { if (TakesInput) Sim.DestroyAll(); }
     public void Reshuffle() { if (TakesInput) Sim.Reshuffle(); }
+
+    // The pieces table was edited.
+    public void Retype(Dictionary<string, PieceType> types)
+    {
+        Sim.Retype(types);
+        Level = Level with { Goals = [.. Level.Goals.Select(g => (Sim.TypeOf(g.Type), g.Wanted))] };
+    }
 
     public void End()
     {

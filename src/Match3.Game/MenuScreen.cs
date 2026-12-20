@@ -11,7 +11,7 @@ public class MenuScreen : IScreen
 {
     private const string Title = "Match3";
     private static readonly string[] Bonuses = ["line_h", "bomb", "line_v"];
-    private static readonly PieceType[] Plain = [.. new[] { "bomb", "gem", "line_h" }.Select(id => GameScreen.Types[id])]; // for a level that shows nothing new
+    private static PieceType[] Plain => [.. new[] { "bomb", "gem", "line_h" }.Select(id => GameScreen.Types[id])]; // for a level that shows nothing new
     private static int Count => GameScreen.Levels.Length;
     private readonly Match3Game _game;
     private readonly CandyButton[] _tiles;
@@ -21,7 +21,7 @@ public class MenuScreen : IScreen
 
     public MenuScreen(Match3Game game, Level selected)
     {
-        (_game, _level) = (game, selected);
+        (_game, _level) = (game, GameScreen.LevelFiles.Latest(selected)); // the table may have been edited since
         _tiles = [.. GameScreen.Levels.Select((level, i) => new CandyButton(game, Layout.MenuTile(i, Count), level.Name))];
         _play = new(game, Layout.PlayButton(Count), "Play");
         var r = Layout.MenuSwitch(Count);

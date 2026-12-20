@@ -34,8 +34,8 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
         }
 
         var spawn = values.ContainsKey("spawn") ? Amounts("spawn") : [(types[Candy], 1)];
-        foreach (var (type, _) in spawn)
-            if (type is not { Layer: Layer.Main, Width: 1, Height: 1, CanFall: true }) throw Bad(values["spawn"].Line, "spawn", $"{type.Id} cannot fall in");
+        foreach (var type in spawn.Select(s => s.Type).Append(types[Candy])) // the free cells start with candies
+            if (type is not { Layer: Layer.Main, Width: 1, Height: 1, CanFall: true }) throw Bad(values.GetValueOrDefault("spawn").Line, "spawn", $"{type.Id} cannot fall in");
         var goals = values.ContainsKey("goal") ? Amounts("goal") : [];
         foreach (var (type, wanted) in goals)
         {

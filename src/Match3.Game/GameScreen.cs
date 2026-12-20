@@ -8,9 +8,10 @@ namespace Match3.Game;
 public class GameScreen(Match3Game game, int seed, GameSession session) : IScreen
 {
     public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
-    public static readonly Dictionary<string, PieceType> Types = PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv"));
-    public static readonly Level[] Levels = [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Levels"), "*.txt")
-        .Order(StringComparer.Ordinal).Select(path => Level.Load(path, Cfg, Types))];
+    public static readonly PieceTable Table = new(PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
+    public static Dictionary<string, PieceType> Types => Table.Types; // the edited ones; a running game keeps its own layers and sizes
+    public static readonly LevelFiles LevelFiles = new(Cfg, Types, Path.Combine(AppContext.BaseDirectory, "Assets", "Levels"));
+    public static Level[] Levels => LevelFiles.Levels;
     public int Seed { get; } = seed;
     public GameSession Session { get; } = session;
     public BoardView View { get; } = new(game, session.Sim);
@@ -23,7 +24,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     private Piece? _selPiece;
     private float _time, _overTime; // seconds open, seconds since Game Over
 
-    public GameScreen(Match3Game game, Level level, int seed) : this(game, seed, new(Cfg, new Random(seed), Types, level) { Limit = game.Limit }) { }
+    public GameScreen(Match3Game game, Level level, int seed) : this(game, seed, LevelFiles.NewGame(level, seed)) => Session.Limit = game.Limit;
 
     public void Update(GameTime gameTime)
     {
@@ -57,12 +58,12 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         }
         var hovered = View.CellAt(game.Mouse);
         if (game.Debug.IsOpen && game.RightClicked && hovered is { } h && Session.Sim.Board.Top(h) is { } piece)
-            game.Debug.Pick(piece.Type, piece.Color);
+            game.Debug.Pick(piece.Type.Id, piece.Color);
         var clicked = game.Clicked ? hovered : null;
         if (game.Debug.Picked is { } pick)
         {
             _sel = null;
-            if (clicked is { } at) Place(at, pick.Type, pick.Type.HasColor ? pick.Color : null);
+            if (clicked is { } at) Place(at, Session.Sim.Types[pick.Id], pick.Color);
             clicked = null; // a placing click never selects or swaps
         }
         var board = Session.Sim.Board;
@@ -105,9 +106,9 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         }
     }
 
-    private void Place(Cell cell, PieceType type, PieceColor? color)
+    private void Place(Cell cell, PieceType type, PieceColor color)
     {
-        string piece = color is { } c ? $"{c} {type.Id}" : type.Id, at = $"({cell.Row + 1},{cell.Col + 1})";
+        string piece = type.HasColor ? $"{color} {type.Id}" : type.Id, at = $"({cell.Row + 1},{cell.Col + 1})";
         if (!Session.Sim.Place(cell, type, color))
         {
             game.Log.Warning($"Cannot place {piece} at {at}: the piece there is moving or dying");

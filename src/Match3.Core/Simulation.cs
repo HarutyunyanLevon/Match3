@@ -10,7 +10,9 @@ public class Simulation
     public IReadOnlyList<Destroyer> Destroyers => _bonuses.Destroyers;
     public int Chain { get; private set; } // match passes since the board was last fully idle, at most MaxMultiplier
     static readonly Layer[] Layers = Enum.GetValues<Layer>();
+    public Dictionary<string, PieceType> Types { get; private set; }
     readonly GameConfig _cfg;
+    readonly Random _rng;
     readonly Falling _falling;
     readonly Swaps _swaps;
     readonly Bonuses _bonuses;
@@ -20,7 +22,7 @@ public class Simulation
 
     public Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types, IReadOnlyList<(PieceType Type, int Weight)> spawn)
     {
-        (Board, _cfg) = (board, cfg);
+        (Board, Types, _cfg, _rng) = (board, types, cfg, rng);
         _falling = new(board, rng, cfg, spawn, Events);
         _swaps = new(board, cfg, Events);
         _bonuses = new(board, cfg, types, Events, (at, once) => Hit(at, Cause.Bonus, once));
@@ -37,6 +39,27 @@ public class Simulation
         _rested = false;
         return true;
     }
+
+    // The table was edited: the pieces, what falls in and new bonuses follow it at once. Layers and sizes stay as they are until the next game.
+    public void Retype(Dictionary<string, PieceType> types)
+    {
+        var old = Types;
+        Types = new(old); // the table may have lost a row that is still on the board
+        foreach (var t in types.Values)
+            Types[t.Id] = old.TryGetValue(t.Id, out var o) ? t with { Layer = o.Layer, Width = o.Width, Height = o.Height } : t;
+        foreach (var layer in Layers)
+            foreach (var cell in Board.Cells)
+                if (Board[cell, layer] is { } p)
+                {
+                    p.Type = TypeOf(p.Type);
+                    if (p.Type.HasColor) p.Color ??= Generator.RandomColor(_rng, _cfg.Colors);
+                }
+        _falling.Spawn = [.. _falling.Spawn.Select(s => (TypeOf(s.Type), s.Weight))];
+        _bonuses.Types = Types;
+        _rested = false; // there may be no move now
+    }
+
+    public PieceType TypeOf(PieceType old) => Types.GetValueOrDefault(old.Id, old);
 
     // Runs inside the next Tick, because only events of a Tick are scored and logged.
     public void DestroyAll() => _destroyAll = true;
@@ -113,7 +136,7 @@ public class Simulation
                 matched.Add((Board[cells[0]]!.Color, cells, Events.Count(e => e is Killed) - kills));
                 // The candy at the bonus cell dies too (and fires if it is a bonus).
                 if (_bonuses.For(runs, cells.FindAll(c => Board[c]!.State == PieceState.Dying), _swaps.Moved) is not var (at, type)) continue;
-                Board[at] = new Piece(type, Board[at]!.Color);
+                Board[at, type.Layer] = new Piece(type, Board[at]!.Color);
                 Events.Add(new Created(at, type));
             }
             Events.Add(new Matched(matched, Chain));

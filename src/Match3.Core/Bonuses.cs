@@ -7,6 +7,7 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
 {
     readonly List<Destroyer> _destroyers = [];
     readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
+    public Dictionary<string, PieceType> Types { get; set; } = types;
     public IReadOnlyList<Destroyer> Destroyers => _destroyers;
     public bool Active => _destroyers.Count > 0 || _blasts.Count > 0;
 
@@ -22,7 +23,7 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
         // Placement: the crossing, else the piece moved last, else lowest-then-leftmost (16, 24).
         var at = cross.Where(destroyed.Contains).Concat(destroyed.Where(moved.Contains))
             .Append(destroyed.OrderByDescending(c => c.Row).ThenBy(c => c.Col).First()).First();
-        return (at, types[type]);
+        return (at, Types[type]);
     }
 
     public void Fire(Cell at, Effect e)

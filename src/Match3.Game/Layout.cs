@@ -179,15 +179,20 @@ public static class Layout
     // Debug window (F1): the game shrinks to the top left, the panel is right of it, the console goes below.
     public const int DebugWindowWidth = 1200;
     public static readonly Rectangle GameView = new(0, 0, WindowWidth, WindowHeight), DebugGameView = new(0, 0, WindowWidth * 2 / 3, WindowHeight * 2 / 3);
-    public const int DebugMargin = 20, DebugSpacing = 10, DebugSeedWidth = 160, DebugButtonPadding = 6;
+    public const int DebugMargin = 20, DebugSpacing = 10, DebugSeedWidth = 160, DebugButtonPadding = 6, DebugPanelTop = 62; // below the tabs
+    public const int DebugPanelWidth = DebugWindowWidth - 2 * DebugMargin - WindowWidth * 2 / 3;
     public const int DebugInfoSpacing = 30; // between the keys and what they do
     // Keys 1-8 pick a speed by its place here.
     public static readonly (string Text, float Scale)[] DebugSpeeds =
         [("1", 1), ("1/2", 1 / 2f), ("1/3", 1 / 3f), ("1/4", 1 / 4f), ("5/4", 5 / 4f), ("6/4", 6 / 4f), ("7/4", 7 / 4f), ("8/4", 8 / 4f)];
     public const float DebugStepTime = 1 / 60f, FpsRefreshTime = 1; // seconds
     // Piece palette: rows of square slots, a row label on the left and the type id under each type.
-    public const int PaletteTop = 130, PaletteLabelWidth = 90, PaletteSlot = 64, PaletteRowHeight = 100, PalettePerRow = 7;
-    public const int PaletteFont = 20, PaletteCaptionY = 12, PaletteBorder = 4;
+    public const int PaletteTop = 152, PaletteLabelWidth = 64, PaletteSlot = 52, PaletteStep = 70, PaletteRowHeight = 78, PalettePerRow = 8;
+    public const int PaletteLabelFont = 16, PaletteFont = 14, PaletteCaptionY = 10, PaletteCaptionWidth = PaletteStep - 4, PaletteBorder = 4;
+    // Pieces tab: the form fills columns of FormRows rows. FormTop is below the tab's buttons and two rows of the palette.
+    public const int FormTop = 250, FormRows = 8, FormRowHeight = 28, FormLabelWidth = 118, FormFieldWidth = 80;
+    public const float DisabledAlpha = 0.35f, BackTabAlpha = 0.6f;
+    public static readonly Color BadField = new(150, 30, 40);
     // Console: a row of filters, the scrolling list fills the rest of the window.
     public const int ConsoleFilterSpacing = 24, ConsoleCheckSpacing = 6;
     public const int ConsoleTokenLength = 3, ConsoleTokenWidth = 28; // a board token is 2 characters and a space

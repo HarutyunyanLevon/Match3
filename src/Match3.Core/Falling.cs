@@ -5,6 +5,7 @@ namespace Match3.Core;
 // Gravity, spawning, sliding, growing and falling.
 class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType Type, int Weight)> spawn, List<SimEvent> events)
 {
+    public IReadOnlyList<(PieceType Type, int Weight)> Spawn { get; set; } = spawn;
     readonly int[] _side = [.. Enumerable.Repeat(1, board.Size)]; // per column: where the last slide into it came from, 1 = right
 
     // The grid changes right away: pieces drop into gaps below them and are drawn above (Offset.Y < 0) until they fall in.
@@ -36,7 +37,7 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
             float top = empty + 1 < board.Size ? Math.Min(0, empty + 1 + (board[empty + 1, c]?.Offset.Y ?? 0)) : 0;
             for (int r = empty; r >= 0; r--)
             {
-                var p = board[r, c] = Generator.Next(rng, cfg.Colors, spawn);
+                var p = board[r, c] = Generator.Next(rng, cfg.Colors, Spawn);
                 p.State = PieceState.Falling;
                 p.Offset = new(0, --top - r);
             }
@@ -66,7 +67,7 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
                 {
                     // Unless it is held, it waits for what is still drawn in it, and for the gap below, so that they grow together.
                     if (!Closed(r, c) && (top[c] < r + 1 || (r + 1 < board.Size && board[r + 1, c] == null && !fed[r + 1, c]))) continue;
-                    (board[r, c] = Generator.Next(rng, cfg.Colors, spawn)).State = PieceState.Growing;
+                    (board[r, c] = Generator.Next(rng, cfg.Colors, Spawn)).State = PieceState.Growing;
                     top[c] = Math.Min(top[c], r);
                 }
                 else if (r > 0 && Closed(r - 1, c) && !board.IsHeld(new(r, c)) && top[c] >= r) Slide(r, c, top);

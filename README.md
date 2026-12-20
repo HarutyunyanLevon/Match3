@@ -59,8 +59,9 @@ Press **F1** on the Game Screen. Until then the game plays by the rules of `spec
 - **FPS** — frames per second and the slowest frame of the last second.
 - **Type / Colour** — pick a piece, then click board cells to place it, also while paused. Right-click a board piece to pick it. Esc stops placing. Moving pieces can't be replaced.
 - **Console** — info, warnings and errors, with filters for board state, swaps, matches and bonuses. Board state marks: `-` / `|` Line, `*` Bomb. Every new game clears the log and prints the board once; **Print board**, **Clear log** and **Save log** (`logs/` next to the game, the whole log) do the rest.
+- **Pieces tab** — edits `pieces.csv` while the game runs: pick a piece, change its values. Layer, width and height apply from the next game. Undo / Redo (Ctrl+Z / Ctrl+Y), **Save** (the project's file when run from the repo, and the copy next to the game), **Reload** from disk; `*` marks unsaved edits.
 
-Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. Plan: `docs/plans/debug-window.md`.
+Code: `DebugWindow.cs` and `PiecesTab.cs` (Myra UI), `PieceTable.cs` (undo, save), `GameLog.cs` and `Simulation.Place` in Core. Plan: `docs/plans/debug-window.md`.
 
 ## Tweaking
 

@@ -127,7 +127,7 @@ public class Shapes
     }
 
     private static void Draw(SpriteBatch sb, Texture2D[][] textures, PieceType type, PieceColor? color, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0) =>
-        Draw(sb, textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect], center, part, tint, size, angle);
+        Draw(sb, textures[color is { } c ? (int)c : Layout.PieceColors.Length] is var looks && (int)type.Effect < looks.Length ? looks[(int)type.Effect] : looks[0], center, part, tint, size, angle); // the table can give a candy an effect without a look
 
     private static void Draw(SpriteBatch sb, Texture2D tex, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0)
     {
