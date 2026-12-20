@@ -3,7 +3,7 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Falling, growing in place and reshuffling around blockers (docs/plans/mechanics.md, step 3).
+// Falling, sliding, growing in place and reshuffling around blockers (docs/plans/mechanics.md, steps 3 and 4).
 public class BlockedFallTests
 {
     static readonly GameConfig Cfg = new();
@@ -34,32 +34,218 @@ public class BlockedFallTests
 
     static bool IsFixed(Board b, Cell c) => b.IsHeld(c) || b[c] is { Type.CanFall: false };
 
-    // One tick: no overlaps, no early landings, fixed pieces stand still, and pieces grow only under something fixed.
+    // The cells pieces can get to from the top: straight down, or diagonally unless they would pass between two fixed corners.
+    static HashSet<Cell> Reachable(Board b)
+    {
+        bool Open(Cell c) => b.InBounds(c) && !(b[c] is { Type.CanFall: false, State: not PieceState.Dying }
+            || b[c, Layer.Cover] is { Type.CanBlock: true, State: not PieceState.Dying });
+        var found = new HashSet<Cell>();
+        var next = new Stack<Cell>(b.Cells.Where(c => c.Row == 0 && Open(c)));
+        while (next.TryPop(out var at))
+        {
+            if (!found.Add(at)) continue;
+            var down = at with { Row = at.Row + 1 };
+            if (!Open(down)) continue;
+            foreach (int d in new[] { -1, 0, 1 })
+                if (Open(down with { Col = at.Col + d })) next.Push(down with { Col = at.Col + d });
+        }
+        return found;
+    }
+
+    // Pieces drawn in the same column, also the one a slider is leaving, never overlap. Only at a corner may a slider
+    // pass over what it slides around: what stands above its new cell, and what it rested on in its old column.
+    static void NoOverlaps(Board b)
+    {
+        var drawn = new List<(Cell At, float Y, Piece P)>[b.Size];
+        for (int c = 0; c < b.Size; c++) drawn[c] = [];
+        foreach (var at in b.Cells)
+        {
+            if (b[at] is not { State: not PieceState.Swapping } p) continue;
+            drawn[at.Col].Add((at, at.Row + p.Offset.Y, p));
+            if (p.Offset.X == 0) continue;
+            Assert.Equal(-p.Offset.Y, Math.Abs(p.Offset.X));
+            drawn[at.Col + Math.Sign(p.Offset.X)].Add((at, at.Row + p.Offset.Y, p));
+        }
+        bool Corner((Cell At, float Y, Piece P) s, (Cell At, float Y, Piece P) o, int col) => s.P.Offset.X != 0
+            && (s.At.Col == col ? o.At == s.At with { Row = s.At.Row - 1 } && o.P.Offset == Vector2.Zero : o.Y >= s.At.Row);
+        for (int c = 0; c < b.Size; c++)
+            foreach (var x in drawn[c])
+                foreach (var y in drawn[c])
+                    if (x.P != y.P && Math.Abs(x.Y - y.Y) <= 0.999f && !Corner(x, y, c) && !Corner(y, x, c))
+                        Assert.Fail($"{x.At} drawn in row {x.Y} overlaps {y.At} in row {y.Y}");
+    }
+
+    // One tick: no overlaps, no early landings, fixed pieces stand still, and pieces grow only where none can ever get to.
     static void Step(Simulation s, float dt)
     {
         var b = s.Board;
         var still = b.Cells.Where(c => b[c] is { State: not PieceState.Dying } && IsFixed(b, c)).ToDictionary(c => c, c => b[c]!);
         var growing = TestBoards.Pieces(b).Where(p => p?.State == PieceState.Growing).ToHashSet();
+        var reachable = Reachable(b);
         s.Tick(dt);
         foreach (var (c, p) in still)
             if (IsFixed(b, c)) Assert.True(b[c] == p && p.Offset == Vector2.Zero, $"the piece fixed at {c} moved");
         foreach (var e in s.Events.OfType<Landed>())
-            Assert.False(e.Cell.Row + 1 < b.Size && b[e.Cell.Row + 1, e.Cell.Col] is { State: PieceState.Falling }, $"{e.Cell} landed early");
+        {
+            var under = e.Cell with { Row = e.Cell.Row + 1 };
+            Assert.False(b.InBounds(under) && (b[under] is { State: PieceState.Falling } || (b[under] == null && !b.IsHeld(under))), $"{e.Cell} landed early");
+        }
         foreach (var c in b.Cells)
             if (b[c] is { State: PieceState.Growing } p && !growing.Contains(p))
-                Assert.True(Enumerable.Range(0, c.Row + 1).Any(r => IsFixed(b, new(r, c.Col))), $"{c} grew under an open sky");
-        if (s.Reshuffling) return; // its pieces cross on purpose
-        for (int c = 0; c < b.Size; c++)
+                Assert.False(reachable.Contains(c), $"{c} grew where a piece could come");
+        if (!s.Reshuffling) NoOverlaps(b); // its pieces cross on purpose
+    }
+
+    // Bottom rows of a board of stones: B = box, I = stone under ice, . = empty.
+    static Board Stones(params string[] rows)
+    {
+        var b = new Board(TestBoards.Size);
+        foreach (var c in b.Cells)
         {
-            float above = float.MinValue;
-            for (int r = 0; r < b.Size; r++)
-            {
-                if (b[r, c] is not { State: not PieceState.Swapping } p) continue;
-                float y = r + p.Offset.Y;
-                Assert.True(y - above > 0.999f, $"({r}, {c}) is drawn {y - above} below the piece above");
-                above = y;
-            }
+            int i = c.Row - (b.Size - rows.Length);
+            char ch = i < 0 ? 'S' : rows[i][c.Col];
+            if (ch != '.') Put(b, ch == 'B' ? TestBoards.Box : TestBoards.Stone, c.Row, c.Col);
+            if (ch == 'I') Put(b, TestBoards.Ice, c.Row, c.Col);
         }
+        return b;
+    }
+
+    [Theory]
+    [InlineData("gem")]
+    [InlineData("stone")]
+    public void GapUnderABoxIsFilledFromTheSide(string type)
+    {
+        var b = Stones("BSSSSSSS",
+                       ".SSSSSSS");
+        Piece slider = Put(b, TestBoards.Types[type], 6, 1), above = b[5, 1]!, top = b[0, 1]!;
+        var s = Sim(b);
+        Step(s, Dt);
+        Assert.Same(slider, b[7, 0]);
+        Assert.Equal(PieceState.Falling, slider.State);
+        Assert.InRange(slider.Offset.X, 0.9f, 0.999f);
+        Assert.Equal(-slider.Offset.X, slider.Offset.Y);
+        Settle(s);
+        Assert.Same(slider, b[7, 0]);
+        Assert.Same(above, b[6, 1]); // its old column refills from the top
+        Assert.Same(top, b[1, 1]);
+        Assert.Same(TestBoards.Gem, b[0, 1]!.Type);
+    }
+
+    [Fact]
+    public void BothSidesTakeTurns()
+    {
+        var b = Stones("SSSBSSSS",
+                       "SSS.SSSS");
+        var s = Sim(b);
+        foreach (int from in new[] { 2, 4, 2, 4 })
+        {
+            b[7, 3] = null;
+            Piece slider = b[6, from]!;
+            Settle(s);
+            Assert.Same(slider, b[7, 3]);
+        }
+    }
+
+    [Fact]
+    public void SeveralGapsFillOneByOneAndLandOnlyAtTheBottom()
+    {
+        var b = Stones("BSSSSSSS",
+                       ".SSSSSSS",
+                       ".SSSSSSS",
+                       ".SSSSSSS");
+        Piece first = b[4, 1]!;
+        var s = Sim(b);
+        var landed = new List<Cell>();
+        for (int i = 0; i < 300; i++)
+        {
+            Step(s, Dt);
+            Assert.DoesNotContain(TestBoards.Pieces(b), p => p?.State == PieceState.Growing);
+            landed.AddRange(s.Events.OfType<Landed>().Select(e => e.Cell).Where(c => c.Col == 0));
+        }
+        Assert.Same(first, b[7, 0]);
+        Assert.Equal([new(7, 0), new(6, 0), new(5, 0)], landed);
+    }
+
+    [Fact]
+    public void SlidesChainDownAStaircase()
+    {
+        var b = Stones("SBBBBBBB",
+                       "SSBBBBBB",
+                       "SSSBBBBB",
+                       "SSS.BBBB"); // only slides get there
+        Piece[] steps = [b[6, 2]!, b[5, 1]!, b[4, 0]!];
+        var s = Sim(b);
+        Step(s, Dt);
+        Assert.Equal<Piece?>(steps, [b[7, 3], b[6, 2], b[5, 1]]);
+        Assert.All(steps, p => Assert.True(p.Offset.X < 0));
+        for (int i = 0; i < 300; i++)
+        {
+            Step(s, Dt);
+            Assert.DoesNotContain(TestBoards.Pieces(b), p => p?.State == PieceState.Growing);
+        }
+        Assert.Equal<Piece?>(steps, [b[7, 3], b[6, 2], b[5, 1]]);
+        Assert.DoesNotContain(null, TestBoards.Pieces(b));
+    }
+
+    [Theory]
+    [InlineData("SBSSSSSS", "B.BSSSSS")] // between two corners
+    [InlineData("IBISSSSS", "S.SSSSSS")] // held
+    [InlineData("SBISSSSS", "B.SSSSSS")]
+    public void NothingSlidesBetweenCornersOrFromUnderIce(params string[] rows)
+    {
+        var b = Stones(rows);
+        Piece left = b[6, 0]!, right = b[6, 2]!;
+        var s = Sim(b);
+        Step(s, Dt);
+        Assert.Equal(PieceState.Growing, b[7, 1]!.State);
+        Settle(s);
+        Assert.Same(left, b[6, 0]);
+        Assert.Same(right, b[6, 2]);
+    }
+
+    [Fact]
+    public void ACornerOnOneSideLeavesTheOther()
+    {
+        var b = Stones("SBSSSSSS",
+                       "B.SSSSSS");
+        var s = Sim(b);
+        for (int i = 0; i < 2; i++)
+        {
+            b[7, 1] = null;
+            Piece slider = b[6, 2]!;
+            Settle(s);
+            Assert.Same(slider, b[7, 1]);
+        }
+    }
+
+    // A destroyer along the row the slider leaves or enters hits it only while it is drawn there, and it dies on the spot.
+    [Theory]
+    [InlineData(6, 1)]
+    [InlineData(7, 0)]
+    public void DestroyerHitsASliderWhereItIsDrawn(int row, int col)
+    {
+        int hits = 0;
+        for (int delay = 0; delay < 40; delay++)
+        {
+            var b = Stones("BSSSSSSS",
+                           "SSSSSSSS");
+            for (int c = 3; c < 6; c++) b[row, c] = new Piece(c == 5 ? TestBoards.LineH : TestBoards.Gem, PieceColor.Red);
+            Piece slider = b[6, 1]!;
+            var s = Sim(b);
+            for (int i = 0; i < 100 && slider.State != PieceState.Dying; i++)
+            {
+                if (i == delay) b[7, 0] = null;
+                var before = slider.Offset;
+                Step(s, Dt);
+                if (slider.State != PieceState.Dying || slider.Offset.X == 0) continue;
+                hits++;
+                Assert.Contains(new Killed(new(row, col), TestBoards.Stone, null, 1), s.Events);
+                Assert.Equal(before, slider.Offset);
+                Assert.Equal(row == 6, slider.Offset.X > 0.5f);
+            }
+            Settle(s);
+        }
+        Assert.True(hits > 3);
     }
 
     [Theory]
@@ -94,9 +280,10 @@ public class BlockedFallTests
     [Theory]
     [InlineData("box")]
     [InlineData("ice")]
-    public void GapUnderABlockerGrowsInPlace(string type)
+    public void GapUnderAFullRowOfBlockersGrowsInPlace(string type)
     {
         var b = TestBoards.Full();
+        for (int c = 1; c < b.Size; c++) Put(b, TestBoards.Types[type], 3, c);
         var blocker = Put(b, TestBoards.Types[type], 3, 0);
         Piece held = b[3, 0]!, above = b[2, 0]!, low = b[4, 0]!;
         b[6, 0] = b[7, 0] = null;

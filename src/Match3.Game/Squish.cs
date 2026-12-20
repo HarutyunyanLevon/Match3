@@ -34,7 +34,8 @@ public class Squish(float fallMaxSpeed)
     public (Vector2 Scale, float Drop) Of(Piece p)
     {
         _motions.TryGetValue(p, out var m);
-        float stretch = Layout.FallStretch * m.Speed + Wobble(m.Age, m.Impact);
+        float fall = p.State == PieceState.Swapping ? 1 : 1 - Math.Abs(p.Offset.X); // a slide turns into a fall: no upright stretch at its start
+        float stretch = Layout.FallStretch * m.Speed * fall + Wobble(m.Age, m.Impact);
         var scale = Stretched(stretch);
         if (p.State == PieceState.Swapping)
         {

@@ -15,7 +15,7 @@ public class BoardView(Match3Game game, Simulation sim)
     // A light that fades out, growing from the first to the second size.
     private record struct Flash(Texture2D Texture, Vector2 At, Color Color, float From, float To, float Life, float Age = 0);
     private record struct Beam(Vector2 From, Vector2 Dir, Color Color, float Length = 0); // pixels
-    private record struct Swell(Cell At, float Shift, PieceColor? Color, float Age = 0); // a fired bomb; Shift = rows from At to where it was hit
+    private record struct Swell(Cell At, Vector2 Shift, PieceColor? Color, float Age = 0); // a fired bomb; Shift = cells from At to where it was hit
 
     private readonly List<Flash> _under = [], _over = []; // the pieces
     private readonly List<Beam> _beams = [];
@@ -115,11 +115,11 @@ public class BoardView(Match3Game game, Simulation sim)
         _particles.Burst(at, Layout.BlastCount, Layout.BlastSpeed, Layout.BlastColors);
     }
 
-    // A falling bomb is hit between two cells: how many rows below (or above) the cell it is drawn.
-    private float ShiftOf(Cell at) => Enumerable.Range(0, N)
-        .Where(r => sim.Board[r, at.Col] is { State: PieceState.Dying, Type.Effect: Effect.Bomb })
-        .Select(r => r + sim.Board[r, at.Col]!.Offset.Y - at.Row)
-        .FirstOrDefault(shift => MathF.Abs(shift) <= 0.5f);
+    // A falling or sliding bomb is hit between cells: how far from the centre of the cell it is drawn.
+    private Vector2 ShiftOf(Cell at) => sim.Board.Cells
+        .Where(c => sim.Board[c] is { State: PieceState.Dying, Type.Effect: Effect.Bomb })
+        .Select(c => new Vector2(c.Col - at.Col, c.Row - at.Row) + sim.Board[c]!.Offset)
+        .FirstOrDefault(shift => MathF.Abs(shift.X) <= 0.5f && MathF.Abs(shift.Y) <= 0.5f);
 
     // Offset `age` seconds after the last blast: never longer than ShakeSize.
     public static Vector2 Shake(float age)
@@ -197,7 +197,7 @@ public class BoardView(Match3Game game, Simulation sim)
     private void DrawSwell(SpriteBatch sb, Swell s)
     {
         float t = Math.Min(1, s.Age / GameScreen.Cfg.BombDelay), size = PieceSize * MathHelper.Lerp(1, Layout.SwellScale, t);
-        var center = Center(s.At.Row + s.Shift * (1 - t), s.At.Col);
+        var center = Center(s.At.Row + s.Shift.Y * (1 - t), s.At.Col + s.Shift.X * (1 - t));
         var bomb = GameScreen.Types["bomb"];
         Sprites.DrawCentered(sb, game.Sprites.Glow, center, Layout.SwellGlowSize, Sprites.Additive(Layout.BlastGlow, t));
         game.Shapes.DrawPiece(sb, bomb, s.Color, center, size);

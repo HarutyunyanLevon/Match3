@@ -129,19 +129,23 @@ public class Simulation
     }
 
     // The cell a grid cell's piece is drawn in: its centre is inside. May be above the board; swapping pieces count by their grid cell.
-    Cell DrawnAt(Cell at) => Board[at] is { State: not PieceState.Swapping } p ? at with { Row = (int)MathF.Floor(at.Row + p.Offset.Y + 0.5f) } : at;
+    Cell DrawnAt(Cell at)
+    {
+        if (Board[at] is not { State: not PieceState.Swapping } p) return at;
+        int row = (int)MathF.Floor(at.Row + p.Offset.Y + 0.5f);
+        return new(row, row == at.Row ? at.Col : at.Col + Math.Sign(p.Offset.X)); // a slide crosses both borders at once
+    }
 
     // The top-most piece in the cell that the cause can damage, and its grid cell. Cover and Bottom pieces stay in their cell;
-    // a Main piece counts where it is drawn, which while falling belongs to a lower grid cell.
+    // a Main piece counts where it is drawn, which while falling belongs to a lower grid cell, and while sliding to one beside it.
     (Cell From, Piece Piece)? Target(Cell at, Cause cause)
     {
         if (!Board.InBounds(at)) return null;
         if (Board[at, Layer.Cover] is { } cover && cover.Type.HitBy(cause)) // protects what is under it until it is gone
             return cover.State == PieceState.Dying || (cause == Cause.Match && cover.State == PieceState.Cracked) ? null : (at, cover);
-        for (int r = 0; r < Board.Size; r++)
+        foreach (var from in Board.Cells)
         {
-            var from = new Cell(r, at.Col);
-            if (Board[from] is not { State: not PieceState.Dying } p || DrawnAt(from) != at) continue;
+            if (Math.Abs(from.Col - at.Col) > 1 || Board[from] is not { State: not PieceState.Dying } p || DrawnAt(from) != at) continue;
             if (p.Type.HitBy(cause)) return (from, p);
             break;
         }
