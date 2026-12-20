@@ -55,11 +55,11 @@ public class Shapes
         }).Chunk(effects.Length)];
     }
 
-    // size = the candy without its shadow and halo.
-    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1)
+    // size = the candy without its shadow and halo; scale = its squish.
+    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null)
     {
         var tex = _textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)type.Effect];
-        sb.Draw(tex, center, null, Color.White * alpha, 0, new Vector2(tex.Width / 2f), size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
+        sb.Draw(tex, center, null, Color.White * alpha, 0, new Vector2(tex.Width / 2f), (scale ?? Vector2.One) * size * Layout.CandyTextureReach / tex.Width, SpriteEffects.None, 0);
     }
 
     private static Color[] Bake(Form form, Vector3 color, Effect effect)

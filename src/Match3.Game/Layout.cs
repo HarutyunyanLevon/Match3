@@ -65,5 +65,8 @@ public static class Layout
     public const int TrailLength = 140, BeamReach = 32, BlastTextureSize = 300;
     public const float BlastRing = 0.8f, BlastFlashTime = 0.2f; // ring radius inside its texture
 
+    // Squish (Squish.cs), as a part of the candy's height; seconds.
+    public const float FallStretch = 0.08f, LandSquash = 0.12f, SwapStretch = 0.05f, WobbleTime = 0.25f;
+
     public const float DeathPopScale = 1.2f, DeathPopPart = 0.3f;
 }

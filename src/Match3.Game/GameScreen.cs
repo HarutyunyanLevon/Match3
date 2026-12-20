@@ -13,6 +13,7 @@ public class GameScreen(Match3Game game) : IScreen
     public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
     public GameSession Session { get; } = new(Cfg, Random.Shared, PieceTypes.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "pieces.csv")));
     private readonly List<(Cell At, float Age)> _blasts = []; // bomb flashes, spec 27
+    private readonly Squish _squish = new(Cfg.FallMaxSpeed);
     private const int CellSize = Layout.CellSize;
     private int N => Session.Sim.Board.Size;
     private Rectangle BoardRect => Layout.BoardRect(N);
@@ -33,6 +34,7 @@ public class GameScreen(Match3Game game) : IScreen
             if (game.ButtonClicked(OkButton)) game.Screen = new MenuScreen(game);
             return;
         }
+        _squish.Step(Session.Sim, dt);
         for (int i = _blasts.Count - 1; i >= 0; i--)
             if ((_blasts[i] = (_blasts[i].At, _blasts[i].Age + dt)).Age > Cfg.BombDelay + Layout.BlastFlashTime) _blasts.RemoveAt(i);
         foreach (var e in Session.Sim.Events)
@@ -87,7 +89,9 @@ public class GameScreen(Match3Game game) : IScreen
             }
             if (_sel == new Cell(r, c) && layer == Layer.Main) size *= 1 + Layout.PulseAmount * MathF.Sin(_time * Layout.PulseSpeed);
             var center = new Vector2(Left + (c + offset.X + 0.5f) * CellSize, Top + (r + offset.Y + 0.5f) * CellSize);
-            game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha);
+            var (scale, drop) = _squish.Of(p);
+            center.Y += drop * size;
+            game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale);
         }
         // Spec 19-21: destroyers fly as beams.
         foreach (var d in Session.Sim.Destroyers)
