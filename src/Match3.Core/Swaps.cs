@@ -15,7 +15,7 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
     readonly List<Swap> _swaps = [];
     public int Count => _swaps.Count;
     readonly List<Cell> _moved = [];
-    public IReadOnlyList<Cell> Moved => _moved; // cells a player swap moved a piece into, resolved this tick (spec 16, 24)
+    public IReadOnlyList<Cell> Moved => _moved; // pairs of cells a player swap moved a piece into, resolved this tick (spec 16, 24)
 
     public bool TryStart(Cell a, Cell b)
     {
@@ -43,7 +43,7 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
 
             board[s.A]!.State = board[s.B]!.State = PieceState.Idle;
             board[s.A]!.Progress = board[s.B]!.Progress = 0;
-            if (!s.Returning && !Matcher.FindRuns(board).Any(r => r.Cells.Contains(s.A) || r.Cells.Contains(s.B)))
+            if (!s.Returning && !Matcher.Fires(board[s.A]!, board[s.B]!) && !Matcher.Fires(board[s.B]!, board[s.A]!) && !Matcher.FindRuns(board).Any(r => r.Cells.Contains(s.A) || r.Cells.Contains(s.B)))
             {
                 s.Returning = true;
                 s.T = 0;

@@ -31,6 +31,7 @@ public class GameSession
     {
         (_cfg, Sim, Level) = (cfg, sim, level);
         (TimeLeft, MovesLeft) = (level.Time, level.Moves);
+        sim.Wanted = type => GoalsLeft.Any(g => g.Type.Id == type.Id && g.Left > 0);
     }
 
     static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)

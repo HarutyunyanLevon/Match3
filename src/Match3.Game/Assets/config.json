@@ -17,6 +17,9 @@
   "DestroyerSpeed": 20,
   "BombDelay": 0.25,
   "BombRadius": 1,
+  "FlySpeed": 9,
+  "PaintRadius": 1,
+  "ColorTime": 0.4,
   "ReshuffleTextTime": 0.6,
   "ReshuffleSlideTime": 0.9
 }

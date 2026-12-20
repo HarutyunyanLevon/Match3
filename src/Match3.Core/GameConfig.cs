@@ -23,6 +23,9 @@ public record GameConfig
     public float DestroyerSpeed { get; init; } = 20f; // cells/s
     public float BombDelay { get; init; } = 0.25f; // seconds, spec 27
     public int BombRadius { get; init; } = 1; // cells from centre: 1 = 3x3, spec 27
+    public float FlySpeed { get; init; } = 9f; // cells/s of a butterfly
+    public int PaintRadius { get; init; } = 1; // cells from centre: 1 = 3x3
+    public float ColorTime { get; init; } = 0.4f; // seconds a colour ball needs for all its candies
     public float ReshuffleTextTime { get; init; } = 0.6f; // seconds the pieces stand still before they slide
     public float ReshuffleSlideTime { get; init; } = 0.9f; // seconds
 

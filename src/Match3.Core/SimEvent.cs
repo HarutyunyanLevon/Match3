@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Match3.Core;
 
 public abstract record SimEvent;
@@ -12,6 +14,8 @@ public record Spread(Cell From, Cell To, Piece Eaten) : SimEvent; // a new piece
 public record Recolored(Cell Cell, PieceColor Color) : SimEvent;
 public record Fired(Cell Cell, Effect Effect, PieceColor? Color) : SimEvent;
 public record Exploded(Cell Cell) : SimEvent; // a bomb's blast hit, BombDelay after it fired
+public record Painted(Cell Cell, PieceColor Color, List<Cell> Cells) : SimEvent; // a splash around Cell gave Cells its colour
+public record Zapped(Cell From, Vector2 At, PieceColor? Color) : SimEvent; // a colour ball fired from From hit a candy drawn at At (X = col, Y = row)
 public record Swapped(Cell A, Cell B) : SimEvent; // a swap finished and stays
 public record SwappedBack(Cell A, Cell B) : SimEvent; // the return slide of a failed swap finished
 public record ReshuffleStarted(bool Requested) : SimEvent; // not requested: no moves were left

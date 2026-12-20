@@ -48,7 +48,11 @@ public static class Matcher
         return groups;
     }
 
-    // First adjacent swap (right or down) that would create a match that hits something, or null if there is none.
+    // Swapping it with the other fires it, no match needed. A colour ball needs a colour, or another colour ball.
+    public static bool Fires(Piece p, Piece with) => p.Type.FiresOnSwap && p.Type.Effect != Effect.None
+        && (p.Type.Effect != Effect.Color || with.Color != null || with.Type.Effect == Effect.Color);
+
+    // First adjacent swap (right or down) that would create a match that hits something, or fire a piece; null if there is none.
     public static (Cell, Cell)? FindMove(Board board)
     {
         for (int r = 0; r < board.Size; r++)
@@ -57,6 +61,7 @@ public static class Matcher
                 {
                     var a = new Cell(r, c);
                     if (!board.InBounds(b) || !board.CanSwap(a) || !board.CanSwap(b)) continue;
+                    if (Fires(board[a]!, board[b]!) || Fires(board[b]!, board[a]!)) return (a, b);
                     (board[a], board[b]) = (board[b], board[a]);
                     bool match = FindRuns(board).Any(run => (run.Cells.Contains(a) || run.Cells.Contains(b)) && run.Cells.Any(at => Layers.Any(l => board[at, l] is { Type.HitByMatch: true })));
                     (board[a], board[b]) = (board[b], board[a]);

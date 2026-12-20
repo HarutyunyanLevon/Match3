@@ -8,6 +8,7 @@ public class Simulation
     public Board Board { get; }
     public List<SimEvent> Events { get; } = []; // what happened during the last Tick
     public IReadOnlyList<Destroyer> Destroyers => _bonuses.Destroyers;
+    public IReadOnlyList<Flyer> Flyers => _bonuses.Flyers;
     public int Chain { get; private set; } // match passes since the board was last fully idle, at most MaxMultiplier
     static readonly Layer[] Layers = Enum.GetValues<Layer>();
     public Dictionary<string, PieceType> Types { get; private set; }
@@ -26,7 +27,7 @@ public class Simulation
         (Board, Types, _cfg, _rng) = (board, types, cfg, rng);
         _falling = new(board, rng, cfg, spawn, Events);
         _swaps = new(board, cfg, Events);
-        _bonuses = new(board, cfg, types, Events, (at, once) => Hit(at, Cause.Bonus, once));
+        _bonuses = new(this, cfg, rng, types);
         _reshuffler = new(board, rng, cfg);
         _actors = new(board, rng, cfg, Events);
     }
@@ -72,6 +73,7 @@ public class Simulation
     public bool IsStuck { get; private set; } // no moves were left and no reshuffle could make one: the game is over
 
     public bool Ending { get; set; } // the game is over once the board is at rest: no reshuffle starts any more, and no piece acts
+    public Func<PieceType, bool> Wanted { get; set; } = _ => false; // what the goals still need: butterflies go there first
     public Limit Limit { get; set; } // what pieces that act count: seconds or moves
     public float UntilTurn(PieceType type) => _actors.Left(type, Limit); // seconds or moves, infinite if it never acts
     public int SwapsInFlight => _swaps.Count;
@@ -86,16 +88,27 @@ public class Simulation
         _falling.Fall(dt);
         // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
         _swaps.Tick(dt);
-        if (!_reshuffler.Tick(dt))
+        if (!_reshuffler.Tick(dt) && Matcher.FindMove(Board) == null) // a colour ball may still have one
         {
             IsStuck = _rested = true; // no new search, so no new try, until something changes
             Events.Add(new NoMoves());
         }
+        FireSwapped();
         Collect();
         bool atRest = !Matches() && AllIdle();
         if (!Ending && !Reshuffling && _actors.Tick(dt, Types.Values, Limit, atRest)) atRest = false;
         if (atRest) Rest();
         else _rested = false;
+    }
+
+    // Pieces that fire by being swapped. One that is in a match now fires with that instead.
+    void FireSwapped()
+    {
+        if (_swaps.Moved.Count == 0) return;
+        var runs = Matcher.FindRuns(Board);
+        foreach (var swap in _swaps.Moved.Chunk(2))
+            foreach (var (at, other) in new[] { (swap[0], swap[1]), (swap[1], swap[0]) })
+                if (Matcher.Fires(Board[at]!, Board[other]!) && !runs.Exists(r => r.Cells.Contains(at))) Kill(at, Layer.Main, with: Board[other]);
     }
 
     // Pieces that stand still in the bottom row leave the board there.
@@ -181,9 +194,22 @@ public class Simulation
         return new(row, row == at.Row ? at.Col : at.Col + Math.Sign(p.Offset.X)); // a slide crosses both borders at once
     }
 
+    // The living Main pieces that are drawn on the board: their grid cell and the one they are drawn in.
+    internal IEnumerable<(Cell From, Cell At, Piece Piece)> Shown() => Board.Cells
+        .Where(c => Board[c] is { State: not PieceState.Dying }).Select(c => (c, DrawnAt(c), Board[c]!)).Where(s => Board.InBounds(s.Item2));
+
+    // Where a piece is drawn (X = col, Y = row); null once it is dying or gone.
+    internal Vector2? PosOf(Piece p) => p.State != PieceState.Dying && CellOf(p) is { } at ? new Vector2(at.Col, at.Row) + p.Offset : null;
+    Cell? CellOf(Piece p)
+    {
+        foreach (var at in Board.Cells)
+            if (Board[at, p.Type.Layer] == p) return at;
+        return null;
+    }
+
     // The top-most piece in the cell that the cause can damage, and its grid cell. Cover and Bottom pieces stay in their cell;
     // a Main piece counts where it is drawn, which while falling belongs to a lower grid cell, and while sliding to one beside it.
-    (Cell From, Piece Piece)? Target(Cell at, Cause cause)
+    internal (Cell From, Piece Piece)? Target(Cell at, Cause cause)
     {
         if (!Board.InBounds(at)) return null;
         if (Board[at, Layer.Cover] is { } cover && cover.Type.HitBy(cause)) // protects what is under it until it is gone
@@ -198,9 +224,22 @@ public class Simulation
     }
 
     // The one way to damage: takes 1 hp. once = the pieces this match, blast or flight has already hit.
-    void Hit(Cell at, Cause cause, HashSet<Piece> once)
+    internal void Hit(Cell at, Cause cause, HashSet<Piece> once)
     {
-        if (Target(at, cause) is not var (from, p) || !once.Add(p)) return;
+        if (Target(at, cause) is var (from, p) && once.Add(p)) Damage(from, at, p, cause);
+    }
+
+    // A bonus hits this very piece, wherever it is now; a cover over it takes the hit.
+    internal void Strike(Piece p)
+    {
+        if (CellOf(p) is not { } at) return;
+        if (p.Type.Layer != Layer.Main || Board[at, Layer.Cover] is { Type.HitByBonus: true }) Hit(at, Cause.Bonus, []);
+        else if (p.State != PieceState.Dying && p.Type.HitByBonus) Damage(at, DrawnAt(at), p, Cause.Bonus);
+    }
+
+    // at = the cell it is drawn in.
+    void Damage(Cell from, Cell at, Piece p, Cause cause)
+    {
         if (--p.Hp <= 0)
         {
             Kill(from, p.Type.Layer);
@@ -211,7 +250,8 @@ public class Simulation
     }
 
     // The one way a piece is destroyed: it starts dying where it is drawn, scores, and fires its effect from there (spec 19, 22, 27, 28).
-    void Kill(Cell at, Layer layer, bool collected = false)
+    // with = what it was swapped with, if that destroys it.
+    void Kill(Cell at, Layer layer, bool collected = false, Piece? with = null)
     {
         if (Board[at, layer] is not { } p || p.State == PieceState.Dying) return;
         var drawn = at;
@@ -221,6 +261,7 @@ public class Simulation
             _swaps.Cancel(at);
             if (p.State == PieceState.Swapping) p.Offset = Vector2.Zero;
         }
+        var pos = new Vector2(at.Col, at.Row) + p.Offset;
         p.State = PieceState.Dying;
         p.Progress = p.Velocity = 0;
         int chain = Math.Max(1, Chain); // only matches make it longer; a piece collected by a swap dies before the first one
@@ -229,7 +270,7 @@ public class Simulation
         if (e != Effect.None)
         {
             Events.Add(new Fired(drawn, e, p.Color));
-            _bonuses.Fire(drawn, e);
+            _bonuses.Fire(drawn, pos, p, with);
         }
         if (layer == Layer.Main) Hit(drawn, Cause.Above, []);
     }

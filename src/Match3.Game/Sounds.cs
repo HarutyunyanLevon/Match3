@@ -86,7 +86,7 @@ public class Sounds
         Landed => Sound.Land,
         Created => Sound.Sparkle,
         Fired { Effect: Effect.Bomb } => Sound.Fuse,
-        Fired => Sound.Beam,
+        Fired { Effect: Effect.LineH or Effect.LineV } => Sound.Beam,
         Exploded => Sound.Boom,
         SwappedBack => Sound.Bonk,
         ReshuffleStarted => Sound.Shuffle,

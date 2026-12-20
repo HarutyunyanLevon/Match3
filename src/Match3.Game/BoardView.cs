@@ -64,7 +64,7 @@ public class BoardView(Match3Game game, Simulation sim)
                     if (sim.Board[d.Cell, d.Type.Layer] is { } hit) _squish.Jolt(hit);
                     break;
                 case Fired { Effect: Effect.Bomb } f: _swells.Add(new(f.Cell, ShiftOf(f.Cell), f.Color)); break;
-                case Fired f: Shoot(Center(f.Cell.Row, f.Cell.Col), f.Effect == Effect.LineH ? Vector2.UnitX : Vector2.UnitY, Layout.ColorOf(f.Color)); break;
+                case Fired { Effect: Effect.LineH or Effect.LineV } f: Shoot(Center(f.Cell.Row, f.Cell.Col), f.Effect == Effect.LineH ? Vector2.UnitX : Vector2.UnitY, Layout.ColorOf(f.Color)); break;
                 case Exploded x: Explode(x.Cell); break;
             }
     }
