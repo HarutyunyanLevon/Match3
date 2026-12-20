@@ -6,7 +6,7 @@ using Effect = Match3.Core.Effect;
 
 namespace Match3.Game;
 
-// Sugar candies, baked once at startup from distance fields: every colour x every effect.
+// Sugar candies, baked once at startup from distance fields: every colour x every look.
 // Shape space: the candy fills about [-1, 1], y down; the texture reaches Layout.CandyTextureReach for the shadow and halo.
 public class Shapes
 {
@@ -33,10 +33,12 @@ public class Shapes
     private static readonly Vector2[] Plates =
         [new(0.02f, 0.04f), .. Enumerable.Range(1, 7).Select(i => Direction(i * Tau / 7 + 0.35f * Sin(i * 5)) * (0.62f + 0.1f * Sin(i * 9)))];
 
-    private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Effect]
-    private readonly Texture2D[][] _lights; // same indexes: the part of a bonus that lights up, additive
+    private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Look]
+    private readonly Texture2D[][] _lights; // same indexes: the part of a bonus or chameleon that lights up, additive
 
-    private static readonly string[] Candies = ["gem", "line_h", "line_v", "bomb"]; // the rest is in Blocks, or a tile
+    private enum Look { Plain, LineH, LineV, Bomb, Chameleon } // the first ones are the effects, in their order
+    private static readonly string[] Candies = ["gem", "line_h", "line_v", "bomb", Chameleon]; // the rest is in Blocks, or a tile
+    private const string Chameleon = "chameleon";
     private readonly Dictionary<string, Texture2D> _blocks;
     private readonly Texture2D[] _cracks; // by stage, from 1
     private readonly Match3Game _game;
@@ -48,31 +50,31 @@ public class Shapes
         _game = game;
         var gd = game.GraphicsDevice;
         _tile = Texture(gd, tile, tile, p => Vector4.One * Inside(RoundedBox(p, new Vector2(tile / 2f), Layout.TileRadius)));
-        Effect[] effects = [Effect.None, Effect.LineH, Effect.LineV, Effect.Bomb]; // in enum order; only the Candies use them
-        _textures = BakeAll((form, color, effect, p) => Sample(form, color, effect, p));
-        _lights = BakeAll((form, _, effect, p) => effect == Effect.None ? Vector4.Zero : Lights(form, effect, p));
+        Look[] all = Enum.GetValues<Look>();
+        _textures = BakeAll((form, color, look, p) => Sample(form, color, look, p));
+        _lights = BakeAll((form, _, look, p) => look == Look.Plain ? Vector4.Zero : Lights(form, look, p));
         _blocks = Blocks.Looks.ToDictionary(look => look.Key, look => BakeBlock(look.Value));
         _cracks = [.. Enumerable.Range(1, Layout.CrackStages).Select(stage => BakeBlock(p => Blocks.Cracks(p, stage)))];
 
         Texture2D BakeBlock(Func<Vector2, Vector4> sample) => Texture(gd, size, size, p => sample(p * (2 * Layout.CandyTextureReach / size)));
 
-        Texture2D[][] BakeAll(Func<Form, Vector3, Effect, Vector2, Vector4> sample)
+        Texture2D[][] BakeAll(Func<Form, Vector3, Look, Vector2, Vector4> sample)
         {
-            var baked = new Color[(Layout.PieceColors.Length + 1) * effects.Length][];
+            var baked = new Color[(Layout.PieceColors.Length + 1) * all.Length][];
             Parallel.For(0, baked.Length, i =>
             {
-                var (color, effect) = (i / effects.Length, effects[i % effects.Length]);
+                var (color, look) = (i / all.Length, all[i % all.Length]);
                 var (form, rgb) = color < Layout.PieceColors.Length
                     ? (Forms[color], Layout.PieceColors[color].ToVector3())
                     : (Forms[Layout.NeutralShape], Layout.Neutral.ToVector3());
-                baked[i] = Bake(p => sample(form, rgb, effect, p));
+                baked[i] = Bake(p => sample(form, rgb, look, p));
             });
             return [.. baked.Select(data =>
             {
                 var tex = new Texture2D(gd, size, size);
                 tex.SetData(data);
                 return tex;
-            }).Chunk(effects.Length)];
+            }).Chunk(all.Length)];
         }
     }
 
@@ -109,7 +111,7 @@ public class Shapes
         _game.DrawTextCentered($"{type.Symbol}", Layout.TileFont, center, Layout.Text, zoom, alpha);
     }
 
-    // Over a bomb: its core and cracks glow by heat = 0..1.
+    // Over a bomb its core and cracks, over a chameleon its rim and tail: they glow by heat = 0..1.
     public void DrawHeat(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float heat, Vector2 scale) =>
         Draw(sb, _lights, type, color, center, null, Sprites.Additive(Color.White, heat), scale * size);
 
@@ -127,7 +129,10 @@ public class Shapes
     }
 
     private static void Draw(SpriteBatch sb, Texture2D[][] textures, PieceType type, PieceColor? color, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0) =>
-        Draw(sb, textures[color is { } c ? (int)c : Layout.PieceColors.Length] is var looks && (int)type.Effect < looks.Length ? looks[(int)type.Effect] : looks[0], center, part, tint, size, angle); // the table can give a candy an effect without a look
+        Draw(sb, textures[color is { } c ? (int)c : Layout.PieceColors.Length][(int)LookOf(type)], center, part, tint, size, angle);
+
+    private static Look LookOf(PieceType type) =>
+        type.Id == Chameleon ? Look.Chameleon : (Look)type.Effect < Look.Chameleon ? (Look)type.Effect : Look.Plain; // the table can give a candy an effect without a look
 
     private static void Draw(SpriteBatch sb, Texture2D tex, Vector2 center, Rectangle? part, Color tint, Vector2 size, float angle = 0)
     {
@@ -148,30 +153,31 @@ public class Shapes
     }
 
     // Premultiplied colour of one point: shadow, then the halo of a bonus, then the candy.
-    private static Vector4 Sample(Form form, Vector3 color, Effect effect, Vector2 p)
+    private static Vector4 Sample(Form form, Vector3 color, Look look, Vector2 p)
     {
         const float shadowInner = -0.12f, shadowOuter = 0.2f;
         float d = Distance(form, p), shadow = Distance(form, p - new Vector2(0, Layout.CandyShadowDrop));
         var result = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(shadowInner, shadowOuter, shadow)));
-        if (effect != Effect.None && d > 0)
+        if (look is Look.LineH or Look.LineV or Look.Bomb && d > 0)
             result = Over(result, Vector3.Lerp(color, Vector3.One, Layout.HaloWhiteness), Layout.HaloAlpha * Exp(-d * d / (Layout.HaloWidth * Layout.HaloWidth)));
         float body = Body(d);
-        return body > 0 ? Over(result, Candy(form, color, effect, p), body) : result;
+        return body > 0 ? Over(result, Candy(form, color, look, p), body) : result;
     }
 
     internal static float Body(float distance) => 1 - Smooth(-0.02f, 0.02f, distance);
 
-    // The fire of a Bomb, or the whole Line with its stripes brightest. Alpha 0 = additive.
-    private static Vector4 Lights(Form form, Effect effect, Vector2 p)
+    // The fire of a Bomb, the rim and tail of a chameleon, or the whole Line with its stripes brightest. Alpha 0 = additive.
+    private static Vector4 Lights(Form form, Look look, Vector2 p)
     {
         const float plain = 0.5f;
-        float body = Body(Distance(form, p));
-        if (effect != Effect.Bomb) return new(Vector3.One * (body * MathHelper.Lerp(plain, 1, Stripes(effect == Effect.LineH ? p.Y : p.X))), 0);
+        float d = Distance(form, p), body = Body(d);
+        if (look == Look.Chameleon) return new(Vector3.Lerp(Rainbow(p), Vector3.One, plain) * (body * Max(Rim(d), Tail(form, p))), 0);
+        if (look != Look.Bomb) return new(Vector3.One * (body * MathHelper.Lerp(plain, 1, Stripes(look == Look.LineH ? p.Y : p.X))), 0);
         var (fire, hot, _) = Fire(p);
         return new(fire * (hot * body), 0);
     }
 
-    private static Vector3 Candy(Form form, Vector3 color, Effect effect, Vector2 p)
+    private static Vector3 Candy(Form form, Vector3 color, Look look, Vector2 p)
     {
         const float step = 0.01f, ambient = 0.25f, lift = 0.16f, gloss = 0.12f, glossPower = 10;
         var (dx, dy) = (new Vector2(step, 0), new Vector2(0, step));
@@ -183,10 +189,38 @@ public class Shapes
         var deep = color * color * 0.75f + color * 0.12f;
         var c = Vector3.Lerp(deep, Vector3.Lerp(color, Vector3.One, lift), ambient + (1 - ambient) * lit);
         c = Vector3.Lerp(c, Vector3.One, Sugar(p) * (0.35f + 0.65f * lit));
-        if (effect is Effect.LineH or Effect.LineV)
-            c = Vector3.Lerp(c, Layout.Stripe.ToVector3() * (0.72f + 0.3f * lit), Stripes(effect == Effect.LineH ? p.Y : p.X));
-        if (effect == Effect.Bomb) c = Crack(c, p);
+        if (look is Look.LineH or Look.LineV)
+            c = Vector3.Lerp(c, Layout.Stripe.ToVector3() * (0.72f + 0.3f * lit), Stripes(look == Look.LineH ? p.Y : p.X));
+        if (look == Look.Bomb) c = Crack(c, p);
+        if (look == Look.Chameleon)
+        {
+            c = Vector3.Lerp(c, Rainbow(p) * (0.6f + 0.5f * lit), Rim(Distance(form, p)));
+            c = Vector3.Lerp(c, Layout.Stripe.ToVector3() * (0.72f + 0.3f * lit), Tail(form, p));
+        }
         return c + Vector3.One * (gloss * Pow(Clamp01(Vector3.Dot(normal, Shine)), glossPower));
+    }
+
+    // A chameleon's rim: a band of all candy colours around the outline.
+    private static float Rim(float distance) => Smooth(-0.18f, -0.14f, distance);
+
+    private static Vector3 Rainbow(Vector2 p)
+    {
+        const int turns = 2;
+        float at = (Atan2(p.Y, p.X) / Tau + 1) * Layout.Rainbow.Length * turns;
+        int i = (int)at;
+        Vector3 Of(int n) => Layout.Rainbow[n % Layout.Rainbow.Length].ToVector3();
+        return Vector3.Lerp(Of(i), Of(i + 1), Smooth(0.3f, 0.7f, at - i));
+    }
+
+    // Its curled tail: a spiral that gets thinner inwards.
+    private static float Tail(Form form, Vector2 p)
+    {
+        p.Y -= form.Drop;
+        const float outer = 0.36f, coil = 0.17f, coils = 1.8f, width = 0.052f, soft = 0.025f;
+        float near = float.MaxValue, turn = (Atan2(p.Y, p.X) / Tau + 1) % 1, r = p.Length();
+        for (float t = turn; t <= coils; t++)
+            if (outer - coil * t > 0) near = Min(near, Abs(r - (outer - coil * t)) - width * (1 - 0.35f * t / coils));
+        return 1 - Smooth(-soft, soft, near);
     }
 
     // Sugar grains: one jittered dot per grid square, some squares empty; returns how white the point is.

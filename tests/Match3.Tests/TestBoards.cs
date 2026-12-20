@@ -13,7 +13,10 @@ static class TestBoards
     public static readonly PieceType Box = new("box", 'B', Hp: 2, CanBlock: true, HitByNear: true, HitByBonus: true, DropChance: 0.3f);
     public static readonly PieceType Jelly = new("jelly", 'J', Layer.Bottom, HitByAbove: true);
     public static readonly PieceType Stone = new("stone", 'T', CanFall: true, HitByBonus: true);
-    public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone }.ToDictionary(t => t.Id);
+    public static readonly PieceType Slime = new("slime", 'S', CanBlock: true, HitByNear: true, HitByBonus: true, Act: Act.Spread, ActSeconds: 4, ActMoves: 1);
+    public static readonly PieceType Cherry = new("cherry", 'H', CanFall: true, CanSwap: true, Collect: true);
+    public static readonly PieceType Chameleon = Gem with { Id = "chameleon", Symbol = 'M', Act = Act.Recolor, ActSeconds = 3, ActMoves = 1 };
+    public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone, Slime, Cherry, Chameleon }.ToDictionary(t => t.Id);
     public static readonly Level Plain = new("Plain", new GameConfig().Duration, new GameConfig().Moves, [(Gem, 1)]);
 
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.

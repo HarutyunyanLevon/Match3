@@ -1,7 +1,7 @@
 name: Box
 shows: box
 goal: box 28
-time: 40
+time: 45
 moves: 30
 main:
 ........

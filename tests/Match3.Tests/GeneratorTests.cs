@@ -61,11 +61,12 @@ public class GeneratorTests
             Generator.Fill(new Board(4), new Random(1), new GameConfig(), TestBoards.Gem)).Message);
 
     // Random boxes, stones, ice and jelly, each on this part of the cells.
-    internal static Board Layout(Random rng, double density)
+    internal static Board Layout(Random rng, double density) => Layout(rng, density, TestBoards.Box, TestBoards.Stone, TestBoards.Ice, TestBoards.Jelly);
+    internal static Board Layout(Random rng, double density, params PieceType[] types)
     {
         var board = new Board(TestBoards.Size);
         foreach (var cell in board.Cells)
-            foreach (var type in new[] { TestBoards.Box, TestBoards.Stone, TestBoards.Ice, TestBoards.Jelly })
+            foreach (var type in types)
                 if (rng.NextDouble() < density) board[cell, type.Layer] = new Piece(type);
         return board;
     }

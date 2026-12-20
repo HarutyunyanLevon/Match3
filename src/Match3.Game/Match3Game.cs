@@ -92,6 +92,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         var screen = new GameScreen(this, level, seed);
         Screen = screen;
         Log.Clear();
+        foreach (string problem in GameScreen.LevelFiles.LeftOut) Log.Error($"{problem}. The level is not in the menu");
         Log.Info($"New game, level {level.Name}, seed {seed}");
         Log.Board(screen.Session.Sim.Board);
     }
@@ -100,7 +101,8 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public void Retype()
     {
         (Screen as GameScreen)?.Session.Retype(GameScreen.Types);
-        foreach (string problem in GameScreen.LevelFiles.Read(GameScreen.Types)) Log.Error($"{problem}. Its next games use its last good version");
+        foreach (string problem in GameScreen.LevelFiles.Read(GameScreen.Types))
+            Log.Error(GameScreen.LevelFiles.LeftOut.Contains(problem) ? $"{problem}. The level is not in the menu" : $"{problem}. Its next games use its last good version");
     }
 
     protected override void Draw(GameTime gameTime)

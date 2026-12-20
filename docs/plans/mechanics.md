@@ -43,7 +43,7 @@ The existing columns are renamed so they read as questions. `clickable` goes awa
 | `hit_by_match`, `hit_by_near`, `hit_by_bonus`, `hit_by_above` | What damages it: a match on it, a match beside it, a bonus, the piece above it being destroyed |
 | `effect` | What it fires when destroyed: none, line_h, line_v, bomb, color, fly, paint |
 | `fires_on_swap` | 1 = swapping it fires it, no match needed |
-| `act`, `act_seconds`, `act_moves` | What it does by itself (none, spread, recolor) and how often in each mode |
+| `act`, `act_seconds`, `act_moves` | What it does by itself (none, spread, recolor) and how often in each mode, 0 = never |
 | `collect` | 1 = collected when it reaches the bottom row |
 | `drop_chance` | 0 to 1: chance to leave a new bonus when destroyed |
 
@@ -71,7 +71,10 @@ Starting values ("-" = 0 or none):
 - **Hit**: every hit takes 1 hp from the top layer of the cell that the cause can damage. Ice takes the hit, and the candy under it survives. One match, blast or flight hits a multicell piece once. Ice takes at most one hit per `DeathTime`, so a match made only of iced candies does not break it at once.
 - **Match bonus under ice**: it goes to a matched cell that was really destroyed. If there is none, no bonus is made.
 - **Diagonal fall**: straight down always goes first. Only when nothing above a gap can fall into it, the falling single-cell piece up-left or up-right of it slides in, one cell at a time, and falls on from there. If both sides could, they take turns, by a rule and not by chance. Candies held by ice never slide, and nothing slides between two blockers that touch only at a corner.
-- **Slime**: when its time comes and no slime was hit since the last time, one random slime takes over a plain candy beside it.
+- **Collect**: a cherry that stands still in the bottom row, not under ice, leaves the board. It counts and scores like a destroyed piece, with the multiplier of the chain it comes in, but does not make the chain longer.
+- **Turns**: all pieces of a type act together, on one clock. In a moves game a turn comes once the board is at rest after the move, so its whole cascade counts; quick moves made before that share one turn. Only pieces that stand still and are not iced take part. The clock stands still during a reshuffle, while paused and once the game is decided.
+- **Slime**: when its turn comes and no slime was hit since the last one, one random slime takes over a plain candy beside it.
+- **Chameleon**: at each turn all of them change to another random colour. They shine up in the last second before it; in a moves game they shine all the time, because every move changes them.
 - **Colour ball**: hit by a bonus instead of swapped, it takes a random colour.
 - **Butterfly**: flies to a random piece the goal still needs, else a random candy, and hits it once. If its target disappears on the way, it picks another.
 - **Paint**: gives its colour to the coloured pieces in the 3x3 around it.
@@ -96,8 +99,9 @@ cover:
 ```
 
 - `goal` is a piece and how many of it must be destroyed or collected, so one rule covers all levels ("butterfly 5", "cherry 3"). Several goals are allowed. No goal means best score.
+- `goal: slime all` is reached when none is left on the board. The number shown is how many there are now, so it grows when slime spreads. A count would let a player clear the board of slime too early and never win.
 - `spawn` lists what falls in from the top, with weights, such as `gem 20, cherry 1`.
-- Unknown pieces, wrong row lengths and goals for missing pieces stop the start with the file and line.
+- Unknown pieces, wrong row lengths and goals for missing pieces leave the level out of the menu, with an error in the log that names the file and line. The game only refuses to start when no level loads.
 - A multicell piece writes its letter in every cell it covers.
 
 ## Architecture changes

@@ -7,3 +7,6 @@ ice,I,Cover,1,1,2,0,0,0,0,1,1,0,1,0,none,0,none,0,0,0,0
 box,B,Main,1,1,2,0,0,0,0,1,0,1,1,0,none,0,none,0,0,0,0.3
 jelly,J,Bottom,1,1,1,0,0,0,0,0,0,0,0,1,none,0,none,0,0,0,0
 stone,T,Main,1,1,1,1,0,0,0,0,0,0,1,0,none,0,none,0,0,0,0
+slime,S,Main,1,1,1,0,0,0,0,1,0,1,1,0,none,0,spread,4,1,0,0
+cherry,H,Main,1,1,1,1,1,0,0,0,0,0,0,0,none,0,none,0,0,1,0
+chameleon,M,Main,1,1,1,1,1,1,1,0,1,0,1,0,none,0,recolor,3,1,0,0

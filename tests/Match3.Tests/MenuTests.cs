@@ -36,6 +36,9 @@ public class MenuTests
         Assert.Equal("Break 12 ice \u00b7 25 moves", MenuScreen.GoalText(level with { Goals = [(TestBoards.Ice, 12)] }, Limit.Moves));
         Assert.Equal("Break 2 boxes, clear 20 jellies, break 1 stone \u00b7 60 seconds",
             MenuScreen.GoalText(level with { Goals = [(TestBoards.Box, 2), (TestBoards.Jelly, 20), (TestBoards.Stone, 1)] }, Limit.Time));
+        Assert.Equal("Collect 5 cherries, pop 20 chameleons, clear all slime \u00b7 25 moves",
+            MenuScreen.GoalText(level with { Goals = [(TestBoards.Cherry, 5), (TestBoards.Chameleon, 20), (TestBoards.Slime, Level.All)] }, Limit.Moves));
+        Assert.Equal("Clear all boxes \u00b7 25 moves", MenuScreen.GoalText(level with { Goals = [(TestBoards.Box, Level.All)] }, Limit.Moves));
     }
 
     [Theory]

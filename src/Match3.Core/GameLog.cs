@@ -69,6 +69,9 @@ public class GameLog
                         Info($"Matched {color?.ToString() ?? "uncoloured"} x{m.Chain}: {string.Join(' ', cells.Select(At))}", LogFlag.Matches);
                     break;
                 case Damaged d: Info($"Damaged {d.Type.Id} at {At(d.Cell)}: {d.Hp} hp left", LogFlag.Matches); break;
+                case Collected c: Info($"Collected {c.Type.Id} at {At(c.Cell)}", LogFlag.Matches); break;
+                case Spread s: Info($"{s.Eaten.Color} candy at {At(s.To)} taken over from {At(s.From)}", LogFlag.Matches); break;
+                case Recolored r: Info($"{At(r.Cell)} turned {r.Color}", LogFlag.Matches); break;
                 case Created c: Info($"Created {c.Type.Effect} at {At(c.Cell)}", LogFlag.Bonuses); break;
                 case Fired f: Info($"Fired {f.Effect} at {At(f.Cell)}", LogFlag.Bonuses); break;
                 case GoalReached g: Info($"Goal reached: {g.Type.Id}"); break;
@@ -112,5 +115,5 @@ public class GameLog
     }
 
     // Plain candies have none.
-    static char Mark(PieceType type) => type is { Effect: Effect.None, CanMatch: true } ? ' ' : type.Symbol;
+    static char Mark(PieceType type) => type is { Effect: Effect.None, Act: Act.None, CanMatch: true } ? ' ' : type.Symbol;
 }

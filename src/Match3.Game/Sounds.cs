@@ -6,7 +6,7 @@ using static System.MathF;
 namespace Match3.Game;
 
 // Pop is the first of PopSteps sounds, one for each combo step.
-public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Crack, Break, Splat, Win, Pop }
+public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Crack, Break, Splat, Win, Collect, Ooze, Recolor, Pop }
 
 // All sounds, computed once at startup, and when they play. Without an audio device the game stays silent.
 public class Sounds
@@ -21,7 +21,7 @@ public class Sounds
     // Loudest sample of each sound, 1 = full scale. Low enough for several sounds at once.
     private const float PopPeak = 0.34f, SelectPeak = 0.2f, SwapPeak = 0.2f, BonkPeak = 0.34f, LandPeak = 0.12f, SparklePeak = 0.18f, BeamPeak = 0.26f,
         FusePeak = 0.28f, BoomPeak = 0.5f, ClickPeak = 0.28f, TickPeak = 0.24f, LastTickPeak = 0.27f, GameOverPeak = 0.27f, ShufflePeak = 0.26f,
-        CrackPeak = 0.3f, BreakPeak = 0.36f, SplatPeak = 0.26f, WinPeak = 0.3f;
+        CrackPeak = 0.3f, BreakPeak = 0.36f, SplatPeak = 0.26f, WinPeak = 0.3f, CollectPeak = 0.3f, OozePeak = 0.2f, RecolorPeak = 0.13f;
     private const float C4 = 261.6f, E4 = 329.6f, G4 = 392, C5 = 523.3f, E5 = 659.3f, G5 = 784, C6 = 1046.5f, E6 = 1318.5f, G6 = 1568, C7 = 2093;
     private static readonly int[] Pentatonic = [0, 2, 4, 7, 9]; // semitones
 
@@ -76,10 +76,13 @@ public class Sounds
 
     private static Sound? SoundOf(SimEvent e) => e switch
     {
-        Killed { Type.Layer: Layer.Bottom } => Sound.Splat,
+        Collected => Sound.Collect,
+        Killed { Type.Layer: Layer.Bottom } or Killed { Type.Act: Act.Spread } => Sound.Splat,
         Killed { Type.CanMatch: false } => Sound.Break,
         Killed k => PopOf(k.Chain),
         Damaged => Sound.Crack,
+        Spread => Sound.Ooze,
+        Recolored => Sound.Recolor,
         Landed => Sound.Land,
         Created => Sound.Sparkle,
         Fired { Effect: Effect.Bomb } => Sound.Fuse,
@@ -160,6 +163,12 @@ public class Sounds
             case Sound.Win:
                 return Render(1.7f, WinPeak, t => Phrase(t, 0.11f, 0.16f, C5, E5, G5, C6, G5, C6) + 0.7f * Phrase(t - 0.66f, 0.02f, 0.4f, C5, E5, G5, C6, E6)
                     + 0.15f * noise.Next(7000) * Hit(t - 0.66f, 0.02f, 0.2f));
+            case Sound.Collect:
+                return Render(0.5f, CollectPeak, t => Phrase(t, 0.07f, 0.11f, G5, C6, E6) + 0.6f * Tone(Glide(t, 300, 900, 0.03f)) * Hit(t, 0.003f, 0.03f));
+            case Sound.Ooze:
+                return Render(0.42f, OozePeak, t => (Tone(Glide(t, 110, 260, 0.25f)) * (1 + 0.7f * Sin(Tau * 19 * t)) + 0.8f * noise.Next(600)) * Pow(Sin(PI * t / 0.42f), 2));
+            case Sound.Recolor:
+                return Render(0.3f, RecolorPeak, t => Phrase(t, 0.03f, 0.05f, E5, G5, C6, E6, G6));
             default: throw new ArgumentOutOfRangeException(nameof(sound));
         }
     }

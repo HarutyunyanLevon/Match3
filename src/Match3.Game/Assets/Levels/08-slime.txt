@@ -1,0 +1,14 @@
+name: Slime
+shows: slime
+goal: slime all
+time: 45
+moves: 33
+main:
+SSS..SSS
+SS....SS
+S......S
+........
+........
+S......S
+SS....SS
+SSS..SSS

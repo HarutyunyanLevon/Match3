@@ -91,7 +91,7 @@ public class BlockedFallTests
             Assert.False(b.InBounds(under) && (b[under] is { State: PieceState.Falling } || (b[under] == null && !b.IsHeld(under))), $"{e.Cell} landed early");
         }
         foreach (var c in b.Cells)
-            if (b[c] is { State: PieceState.Growing } p && !growing.Contains(p))
+            if (b[c] is { State: PieceState.Growing, Type.CanFall: true } p && !growing.Contains(p)) // not slime
                 Assert.False(reachable.Contains(c), $"{c} grew where a piece could come");
         if (!s.Reshuffling) NoOverlaps(b); // its pieces cross on purpose
     }
@@ -275,6 +275,40 @@ public class BlockedFallTests
             Settle(s);
             Assert.True(Matcher.FindMove(b) != null || s.IsStuck || s.Reshuffling || s.Events.OfType<ReshuffleStarted>().Any());
         }
+    }
+
+    // Everything so far on one board, with the limit switched in the middle. The board always rests between two turns.
+    [Theory]
+    [InlineData(0, 0.03), InlineData(1, 0.03), InlineData(2, 0.03)]
+    [InlineData(3, 0.08), InlineData(4, 0.08), InlineData(5, 0.08)]
+    public void SeededGamesWithPiecesThatActKeepTheRules(int seed, double density)
+    {
+        var rng = new Random(seed);
+        int acts = 0, collected = 0, rests = 0;
+        for (int game = 0; game < 4; game++)
+        {
+            var b = GeneratorTests.Layout(rng, density, TestBoards.Box, TestBoards.Stone, TestBoards.Ice, TestBoards.Jelly, TestBoards.Slime, TestBoards.Cherry, TestBoards.Chameleon);
+            try { Generator.Fill(b, rng, Cfg, TestBoards.Gem); }
+            catch (InvalidOperationException) { continue; } // no move fits
+            var s = new Simulation(b, rng, Cfg, TestBoards.Types, [(TestBoards.Gem, 10), (TestBoards.Chameleon, 2), (TestBoards.Cherry, 1), (TestBoards.Stone, 1)]);
+            for (int tick = 1; tick < 40 * 60; tick++)
+            {
+                if (tick % (10 * 60) == 0) s.Limit = s.Limit == Limit.Time ? Limit.Moves : Limit.Time;
+                if (tick % 100 == 0) SimulationTests.SwapRandomMatch(s, rng);
+                var busy = b.Cells.Where(c => b[c] is { State: not PieceState.Idle } || b.IsHeld(c)).ToDictionary(c => c, c => (b[c], b[c]?.Color));
+                Step(s, 1 / 60f);
+                foreach (var e in s.Events.OfType<Spread>()) Assert.True(e.Eaten.State == PieceState.Idle && !b.IsHeld(e.To) && !b.IsHeld(e.From));
+                foreach (var (c, (p, color)) in busy) if (p != null && b.IsHeld(c) && b[c] == p) Assert.Equal(color, p.Color);
+                acts += s.Events.Count(e => e is Spread or Recolored);
+                collected += s.Events.Count(e => e is Collected);
+                if (s.AllIdle()) rests++;
+                Assert.DoesNotContain(s.AllIdle() ? b.Cells : [], c => c.Row == b.Size - 1 && b[c]!.Type.Collect && !b.IsHeld(c));
+            }
+            Settle(s);
+            for (int i = 0; i < 3; i++) Step(s, Dt);
+            Assert.True(Matcher.FindMove(b) != null || s.IsStuck || s.Reshuffling || !AtRest(b));
+        }
+        Assert.True(acts > 20 && collected > 0 && rests > 500, $"{acts} acts, {collected} collected, {rests} rests");
     }
 
     [Theory]

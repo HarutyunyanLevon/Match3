@@ -130,12 +130,21 @@ public static class Layout
     public static readonly Color Wood = new(226, 152, 84), WoodDark = new(104, 50, 34), Nail = new(255, 226, 150);
     public static readonly Color JellyTop = new(255, 150, 212), JellyBottom = new(232, 40, 138);
     public static readonly Color StoneLight = new(206, 210, 226), StoneDark = new(70, 70, 98);
+    public static readonly Color SlimeLight = new(196, 244, 60), SlimeDark = new(40, 112, 24);
+    public static readonly Color CherryLight = new(250, 40, 70), CherryDark = new(96, 0, 30), Leaf = new(120, 214, 84), LeafDark = new(28, 104, 52);
+    public static readonly Color[] Rainbow = [PieceColors[0], PieceColors[3], PieceColors[1], PieceColors[2], PieceColors[4]]; // a chameleon's rim
     public static readonly Dictionary<string, Color[]> ShardColors = new()
     {
         ["ice"] = [IceDeep, IceFrost, Color.White], ["box"] = [Wood, WoodDark, Nail], ["jelly"] = [JellyBottom, JellyTop], ["stone"] = [StoneLight, StoneDark, new(140, 142, 164)],
+        ["slime"] = [SlimeLight, SlimeDark, new(130, 206, 40)], ["cherry"] = [CherryLight, CherryDark, Leaf],
     };
     public const int CrackStages = 3;
     public const float JellyWobble = 0.035f, JellySpeed = 3; // radians per second
+    public const float SlimeWobble = 0.05f, SlimeSpeed = 4.2f;
+    public const float OozeTime = 0.45f, OozeStretch = 0.5f; // a new slime flows out of the one beside it
+    public const float DropHop = 420, DropFall = 2100, DropScale = 1.2f; // a collected piece hops and falls off the screen: pixels/s, pixels/s^2
+    // A chameleon shines up in the last seconds before it changes, or steadily if it does so after the next move.
+    public const float WarnTime = 1, WarnByMoves = 0.45f, WarnSpeed = 14;
     public const int ChipCount = 9; // a hit that does not destroy
 
     // The look of a piece without a drawing: a tile with its symbol. Covers let the candy show through.

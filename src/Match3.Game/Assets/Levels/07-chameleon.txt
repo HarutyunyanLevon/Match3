@@ -1,0 +1,15 @@
+name: Chameleon
+shows: chameleon
+goal: chameleon 30
+time: 46
+moves: 30
+spawn: gem 12, chameleon 1
+main:
+........
+..M..M..
+........
+.M....M.
+.M....M.
+........
+..M..M..
+........

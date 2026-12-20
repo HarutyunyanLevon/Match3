@@ -9,6 +9,8 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
     public IReadOnlyList<(PieceType Type, int Wanted)> Goals { get; init; } = [];
     public IReadOnlyList<(Cell Cell, PieceType Type)> Layout { get; init; } = [];
 
+    public const int All = 0; // as Wanted: goal "slime all" is reached once none is on the board
+
     const string Candy = "gem"; // the default spawn, and what '.' means in the main grid
     static readonly string[] Grids = [.. Enum.GetNames<Layer>().Select(n => n.ToLowerInvariant())];
     static readonly string[] Keys = ["name", "shows", "goal", "time", "moves", "spawn", .. Grids];
@@ -41,8 +43,10 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
         {
             int there = layout.Count(p => p.Type == type);
             if (type.Id == Candy) there += cfg.BoardSize * cfg.BoardSize - layout.Count(p => p.Type.Layer == Layer.Main);
+            bool fallsIn = spawn.Any(s => s.Type == type);
+            if (wanted == All && (there == 0 || fallsIn)) throw Bad(values["goal"].Line, "goal", $"'all' needs {type.Id} in the level and none falling in");
             // More can come: it falls in, matches and drops make it (only bonuses have an effect), or it spreads.
-            if (spawn.Any(s => s.Type == type) || type.Effect != Effect.None || (type.Act == Act.Spread && there > 0)) continue;
+            if (fallsIn || type.Effect != Effect.None || (type.Act == Act.Spread && there > 0)) continue;
             if (wanted > there) throw Bad(values["goal"].Line, "goal", $"{wanted} {type.Id} wanted, but the level has {there}");
         }
         return new(Text("name"), Time(), values.ContainsKey("moves") ? Count("moves", values["moves"].Text) : cfg.Moves, spawn)
@@ -88,7 +92,7 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
 
         PieceType Piece(string key, string id) => types.GetValueOrDefault(id) ?? throw Bad(values[key].Line, key, $"unknown piece '{id}'");
 
-        // "ice 12, box 3"
+        // "ice 12, box 3"; a goal can be "slime all"
         List<(PieceType Type, int)> Amounts(string key)
         {
             var amounts = new List<(PieceType Type, int)>();
@@ -97,7 +101,7 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
                 if (part.Split(' ', StringSplitOptions.RemoveEmptyEntries) is not [var id, var count]) throw Bad(values[key].Line, key, $"bad value '{part.Trim()}'");
                 var type = Piece(key, id);
                 if (amounts.Any(a => a.Type == type)) throw Bad(values[key].Line, key, $"duplicate piece '{id}'");
-                amounts.Add((type, Count(key, count)));
+                amounts.Add((type, key == "goal" && count == "all" ? All : Count(key, count)));
             }
             return amounts;
         }

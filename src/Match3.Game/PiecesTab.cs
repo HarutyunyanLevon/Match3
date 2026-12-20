@@ -150,7 +150,7 @@ public class PiecesTab
         foreach (var (path, problem) in Table.Save(AppContext.BaseDirectory))
             if (problem == null) _game.Log.Info($"Saved {path}");
             else _game.Log.Error($"Not saved: {path}: {problem}");
-        foreach (string problem in GameScreen.LevelFiles.Problems) _game.Log.Warning($"The saved table breaks a level, and the next start of the game: {problem}");
+        foreach (string problem in GameScreen.LevelFiles.Problems) _game.Log.Warning($"The saved table breaks a level, and the next start of the game leaves it out: {problem}");
         Refresh();
     }
 

@@ -84,7 +84,7 @@ public class MenuScreen : IScreen
     // "Break 12 ice, clear 8 jellies · 60 seconds"
     public static string GoalText(Level level, Limit limit)
     {
-        string goals = string.Join(", ", level.Goals.Select(g => $"{Verb(g.Type)} {g.Wanted} {Name(g.Type.Id, g.Wanted)}"));
+        string goals = string.Join(", ", level.Goals.Select(g => g.Wanted == Level.All ? $"clear all {Name(g.Type.Id, g.Wanted)}" : $"{Verb(g.Type)} {g.Wanted} {Name(g.Type.Id, g.Wanted)}"));
         goals = goals == "" ? "Best score" : char.ToUpperInvariant(goals[0]) + goals[1..];
         return FormattableString.Invariant($"{goals} \u00b7 {(limit == Limit.Time ? $"{level.Time:0.#} seconds" : $"{level.Moves} moves")}");
     }
@@ -94,7 +94,7 @@ public class MenuScreen : IScreen
     private static string Name(string id, int count)
     {
         string name = id.Replace('_', ' ');
-        return count == 1 || name == "ice" ? name : name[^1] == 'y' ? $"{name[..^1]}ies" : name[^1] == 'x' ? $"{name}es" : $"{name}s";
+        return count == 1 || name is "ice" or "slime" ? name : name[^1] == 'y' ? $"{name[..^1]}ies" : name[^1] == 'x' ? $"{name}es" : $"{name}s";
     }
 
     // Far candies first. The two fractions spread the candies evenly over the window (R2 sequence).

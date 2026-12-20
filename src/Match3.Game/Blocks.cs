@@ -7,7 +7,7 @@ namespace Match3.Game;
 // The drawings of pieces that are no candies, by piece id, and the cracks of damaged ones. Same shape space as Shapes; a cell ends at about 1.18.
 static class Blocks
 {
-    public static readonly Dictionary<string, Func<Vector2, Vector4>> Looks = new() { ["ice"] = Ice, ["box"] = Box, ["jelly"] = Jelly, ["stone"] = Stone };
+    public static readonly Dictionary<string, Func<Vector2, Vector4>> Looks = new() { ["ice"] = Ice, ["box"] = Box, ["jelly"] = Jelly, ["stone"] = Stone, ["slime"] = Slime, ["cherry"] = Cherry };
 
     // Clear in the middle, so the candy under it stays readable; frosted towards the rim.
     private static Vector4 Ice(Vector2 p)
@@ -93,6 +93,80 @@ static class Blocks
             float turn = Atan2(p.Y, p.X), length = Pow(Pow(Abs(p.X), 2.6f) + Pow(Abs(p.Y), 2.6f), 1 / 2.6f);
             return length - 0.95f - 0.05f * Sin(3 * turn + 1) - 0.035f * Sin(5 * turn + 2);
         }
+    }
+
+    // A blob of goo that fills the cell, with drips along its lower edge, bubbles and two eyes.
+    private static Vector4 Slime(Vector2 p)
+    {
+        const float thick = 0.42f;
+        float d = Blob(p);
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(-0.12f, 0.2f, Blob(p - new Vector2(0, Layout.CandyShadowDrop)))));
+        float edge = Smooth(-thick, 0, d), lower = Smooth(-0.6f, 1.1f, p.Y);
+        var goo = Vector3.Lerp(Layout.SlimeLight.ToVector3(), Layout.SlimeDark.ToVector3(), Math.Clamp(0.75f * edge * (0.35f + lower) + 0.35f * lower, 0, 1));
+        foreach (var (x, y, r) in new[] { (-0.62f, 0.4f, 0.13f), (0.5f, 0.62f, 0.1f), (0.74f, 0.2f, 0.07f), (-0.3f, 0.72f, 0.07f) })
+        {
+            float b = (p - new Vector2(x, y)).Length() - r;
+            goo = Vector3.Lerp(goo, Layout.SlimeDark.ToVector3(), 0.45f * Body(Abs(b) - 0.015f));
+            goo = Vector3.Lerp(goo, Vector3.One, 0.8f * Body((p - new Vector2(x - r * 0.35f, y - r * 0.35f)).Length() - r * 0.3f));
+        }
+        c = Over(c, goo, Body(d));
+        c = Over(c, Vector3.One, 0.75f * Body(RoundedBox(p - new Vector2(-0.3f, -0.83f), new(0.3f, 0.05f), 0.05f))); // gloss
+        foreach (var (eye, r) in new[] { (new Vector2(-0.34f, -0.22f), 0.33f), (new Vector2(0.38f, -0.2f), 0.27f) })
+        {
+            c = Over(c, Layout.SlimeDark.ToVector3(), 0.7f * Body((p - eye - new Vector2(0, 0.04f)).Length() - r - 0.03f));
+            c = Over(c, Vector3.One, Body((p - eye).Length() - r));
+            var pupil = eye + new Vector2(0.06f, 0.07f);
+            c = Over(c, Layout.Shadow.ToVector3(), Body((p - pupil).Length() - r * 0.52f));
+            c = Over(c, Vector3.One, Body((p - pupil + new Vector2(r * 0.2f)).Length() - r * 0.17f));
+        }
+        return c;
+
+        static float Blob(Vector2 p)
+        {
+            float drip = p.Y > 0 ? 0.09f * Cos(p.X * 7.5f + 0.6f) : 0.03f * Cos(p.X * 6);
+            return RoundedBox(p with { Y = p.Y - Sign(p.Y) * drip * Smooth(0, 0.7f, Abs(p.Y)) }, new(1.08f, 0.99f), 0.52f);
+        }
+    }
+
+    // Two cherries on one forked stem, with a leaf.
+    private static Vector4 Cherry(Vector2 p)
+    {
+        const float stem = 0.05f, radius = 0.5f;
+        var (top, left, right) = (new Vector2(0.14f, -0.92f), new Vector2(-0.46f, 0.42f), new Vector2(0.5f, 0.5f));
+        var c = Vector4.Zero;
+        foreach (var at in new[] { left, right })
+            c = Over(c, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(-0.12f, 0.2f, (p - at - new Vector2(0, Layout.CandyShadowDrop)).Length() - radius)));
+        foreach (var (at, bend) in new[] { (left, new Vector2(-0.34f, -0.4f)), (right, new Vector2(0.44f, -0.35f)) })
+        {
+            float d = float.MaxValue;
+            var last = top;
+            for (int i = 1; i <= 8; i++)
+            {
+                float t = i / 8f;
+                var next = Vector2.Lerp(Vector2.Lerp(top, bend, t), Vector2.Lerp(bend, at - new Vector2(0, radius * 0.75f), t), t);
+                d = Min(d, Segment(p, last, next));
+                last = next;
+            }
+            c = Over(c, Layout.LeafDark.ToVector3(), Body(d - stem - 0.03f));
+            c = Over(c, Layout.Leaf.ToVector3(), Body(d - stem + 0.01f));
+        }
+        // The leaf: where two circles meet.
+        var q = p - new Vector2(0.56f, -0.8f);
+        var (along, across) = (0.95f * q.X + 0.3f * q.Y, 0.95f * q.Y - 0.3f * q.X);
+        float leaf = Max(new Vector2(along, across - 0.34f).Length(), new Vector2(along, across + 0.34f).Length()) - 0.56f;
+        var green = Vector3.Lerp(Layout.Leaf.ToVector3(), Layout.LeafDark.ToVector3(), Math.Clamp(Smooth(-0.25f, 0.25f, across) + Body(Abs(across) - 0.015f), 0, 1));
+        c = Over(Over(c, Layout.LeafDark.ToVector3(), Body(leaf)), green, Body(leaf + 0.04f));
+        foreach (var at in new[] { right, left })
+        {
+            var s = (p - at) / radius;
+            float d = (s.Length() - 1) * radius, up = Sqrt(Math.Max(0, 1 - s.LengthSquared()));
+            float lit = Math.Max(0, Vector3.Dot(new(s, up), Light)), dimple = Smooth(0.05f, 0.3f, ((s - new Vector2(0, -0.78f)) * new Vector2(0.6f, 1.4f)).Length());
+            var red = Vector3.Lerp(Layout.CherryDark.ToVector3(), Layout.CherryLight.ToVector3(), lit * (0.5f + 0.5f * dimple));
+            c = Over(c, red, Body(d));
+            c = Over(c, Vector3.One, 0.95f * (1 - Smooth(0.1f, 0.2f, ((s - new Vector2(-0.36f, -0.36f)) * new Vector2(1, 1.3f)).Length())));
+            c = Over(c, Layout.CherryLight.ToVector3(), 0.6f * Body(Abs(d + 0.07f) - 0.02f) * Smooth(0.3f, 0.9f, s.X + s.Y)); // light along the lower edge
+        }
+        return c;
     }
 
     // Jagged lines from one point of impact, in the order they appear.

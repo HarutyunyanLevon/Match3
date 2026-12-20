@@ -21,6 +21,7 @@ public class GameSession
     public int Score { get; private set; }
     readonly GameConfig _cfg;
     readonly Dictionary<string, int> _killed = []; // by type id
+    readonly HashSet<string> _reached = []; // goals, by type id
     double _due; // steps not run yet, less than one between frames
 
     public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)
@@ -40,9 +41,10 @@ public class GameSession
         return new Simulation(board, rng, cfg, types, level.Spawn);
     }
 
-    // How many of each goal are still needed.
+    // How many of each goal are still needed. All = until none is on the board, so this can grow too.
     public IEnumerable<(PieceType Type, int Left)> GoalsLeft =>
-        Level.Goals.Select(g => (g.Type, Math.Max(0, g.Wanted - _killed.GetValueOrDefault(g.Type.Id))));
+        Level.Goals.Select(g => (g.Type, g.Wanted == Level.All ? OnBoard(g.Type) : Math.Max(0, g.Wanted - _killed.GetValueOrDefault(g.Type.Id))));
+    int OnBoard(PieceType type) => Sim.Board.Cells.Count(c => Sim.Board[c, type.Layer] is { State: not PieceState.Dying } p && p.Type.Id == type.Id);
     bool GoalsReached => Level.Goals.Count > 0 && GoalsLeft.All(g => g.Left == 0);
 
     // Decided: the game only waits for the board to come to rest.
@@ -83,7 +85,7 @@ public class GameSession
             Elapsed += dt;
             if (Limit == Limit.Time && !GoalsReached) TimeLeft = Math.Max(0, TimeLeft - dt);
         }
-        Sim.Ending = Ending;
+        (Sim.Ending, Sim.Limit) = (Ending, Limit);
         Sim.Tick(dt);
         foreach (var e in Sim.Events.ToArray())
             if (e is Killed k) Count(k);
@@ -94,7 +96,7 @@ public class GameSession
     void Count(Killed k)
     {
         Score += _cfg.PointsOf(k);
-        int killed = _killed[k.Type.Id] = _killed.GetValueOrDefault(k.Type.Id) + 1;
-        if (Level.Goals.Any(g => g.Type.Id == k.Type.Id && g.Wanted == killed)) Sim.Events.Add(new GoalReached(k.Type));
+        _killed[k.Type.Id] = _killed.GetValueOrDefault(k.Type.Id) + 1;
+        if (GoalsLeft.Any(g => g.Type.Id == k.Type.Id && g.Left == 0) && _reached.Add(k.Type.Id)) Sim.Events.Add(new GoalReached(k.Type));
     }
 }

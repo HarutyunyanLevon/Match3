@@ -192,6 +192,26 @@ public sealed class PieceTableTests : IDisposable
         levels.Read(TestBoards.Types);
         Assert.Empty(levels.Problems);
     }
+
+    [Fact]
+    public void TheGameStartsWithoutTheLevelsThatCannotLoad()
+    {
+        File.WriteAllLines(Path.Combine(_root, "1.txt"), ["name: One", "spawn: snow 1"]);
+        File.WriteAllLines(Path.Combine(_root, "2.txt"), ["name: Two"]);
+        File.WriteAllLines(Path.Combine(_root, "3.txt"), ["name: Three", "main:", .. Enumerable.Repeat("BBBBBBBB", 8)]); // no move
+        var levels = new LevelFiles(new GameConfig(), TestBoards.Types, _root);
+        Assert.Equal(["Two"], levels.Levels.Select(l => l.Name));
+        Assert.Equal(2, levels.LeftOut.Count());
+        Assert.Equal("1.txt line 2, spawn: unknown piece 'snow'", levels.LeftOut.First());
+        Assert.StartsWith("3.txt: ", levels.LeftOut.Last());
+        Assert.Equal("Two", levels.Latest(levels.Levels[0]).Name);
+        Assert.NotNull(levels.NewGame(levels.Levels[0], 1));
+
+        File.Delete(Path.Combine(_root, "2.txt"));
+        var error = Assert.Throws<InvalidDataException>(() => new LevelFiles(new GameConfig(), TestBoards.Types, _root));
+        Assert.Contains("No level can be loaded", error.Message);
+        Assert.Contains("1.txt line 2", error.Message);
+    }
 }
 
 public class RetypeTests

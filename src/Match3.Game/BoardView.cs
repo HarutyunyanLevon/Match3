@@ -15,11 +15,15 @@ public class BoardView(Match3Game game, Simulation sim)
     // A light that fades out, growing from the first to the second size.
     private record struct Flash(Texture2D Texture, Vector2 At, Color Color, float From, float To, float Life, float Age = 0);
     private record struct Beam(Vector2 From, Vector2 Dir, Color Color, float Length = 0); // pixels
+    private record struct Drop(PieceType Type, PieceColor? Color, Vector2 At, float Age = 0); // a collected piece
+    private record struct Ooze(Vector2 From, Piece Eaten, float Age = 0); // From = cells to where a new slime comes from
     private record struct Swell(Cell At, Vector2 Shift, PieceColor? Color, float Age = 0); // a fired bomb; Shift = cells from At to where it was hit
 
     private readonly List<Flash> _under = [], _over = []; // the pieces
     private readonly List<Beam> _beams = [];
     private readonly List<Swell> _swells = [];
+    private readonly List<Drop> _drops = [];
+    private readonly Dictionary<Piece, Ooze> _oozes = []; // by the new slime
     private readonly Particles _particles = new();
     private readonly FloatingPoints _points = new(GameScreen.Cfg);
     private readonly Random _rng = new(Layout.EffectSeed);
@@ -39,11 +43,21 @@ public class BoardView(Match3Game game, Simulation sim)
         _time += dt;
         _squish.Step(sim, dt);
         for (int i = 0; i < _swells.Count; i++) _swells[i] = _swells[i] with { Age = _swells[i].Age + dt };
+        foreach (var (p, o) in _oozes)
+            if (o.Age + dt >= Layout.OozeTime) _oozes.Remove(p);
+            else _oozes[p] = o with { Age = o.Age + dt };
         StepEffects(dt);
         _points.Read(sim.Events);
         foreach (var e in sim.Events)
             switch (e)
             {
+                case Killed { Type.Collect: true } k:
+                    var at = Center(k.Cell.Row, k.Cell.Col);
+                    _drops.Add(new(k.Type, k.Color, at));
+                    Flare(at, Layout.WonText);
+                    break;
+                case Spread s: _oozes[sim.Board[s.To]!] = new(new(s.From.Col - s.To.Col, s.From.Row - s.To.Row), s.Eaten); break;
+                case Recolored r: Pop(Center(r.Cell.Row, r.Cell.Col), Layout.ChipCount, [Layout.ColorOf(r.Color), .. Layout.Rainbow]); break;
                 case Killed { Cell.Row: >= 0 } k: Pop(Center(k.Cell.Row, k.Cell.Col), Layout.BurstCount, ShardsOf(k.Type, k.Color)); break; // not above the board
                 case Damaged d:
                     Pop(Center(d.Cell.Row, d.Cell.Col), Layout.ChipCount, ShardsOf(d.Type, null));
@@ -63,6 +77,8 @@ public class BoardView(Match3Game game, Simulation sim)
         _points.Step(dt);
         Fade(_under, dt);
         Fade(_over, dt);
+        for (int i = _drops.Count - 1; i >= 0; i--)
+            if (DropAt(_drops[i] = _drops[i] with { Age = _drops[i].Age + dt }).Y > Layout.WindowHeight + CellSize) _drops.RemoveAt(i);
         // Spec 19-21: beams fly at the destroyers' speed, and on past the edge until their trail has left the board too.
         for (int i = _beams.Count - 1; i >= 0; i--)
         {
@@ -80,6 +96,8 @@ public class BoardView(Match3Game game, Simulation sim)
             if (b.Length > N * CellSize + Layout.TrailLength) _beams.RemoveAt(i);
         }
     }
+
+    private static Vector2 DropAt(Drop d) => d.At + new Vector2(0, (Layout.DropFall / 2 * d.Age - Layout.DropHop) * d.Age);
 
     private static void Fade(List<Flash> flashes, float dt)
     {
@@ -174,6 +192,7 @@ public class BoardView(Match3Game game, Simulation sim)
         sb.Begin(transformMatrix: shaken);
         DrawFlashes(sb, _over);
         _particles.Draw(sb, game.Sprites.Grain);
+        foreach (var d in _drops) game.Shapes.DrawPiece(sb, d.Type, d.Color, DropAt(d), PieceSize * Math.Min(Layout.DropScale, 1 + d.Age));
         foreach (var l in _points.Labels) DrawPoints(l);
         sb.End();
         sb.Begin();
@@ -186,10 +205,11 @@ public class BoardView(Match3Game game, Simulation sim)
         float size = PieceSize, alpha = 1, t = p.Progress;
         // Core moves swaps and reshuffles linearly; redraw them with ease-in-out (smoothstep) on the same remaining path.
         if (p.State is PieceState.Swapping or PieceState.Shuffling && t < 1) offset *= (1 - t * t * (3 - 2 * t)) / (1 - t);
-        if (p.State == PieceState.Growing) size *= GameScreen.PopIn(t);
+        bool oozes = _oozes.TryGetValue(p, out var ooze) && p.State != PieceState.Dying;
+        if (p.State == PieceState.Growing && !oozes) size *= GameScreen.PopIn(t);
         if (p.State == PieceState.Dying)
         {
-            if (p.Type.Effect == Effect.Bomb) return; // drawn as a swell
+            if (p.Type.Effect == Effect.Bomb || p.Type.Collect) return; // drawn as a swell or a drop
             const float pop = Layout.DeathPopPart;
             if (t < pop) size *= MathHelper.Lerp(1, Layout.DeathPopScale, t / pop);
             else (size, alpha) = (size * Layout.DeathPopScale * (1 - (t - pop) / (1 - pop)), 1 - (t - pop) / (1 - pop));
@@ -198,13 +218,31 @@ public class BoardView(Match3Game game, Simulation sim)
         var center = Center(r + offset.Y, c + offset.X);
         var (scale, drop) = _squish.Of(p);
         center.Y += drop * size;
+        if (oozes)
+        {
+            float k = ooze.Age / Layout.OozeTime, rest = (1 - k) * (1 - k);
+            game.Shapes.DrawPiece(sb, ooze.Eaten.Type, ooze.Eaten.Color, center, PieceSize * (1 - k), 1 - k);
+            center += ooze.From * CellSize * rest;
+            var (across, along) = Squish.Stretched(Layout.OozeStretch * MathF.Sin(MathF.PI * k));
+            scale *= ooze.From.X != 0 ? new Vector2(along, across) : new Vector2(across, along);
+        }
+        if (p.Type.Act == Act.Spread) scale *= Squish.Stretched(Layout.SlimeWobble * MathF.Sin(_time * Layout.SlimeSpeed + r * 2 + c));
         if (p.Type.Layer == Layer.Bottom) scale *= Squish.Stretched(Layout.JellyWobble * MathF.Sin(_time * Layout.JellySpeed + r + c));
         game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale);
         game.Shapes.DrawCracks(sb, Shapes.CrackStage(p.Hp, p.Type.Hp), center, size, alpha, scale);
         if (p.Type.Effect == Effect.Bomb)
             game.Shapes.DrawHeat(sb, p.Type, p.Color, center, size, Layout.HeatAmount * (0.5f + 0.5f * MathF.Sin(_time * Layout.HeatSpeed)), scale);
+        else if (p.Type.Act == Act.Recolor && p.State == PieceState.Idle && !sim.Board.IsHeld(new(r, c)))
+            game.Shapes.DrawHeat(sb, p.Type, p.Color, center, size, Warning(p.Type) * (0.5f + 0.5f * MathF.Sin(_time * Layout.WarnSpeed)), scale);
         else if (p.Type.Effect is Effect.LineH or Effect.LineV && p.State != PieceState.Dying && _time / Layout.GlintTime % 1 / Layout.GlintSweep is < 1 and var glint)
             game.Shapes.DrawGlint(sb, p.Type, p.Color, center, size, glint, scale);
+    }
+
+    // 0..1: how near its next turn is.
+    private float Warning(PieceType type)
+    {
+        float left = sim.UntilTurn(type);
+        return sim.Limit == Limit.Time ? Math.Max(0, 1 - left / Layout.WarnTime) : left <= 1 ? Layout.WarnByMoves : 0;
     }
 
     // Spec 27: for the delay before its blast a fired bomb swells and its fire flares.

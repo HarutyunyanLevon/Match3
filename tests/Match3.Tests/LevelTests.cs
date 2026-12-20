@@ -9,7 +9,6 @@ public class LevelTests
     static readonly Dictionary<string, PieceType> Types = new(TestBoards.Types)
     {
         ["cake"] = new("cake", 'C', Width: 2, Height: 2, HitByNear: true),
-        ["slime"] = new("slime", 'S', CanBlock: true, HitByNear: true, Act: Act.Spread),
     };
 
     internal static Level Load(string file) => Level.Load(Path.Combine(Folder, file), Cfg, TestBoards.Types);
@@ -66,6 +65,9 @@ public class LevelTests
     [InlineData(3, "goal: ice 1, ice 1", "line 3, goal: duplicate piece 'ice'")]
     [InlineData(3, "goal: ice 3", "line 3, goal: 3 ice wanted, but the level has 2")]
     [InlineData(3, "goal: slime 1", "line 3, goal: 1 slime wanted, but the level has 0")]
+    [InlineData(3, "goal: box all, slime all", "line 3, goal: 'all' needs slime in the level and none falling in")]
+    [InlineData(3, "goal: stone all", "line 3, goal: 'all' needs stone in the level and none falling in")]
+    [InlineData(6, "spawn: gem all", "line 6, spawn: bad value 'all'")]
     [InlineData(4, "time: 0", "line 4, time: bad value '0'")]
     [InlineData(4, "time: -5", "line 4, time: bad value '-5'")]
     [InlineData(4, "time: 1,5", "line 4, time: bad value '1,5'")]
@@ -103,6 +105,14 @@ public class LevelTests
         lines[2] = goal;
         lines[18] = "......S.";
         Assert.Equal(500, Level.Parse("x.txt", lines, Cfg, Types).Goals.Single().Wanted);
+    }
+
+    [Fact]
+    public void AGoalCanBeAllOfAPiece()
+    {
+        string[] lines = [.. Good];
+        lines[2] = "goal: ice all";
+        Assert.Equal([(TestBoards.Ice, Level.All)], Level.Parse("x.txt", lines, Cfg, Types).Goals);
     }
 
     [Fact]
