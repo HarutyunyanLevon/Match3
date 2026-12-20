@@ -44,6 +44,7 @@ public class LevelTests
         var level = Level.Parse("x.txt", ["name: Plain"], Cfg, Types);
         Assert.Equal((Cfg.Duration, Cfg.Moves), (level.Time, level.Moves));
         Assert.Equal([(TestBoards.Gem, 1)], level.Spawn);
+        Assert.True(level.Squares);
         Assert.Empty(level.Shows);
         Assert.Empty(level.Goals);
         Assert.Empty(level.Layout);
@@ -67,6 +68,8 @@ public class LevelTests
     [InlineData(3, "goal: slime 1", "line 3, goal: 1 slime wanted, but the level has 0")]
     [InlineData(3, "goal: box all, slime all", "line 3, goal: 'all' needs slime in the level and none falling in")]
     [InlineData(3, "goal: stone all", "line 3, goal: 'all' needs stone in the level and none falling in")]
+    [InlineData(6, "squares: 2", "line 6, squares: bad value '2'")]
+    [InlineData(6, "squares:", "line 6, squares: bad value ''")]
     [InlineData(6, "spawn: gem all", "line 6, spawn: bad value 'all'")]
     [InlineData(4, "time: 0", "line 4, time: bad value '0'")]
     [InlineData(4, "time: -5", "line 4, time: bad value '-5'")]
@@ -144,7 +147,7 @@ public class LevelTests
     public void ClassicIsTheSpecGame()
     {
         var level = Load("01-classic.txt");
-        Assert.Equal(("Classic", 60f), (level.Name, level.Time));
+        Assert.Equal(("Classic", 60f, false), (level.Name, level.Time, level.Squares));
         Assert.Equal([(TestBoards.Gem, 1)], level.Spawn);
         Assert.Empty(level.Goals);
         Assert.Empty(level.Layout);

@@ -9,11 +9,13 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
     public IReadOnlyList<(PieceType Type, int Wanted)> Goals { get; init; } = [];
     public IReadOnlyList<(Cell Cell, PieceType Type)> Layout { get; init; } = [];
 
+    public bool Squares { get; init; } = true; // and drops: off only in Classic
+
     public const int All = 0; // as Wanted: goal "slime all" is reached once none is on the board
 
     const string Candy = "gem"; // the default spawn, and what '.' means in the main grid
     static readonly string[] Grids = [.. Enum.GetNames<Layer>().Select(n => n.ToLowerInvariant())];
-    static readonly string[] Keys = ["name", "shows", "goal", "time", "moves", "spawn", .. Grids];
+    static readonly string[] Keys = ["name", "shows", "goal", "time", "moves", "spawn", "squares", .. Grids];
 
     public static Level Load(string path, GameConfig cfg, Dictionary<string, PieceType> types) =>
         Parse(Path.GetFileName(path), File.ReadAllLines(path), cfg, types);
@@ -38,6 +40,7 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
         var spawn = values.ContainsKey("spawn") ? Amounts("spawn") : [(types[Candy], 1)];
         foreach (var type in spawn.Select(s => s.Type).Append(types[Candy])) // the free cells start with candies
             if (type is not { Layer: Layer.Main, Width: 1, Height: 1, CanFall: true }) throw Bad(values.GetValueOrDefault("spawn").Line, "spawn", $"{type.Id} cannot fall in");
+        bool squares = !values.TryGetValue("squares", out var on) || on.Text == "1" || (on.Text == "0" ? false : throw Bad(on.Line, "squares", $"bad value '{on.Text}'"));
         var goals = values.ContainsKey("goal") ? Amounts("goal") : [];
         foreach (var (type, wanted) in goals)
         {
@@ -54,6 +57,7 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
             Shows = values.TryGetValue("shows", out var shows) ? [.. Parts(shows.Text).Select(id => Piece("shows", id))] : [],
             Goals = goals,
             Layout = layout,
+            Squares = squares,
         };
 
         InvalidDataException Bad(int line, string key, string problem) => new($"{file} line {line + 1}, {key}: {problem}");

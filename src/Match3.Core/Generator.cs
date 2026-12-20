@@ -15,7 +15,7 @@ public static class Generator
 
     static IEnumerable<PieceColor> AllColors(int colors) => Enumerable.Range(0, colors).Select(i => (PieceColor)i);
 
-    // Fills the empty Main cells so that they make no runs and at least MinMoves moves, or as many as fit around the pieces already there.
+    // Fills the empty Main cells so that they make no runs (or squares, where they match) and at least MinMoves moves, or as many as fit around the pieces already there.
     // Those get a colour too if they need one.
     public static void Fill(Board board, Random rng, GameConfig cfg, PieceType gem)
     {
@@ -143,7 +143,7 @@ public static class Generator
         return false;
     }
 
-    // The colours that complete no run at the cell. At most 2 per axis are blocked, so with 5 colours there is always one.
+    // The colours that complete no run or square at the cell. Only those of the 4 cells beside it can, so with 5 colours there is always one.
     static List<PieceColor> FreeColors(Board board, Cell at, int colors) =>
         AllColors(colors).Where(color => !MakesRun(board, at, color)).ToList();
 
@@ -161,6 +161,8 @@ public static class Generator
             for (var c = new Cell(at.Row + dr, at.Col + dc); board.InBounds(c) && board[c] is { Type.CanMatch: true } p && p.Color == color; c = new(c.Row + dr, c.Col + dc)) n++;
             return n;
         }
-        return Same(0, -1) + 1 + Same(0, 1) >= Matcher.MinRun || Same(-1, 0) + 1 + Same(1, 0) >= Matcher.MinRun;
+        bool Is(Cell c) => c == at || (board.InBounds(c) && board[c] is { Type.CanMatch: true } p && p.Color == color);
+        return Same(0, -1) + 1 + Same(0, 1) >= Matcher.MinRun || Same(-1, 0) + 1 + Same(1, 0) >= Matcher.MinRun
+            || (board.Squares && Matcher.Square(new(at.Row - 1, at.Col - 1)).Any(corner => Matcher.Square(corner).All(Is)));
     }
 }

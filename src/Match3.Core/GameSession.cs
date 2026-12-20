@@ -35,7 +35,7 @@ public class GameSession
 
     static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)
     {
-        var board = new Board(cfg.BoardSize);
+        var board = new Board(cfg.BoardSize) { Squares = level.Squares };
         foreach (var (cell, type) in level.Layout) board[cell, type.Layer] = new Piece(type);
         Generator.Fill(board, rng, cfg, types["gem"]);
         return new Simulation(board, rng, cfg, types, level.Spawn);

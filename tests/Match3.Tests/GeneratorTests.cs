@@ -4,9 +4,9 @@ namespace Match3.Tests;
 
 public class GeneratorTests
 {
-    static Board New(int seed, int minMoves = 5)
+    static Board New(int seed, int minMoves = 5, bool squares = false)
     {
-        var board = new Board(TestBoards.Size);
+        var board = new Board(TestBoards.Size) { Squares = squares };
         Generator.Fill(board, new Random(seed), new GameConfig { MinMoves = minMoves }, TestBoards.Gem);
         return board;
     }
@@ -32,14 +32,16 @@ public class GeneratorTests
     }
 
     [Theory]
-    [InlineData(5)]
-    [InlineData(8)]
-    public void NewBoardIsFullWithNoRunsAndMinMoves(int minMoves)
+    [InlineData(5, false)]
+    [InlineData(8, false)]
+    [InlineData(5, true)]
+    [InlineData(8, true)]
+    public void NewBoardIsFullWithNoRunsAndMinMoves(int minMoves, bool squares)
     {
         var seen = new int[5];
         for (int seed = 0; seed < 1000; seed++)
         {
-            var board = New(seed, minMoves);
+            var board = New(seed, minMoves, squares);
             Assert.DoesNotContain(null, Colors(board));
             Assert.Empty(Matcher.FindRuns(board));
             Assert.InRange(CountMoves(board), minMoves, int.MaxValue);
@@ -75,15 +77,15 @@ public class GeneratorTests
         [.. from layer in Enum.GetValues<Layer>() from cell in board.Cells select (board[cell, layer], board[cell, layer]?.Color)];
 
     [Theory]
-    [InlineData(0.05, 5)]
-    [InlineData(0.15, 1)]
-    [InlineData(0.3, 1)]
-    public void FillWorksAroundBlockers(double density, int minMoves)
+    [InlineData(0.05, 5, false), InlineData(0.15, 1, false), InlineData(0.3, 1, false)]
+    [InlineData(0.05, 5, true), InlineData(0.15, 1, true), InlineData(0.3, 1, true)]
+    public void FillWorksAroundBlockers(double density, int minMoves, bool squares)
     {
         int filled = 0;
         for (int seed = 0; seed < 300; seed++)
         {
             var board = Layout(new Random(seed), density);
+            if (squares) board = TestBoards.WithSquares(board);
             var before = Layers(board);
             try { Generator.Fill(board, new Random(seed), new GameConfig(), TestBoards.Gem); }
             catch (InvalidOperationException e)
@@ -124,16 +126,16 @@ public class GeneratorTests
     }
 
     [Theory]
-    [InlineData(0.05)]
-    [InlineData(0.15)]
-    [InlineData(0.3)]
-    public void RearrangeMovesOnlyFreePieces(double density)
+    [InlineData(0.05, false), InlineData(0.15, false), InlineData(0.3, false)]
+    [InlineData(0.05, true), InlineData(0.15, true), InlineData(0.3, true)]
+    public void RearrangeMovesOnlyFreePieces(double density, bool squares)
     {
         int done = 0;
         for (int seed = 0; seed < 300; seed++)
         {
             var rng = new Random(seed);
             var board = Layout(rng, density);
+            if (squares) board = TestBoards.WithSquares(board);
             foreach (var cell in board.Cells.Where(cell => board[cell] == null)) // no runs, but maybe no moves either
                 do board[cell] = new Piece(TestBoards.Gem, Generator.RandomColor(rng, 5));
                 while (Matcher.FindRuns(board).Count > 0);
@@ -186,11 +188,13 @@ public class GeneratorTests
         return board;
     }
 
-    [Fact]
-    public void RearrangeKeepsEveryPieceAndColour()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RearrangeKeepsEveryPieceAndColour(bool squares)
     {
         for (int seed = 0; seed < 1000; seed++)
-            foreach (var board in new[] { New(seed), TestBoards.Dead() })
+            foreach (var board in new[] { New(seed, squares: squares), squares ? TestBoards.WithSquares(TestBoards.Dead()) : TestBoards.Dead() })
             {
                 var before = TestBoards.Pieces(board).ToDictionary(p => p!, p => p!.Color);
                 Rearranged(board, seed);
@@ -217,7 +221,7 @@ public class GeneratorTests
     {
         for (int seed = 0; seed < 500; seed++)
         {
-            var board = new Board(size);
+            var board = new Board(size) { Squares = seed % 2 == 1 };
             for (int i = 0; i < size * size; i++)
                 board[i / size, i % size] = new Piece(i % 2 == 0 ? TestBoards.Bomb : TestBoards.LineH,
                     Enum.GetValues<PieceColor>().First(color => color.ToString()[0] == pattern[i % pattern.Length]));

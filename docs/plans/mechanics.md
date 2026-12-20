@@ -101,6 +101,7 @@ cover:
 - `goal` is a piece and how many of it must be destroyed or collected, so one rule covers all levels ("butterfly 5", "cherry 3"). Several goals are allowed. No goal means best score.
 - `goal: slime all` is reached when none is left on the board. The number shown is how many there are now, so it grows when slime spreads. A count would let a player clear the board of slime too early and never win.
 - `spawn` lists what falls in from the top, with weights, such as `gem 20, cherry 1`.
+- `squares: 0` turns off 2x2 squares, drops and the long cascade bonus together. Only Classic has it; the default is 1.
 - Unknown pieces, wrong row lengths and goals for missing pieces leave the level out of the menu, with an error in the log that names the file and line. The game only refuses to start when no level loads.
 - A multicell piece writes its letter in every cell it covers.
 

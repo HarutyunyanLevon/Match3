@@ -10,3 +10,6 @@ stone,T,Main,1,1,1,1,0,0,0,0,0,0,1,0,none,0,none,0,0,0,0
 slime,S,Main,1,1,1,0,0,0,0,1,0,1,1,0,none,0,spread,4,1,0,0
 cherry,H,Main,1,1,1,1,1,0,0,0,0,0,0,0,none,0,none,0,0,1,0
 chameleon,M,Main,1,1,1,1,1,1,1,0,1,0,1,0,none,0,recolor,3,1,0,0
+color_ball,O,Main,1,1,1,1,1,0,0,0,0,0,1,0,color,1,none,0,0,0,0
+butterfly,F,Main,1,1,1,1,1,1,1,0,1,0,1,0,fly,0,none,0,0,0,0
+paint,P,Main,1,1,1,1,1,1,1,0,1,0,1,0,paint,0,none,0,0,0,0

@@ -1,6 +1,7 @@
 namespace Match3.Core;
 
-public record Run(List<Cell> Cells, bool IsHorizontal);
+// Cells that match: a row, a column, or a 2x2 square.
+public record Run(List<Cell> Cells, bool IsHorizontal, bool IsSquare = false);
 
 public static class Matcher
 {
@@ -8,6 +9,7 @@ public static class Matcher
     static readonly Layer[] Layers = Enum.GetValues<Layer>();
 
     // All horizontal and vertical runs of MinRun+ idle matchable pieces: coloured ones match by colour whatever their type, others by type. Crossing runs share a cell.
+    // Where the board has squares on, every 2x2 of one colour too.
     public static List<Run> FindRuns(Board board)
     {
         var runs = new List<Run>();
@@ -16,8 +18,18 @@ public static class Matcher
             Scan(board, runs, i, true);
             Scan(board, runs, i, false);
         }
+        if (board.Squares)
+            foreach (var at in board.Cells)
+                if (Key(board, at) is (null, { }) key && Square(at).All(c => Key(board, c) == key)) runs.Add(new Run([.. Square(at)], false, true));
         return runs;
     }
+
+    // The 2x2 with its top-left cell here.
+    internal static Cell[] Square(Cell at) => [at, new(at.Row, at.Col + 1), new(at.Row + 1, at.Col), new(at.Row + 1, at.Col + 1)];
+
+    // What it matches with: its colour, or its type if it has none. Null if it matches nothing now.
+    static (PieceType?, PieceColor?)? Key(Board board, Cell at) =>
+        board.InBounds(at) && board[at] is { State: PieceState.Idle, Type.CanMatch: true } p ? (p.Color != null ? null : p.Type, p.Color) : null;
 
     // Runs sharing a cell (so the same colour) form one group, e.g. an L or T.
     internal static List<List<Run>> Groups(List<Run> runs)
@@ -60,8 +72,7 @@ public static class Matcher
         for (int j = 0; j <= board.Size; j++)
         {
             var cell = horizontal ? new Cell(line, j) : new Cell(j, line);
-            var p = j < board.Size ? board[cell] : null;
-            (PieceType?, PieceColor?)? k = p is { State: PieceState.Idle, Type.CanMatch: true } ? (p.Color != null ? null : p.Type, p.Color) : null;
+            var k = Key(board, cell);
             if (k != null && k == key) { run.Add(cell); continue; }
             if (run.Count >= MinRun) runs.Add(new Run(run, horizontal));
             run = k != null ? [cell] : [];

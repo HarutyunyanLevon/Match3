@@ -4,6 +4,7 @@ namespace Match3.Core;
 public class Board(int size)
 {
     public int Size { get; } = size;
+    public bool Squares { get; init; } // 2x2 squares match too, and new bonuses drop
     readonly Piece?[,,] _cells = new Piece?[size, size, Enum.GetValues<Layer>().Length];
 
     public Piece? this[int row, int col, Layer layer]

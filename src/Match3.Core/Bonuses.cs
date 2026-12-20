@@ -11,14 +11,16 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
     public IReadOnlyList<Destroyer> Destroyers => _destroyers;
     public bool Active => _destroyers.Count > 0 || _blasts.Count > 0;
 
-    // Bomb > Line: H x V crossing -> Bomb at the crossing (25); 5+ -> Bomb (23); exactly 4 -> Line perpendicular to the run (15, 18).
+    // Bomb > Line > Butterfly: H x V crossing -> Bomb at the crossing (25); 5+ -> Bomb (23); exactly 4 -> Line perpendicular to the run (15, 18); a 2x2 square -> Butterfly.
     // destroyed = the matched cells whose candy died: only they can hold the bonus.
     public (Cell, PieceType)? For(List<Run> group, List<Cell> destroyed, IReadOnlyList<Cell> moved)
     {
-        var cross = group.Where(r => r.IsHorizontal).SelectMany(r => r.Cells)
-            .Intersect(group.Where(r => !r.IsHorizontal).SelectMany(r => r.Cells)).ToList();
-        var run = group[0]; // no crossing means the group is a single run
-        string? type = cross.Count > 0 || run.Cells.Count >= cfg.BombRun ? "bomb" : run.Cells.Count != cfg.LineRun ? null : run.IsHorizontal ? "line_v" : "line_h";
+        var runs = group.FindAll(r => !r.IsSquare);
+        var cross = runs.Where(r => r.IsHorizontal).SelectMany(r => r.Cells)
+            .Intersect(runs.Where(r => !r.IsHorizontal).SelectMany(r => r.Cells)).ToList();
+        string? type = cross.Count > 0 || runs.Exists(r => r.Cells.Count >= cfg.BombRun) ? "bomb"
+            : runs.Find(r => r.Cells.Count == cfg.LineRun) is { } line ? line.IsHorizontal ? "line_v" : "line_h"
+            : runs.Count < group.Count ? "butterfly" : null;
         if (type == null || destroyed.Count == 0) return null;
         // Placement: the crossing, else the piece moved last, else lowest-then-leftmost (16, 24).
         var at = cross.Where(destroyed.Contains).Concat(destroyed.Where(moved.Contains))
@@ -29,7 +31,7 @@ class Bonuses(Board board, GameConfig cfg, Dictionary<string, PieceType> types, 
     public void Fire(Cell at, Effect e)
     {
         if (e == Effect.Bomb) _blasts.Add((at, 0));
-        else
+        else if (e is Effect.LineH or Effect.LineV)
             foreach (int d in new[] { -1, 1 })
                 _destroyers.Add(new Destroyer(at, e == Effect.LineH ? new(d, 0) : new(0, d)));
     }
