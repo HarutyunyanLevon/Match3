@@ -28,6 +28,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public GraphicsDeviceManager Graphics { get; }
     public DebugWindow Debug { get; }
     public GameLog Log { get; } = new();
+    public Sounds Sounds { get; } = new();
     public bool Fading => _fade > 0 || _next != null; // no input, and game time stands still
     private Action? _next; // opens the next screen once the fade-out is done
     private float _fade; // 0 = none, 1 = only dusk
@@ -52,6 +53,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         Sprites = new Sprites(GraphicsDevice);
         Backdrop = new Backdrop(GraphicsDevice, Layout.BoardRect(GameScreen.Cfg.BoardSize));
         Fonts.AddFont(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "Poppins-Bold.ttf")));
+        Sounds.Load();
         Screen = new MenuScreen(this);
     }
 
@@ -60,7 +62,9 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         var prev = _mouse;
         _mouse = Microsoft.Xna.Framework.Input.Mouse.GetState();
         (_prevKeys, _keys) = (_keys, Keyboard.GetState());
+        Sounds.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
         StepFade((float)gameTime.ElapsedGameTime.TotalSeconds);
+        if (KeyPressed(Keys.M) && !Debug.Typing) Sounds.ToggleMute();
         // Points outside the view land outside 800x900, so they hit no button or cell.
         var view = Debug.IsOpen ? Layout.DebugGameView : Layout.GameView;
         Mouse = new Point(_mouse.X * Layout.WindowWidth / view.Width, _mouse.Y * Layout.WindowHeight / view.Height);

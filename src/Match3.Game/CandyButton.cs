@@ -14,6 +14,7 @@ public class CandyButton(Match3Game game, Rectangle r, string text)
         bool over = r.Contains(game.Mouse), clicked = over && game.Clicked;
         _hover = Math.Clamp(_hover + (over ? dt : -dt) / Layout.ButtonHoverTime, 0, 1);
         _pressAge = clicked ? 0 : _pressAge + dt;
+        if (clicked) game.Sounds.Play(Sound.Click);
         return clicked;
     }
 

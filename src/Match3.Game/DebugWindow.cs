@@ -18,6 +18,7 @@ public class DebugWindow(Match3Game game)
     private GameScreen Current => (GameScreen)game.Screen; // the window is only open on the Game Screen
     public bool IsOpen { get; private set; }
     public bool Paused { get; private set; }
+    public bool Typing => _ui?.Desktop.FocusedKeyboardWidget != null; // only the seed field takes the keyboard focus
     public (PieceType Type, PieceColor Color)? Picked { get; private set; } // board clicks place this piece
     private int _speed; // index in Layout.DebugSpeeds, kept while paused
     private bool _step; // "." was pressed this frame
@@ -36,6 +37,7 @@ public class DebugWindow(Match3Game game)
         ("Space", "pause / resume"),
         (".", "one step while paused"),
         ("E", "end the game"),
+        ("M", "mute / unmute"),
         ("Right-click", "pick the type and colour of a board piece"),
         ("Esc", "stop placing"),
     ];
@@ -90,8 +92,8 @@ public class DebugWindow(Match3Game game)
         var ui = _ui!.Value;
         _step = false;
         if (game.KeyPressed(Keys.Escape)) Picked = null;
-        // Only the seed field takes the keyboard focus; Myra buttons never do, so Space cannot click one as well.
-        if (ui.Desktop.FocusedKeyboardWidget == null) Hotkeys();
+        // Myra buttons never take the keyboard focus, so Space cannot click one as well.
+        if (!Typing) Hotkeys();
         else if (game.KeyPressed(Keys.Enter) || (game.Clicked || game.RightClicked) && !ui.Seed.ContainsGlobalPoint(game.WindowMouse))
             ui.Desktop.FocusedKeyboardWidget = null;
         if (!game.Clicked) return;

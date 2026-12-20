@@ -34,6 +34,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         {
             View.StepEffects(simTime); // the board is frozen, its last effects still finish
             _hud.Step(simTime);
+            if (_overTime == 0) game.Sounds.Play(Sound.GameOver);
             _overTime += dt;
             if (_overTime < Layout.DialogTime) return; // a late click meant for the board must not hit Ok
             _finalScore.Step(Session.Score, dt);
@@ -71,6 +72,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             {
                 Session.Tick(dt);
                 game.Log.Read(Session);
+                game.Sounds.Read(Session);
                 View.Step(dt);
                 _hud.Step(dt);
             }
@@ -100,11 +102,14 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         var board = Session.Sim.Board;
         if (_sel is { } s)
         {
-            if (s.IsAdjacent(cell)) Session.TrySwap(s, cell);
+            if (s.IsAdjacent(cell) && Session.TrySwap(s, cell)) game.Sounds.Play(Sound.Swap);
             _sel = null;
         }
         else if (board.Top(cell) is { State: PieceState.Idle, Type: { Clickable: true, Swappable: true } } p && p == board[cell])
+        {
             (_sel, _selPiece) = (cell, p);
+            game.Sounds.Play(Sound.Select);
+        }
     }
 
     // 0 to 1 for t = 0..1, going a little past 1 on the way (ease-out-back).
@@ -118,7 +123,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     {
         View.Draw(sb, _sel, _time);
         _hud.Draw(sb);
-        game.DrawTextCentered("F1: debug mode", Layout.HintFont, Layout.HintPos, Layout.Hint);
+        game.DrawTextCentered($"F1: debug mode   {game.Sounds.Hint}", Layout.HintFont, Layout.HintPos, Layout.Hint);
         if (!Session.IsOver)
         {
             View.DrawReshuffleText(sb); // not under the Game Over texts

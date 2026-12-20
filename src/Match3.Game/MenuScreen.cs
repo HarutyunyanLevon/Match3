@@ -26,6 +26,7 @@ public class MenuScreen(Match3Game game) : IScreen
         for (int i = 0; i < Layout.MenuCandies; i++) DrawCandy(sb, i);
         DrawTitle(sb);
         _play.Draw(sb);
+        game.DrawTextCentered(game.Sounds.Hint, Layout.HintFont, Layout.HintPos, Layout.Hint);
     }
 
     // Far candies first. The two fractions spread the candies evenly over the window (R2 sequence).
