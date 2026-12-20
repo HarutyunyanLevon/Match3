@@ -1,0 +1,148 @@
+# New mechanics, bonuses and levels plan
+
+Status: waiting for Levon's approval. Nothing is built yet. Branch: `extra`.
+
+## Decisions (Levon, 2026-12-20)
+
+1. **Pieces**: ice, box, jelly, slime, stone, cherry, chameleon, cake, wafer, colour ball, butterfly, paint.
+2. **Extras may change the spec's behaviour.** The old rule against it is dropped.
+3. **Levels**: Classic (no new mechanics), one for each of the 12, and a Mix. All are open from the start. The player picks a level, sees its mechanics in advance, and presses Play.
+4. **Goal**: each level has its own. Reaching it in time wins. Classic is 60 seconds for the best score, as now.
+5. **Time or moves**: a switch in the menu and in the debug window.
+6. **New bonuses** come from broken boxes and cakes, from long cascades, and a 2x2 square of one colour makes a Butterfly.
+7. **Multicell**: the fixed Cake first, the falling Wafer as a later step.
+8. **Behaviours** stay in `pieces.csv`, and the debug window gets an editor tab for it with undo, redo, save and reload.
+9. **Code asks the table**, never a piece's name. Each special is one small piece of code that the table switches on.
+
+## Defaults I picked (please check)
+
+| # | Question | Default |
+|---|---|---|
+| a | What fills a gap under a box, where nothing can fall in? | New candies grow in place there. No diagonal sliding. |
+| b | What costs a move? | Only a swap that stays. Swapping back is free. |
+| c | When does a moves game end? | After the last move, once the board is still, so its cascade counts. In a timed game 0 s stays a hard stop. |
+| d | Slime and chameleon in a moves game | They act after a number of moves instead of seconds. Otherwise waiting would change the board. |
+| e | What does the editor edit? | The pieces table. Level layouts are edited as text files. |
+| f | Square against Line and Bomb | Bomb, then Line, then Butterfly. |
+| g | Colour ball with a Line or Bomb | Destroys that colour, as with a candy. Two colour balls clear the board. Other bonus pairs get no special effect yet. |
+| h | Long cascade | Reaching x5 turns one random candy into a random new bonus. |
+
+## The table: `pieces.csv`
+
+The existing columns are renamed so they read as questions. `clickable` goes away: it always equals `can_swap`. The loader finds columns by their header, and a wrong value stops the start with a message naming the row and column.
+
+| Column | Meaning |
+|---|---|
+| `id`, `symbol` | Name, and the letter used in level files |
+| `layer`, `width`, `height` | Bottom, Main or Cover; size in cells |
+| `hp` | Hits it takes |
+| `can_fall`, `can_swap`, `can_match`, `has_color` | 1 or 0 |
+| `can_block` | Holds its cell: nothing falls in or out, and the piece in it cannot be swapped |
+| `hit_by_match`, `hit_by_near`, `hit_by_bonus`, `hit_by_above` | What damages it: a match on it, a match beside it, a bonus, the piece above it being destroyed |
+| `effect` | What it fires when destroyed: none, line_h, line_v, bomb, color, fly, paint |
+| `fires_on_swap` | 1 = swapping it fires it, no match needed |
+| `act`, `act_seconds`, `act_moves` | What it does by itself (none, spread, recolor) and how often in each mode |
+| `collect` | 1 = collected when it reaches the bottom row |
+| `drop_chance` | 0 to 1: chance to leave a new bonus when destroyed |
+
+Starting values ("-" = 0 or none):
+
+| id | layer | size | hp | fall | swap | match | color | block | hit by | effect | act | other |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gem | Main | 1x1 | 1 | 1 | 1 | 1 | 1 | - | match, bonus | - | - | |
+| line_h, line_v, bomb | Main | 1x1 | 1 | 1 | 1 | 1 | 1 | - | match, bonus | as now | - | |
+| ice | Cover | 1x1 | 2 | - | - | - | - | 1 | match, bonus | - | - | |
+| box | Main | 1x1 | 2 | - | - | - | - | 1 | near, bonus | - | - | drops 0.3 |
+| jelly | Bottom | 1x1 | 1 | - | - | - | - | - | above | - | - | |
+| slime | Main | 1x1 | 1 | - | - | - | - | 1 | near, bonus | - | spread, 4 s or 1 move | |
+| stone | Main | 1x1 | 1 | 1 | - | - | - | - | bonus | - | - | |
+| cherry | Main | 1x1 | 1 | 1 | 1 | - | - | - | nothing | - | - | collected |
+| chameleon | Main | 1x1 | 1 | 1 | 1 | 1 | 1 | - | match, bonus | - | recolor, 3 s or 1 move | |
+| cake | Main | 2x2 | 8 | - | - | - | - | 1 | near, bonus | - | - | drops 1 |
+| wafer | Main | 2x1 | 2 | 1 | - | - | - | - | near, bonus | - | - | |
+| color_ball | Main | 1x1 | 1 | 1 | 1 | - | - | - | bonus | color | - | fires on swap |
+| butterfly | Main | 1x1 | 1 | 1 | 1 | 1 | 1 | - | match, bonus | fly | - | |
+| paint | Main | 1x1 | 1 | 1 | 1 | 1 | 1 | - | match, bonus | paint | - | |
+
+## Rules
+
+- **Hit**: every hit takes 1 hp from the top layer of the cell that the cause can damage. Ice takes the hit, and the candy under it survives. One match, blast or flight hits a multicell piece once. Ice takes at most one hit per `DeathTime`, so a match made only of iced candies does not break it at once.
+- **Match bonus under ice**: it goes to a matched cell that was really destroyed. If there is none, no bonus is made.
+- **Slime**: when its time comes and no slime was hit since the last time, one random slime takes over a plain candy beside it.
+- **Colour ball**: hit by a bonus instead of swapped, it takes a random colour.
+- **Butterfly**: flies to a random piece the goal still needs, else a random candy, and hits it once. If its target disappears on the way, it picks another.
+- **Paint**: gives its colour to the coloured pieces in the 3x3 around it.
+- **Reshuffle**: only free single-cell pieces that can be swapped move. Blockers and iced candies stay. If no move can be made from what is left, the level ends with "No moves left".
+- **Squares and new bonus drops** are on in every level except Classic.
+
+## Levels
+
+One text file per level in `Assets/Levels`, sorted by file name:
+
+```
+name: Ice
+shows: ice
+goal: ice 12
+time: 60
+moves: 25
+spawn: gem 1
+main:
+........   (8 rows; "." = random candy)
+cover:
+..IIII..   (8 rows; "." = nothing)
+```
+
+- `goal` is a piece and how many of it must be destroyed or collected, so one rule covers all levels ("butterfly 5", "cherry 3"). Several goals are allowed. No goal means best score.
+- `spawn` lists what falls in from the top, with weights, such as `gem 20, cherry 1`.
+- Unknown pieces, wrong row lengths and goals for missing pieces stop the start with the file and line.
+- A multicell piece writes its letter in every cell it covers.
+
+## Architecture changes
+
+| Part | Change |
+|---|---|
+| `PieceType` | New columns, loader by header |
+| `Board` | A multicell piece sits in all its cells and knows its top-left one. `Pieces` lists each piece once. |
+| `Simulation` | `Kill` becomes `Hit(cell, cause)`: layer, hp, then death and effect. New events `Damaged`, `Collected`, `Recolored`. |
+| `Falling` | Blocked cells, growing in place, spawn weights. For the Wafer: row by row instead of column by column, so a piece rests on the highest thing under any of its cells. |
+| `Matcher` | Squares; candies held by a blocker match but do not swap; a colour ball swap counts as a move |
+| `Bonuses` | Colour, fly and paint effects; drops |
+| `Actors` (new) | Spread and recolor, by seconds or moves |
+| `Generator`, `Reshuffler` | Work around blockers and level layouts |
+| `Level` (new) | Reads a level file |
+| `GameSession` | Goals, time or moves, win or lose. It always counts both time and moves, so the switch works in the middle of a game. |
+| `MenuScreen` | Level tiles with mechanic icons, the Time / Moves switch, Play |
+| `Hud`, `BoardView`, `Shapes`, `Sounds` | Goal and moves left, new pieces drawn in code, cracks by hp, "Level complete" |
+
+## Editor tab
+
+The debug window gets two tabs: **Play** (what is there now) and **Pieces**.
+
+- Pick a piece from the palette. Its columns show as a form: checkboxes for 1/0, number fields, and lists for layer, effect and act.
+- A valid edit works at once in the running game. Layer and size apply from the next game. A wrong value turns red and is not applied.
+- **Undo / Redo** (also Ctrl+Z / Ctrl+Y) step through all edits. **Save** writes the file. **Reload** reads it from disk, and can be undone too. A `*` marks unsaved edits.
+- Save writes the project's `src/Match3.Game/Assets/pieces.csv` when the game runs from the repo, as well as the copy next to the exe. Otherwise the next build could bring the old values back.
+
+## Steps (one commit each)
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | Table columns and loader | The game plays exactly as before, all current tests pass |
+| 2 | `Hit` with layers and hp: ice, box, jelly, stone | Tests for each cause and layer |
+| 3 | Falling, generator, possible moves and reshuffle around blockers | Seeded games with random blockers: no stuck gaps, no overlaps, always rests |
+| 4 | Level files, goals, time or moves, win or lose | Tests for both modes and for bad files |
+| 5 | Menu, HUD and looks; Classic, Ice, Box, Jelly and Stone levels | Screenshots. **Levon can play from here.** |
+| 6 | Editor tab | Undo, redo, save and reload tested; screenshots |
+| 7 | Cherry, Chameleon, Slime, with levels | Tests in both modes, screenshots |
+| 8 | Squares, Butterfly, Paint, Colour ball, drops, with levels | Tests, screenshots |
+| 9 | Cake, with its level | Tests: hit once per match, all four cells clear together |
+| 10 | Wafer, with its level | The overlap test from `falling-refactor.md` on boards with wafers |
+| 11 | Mix level, goals tuned with a simulated player, README, CLAUDE.md | Levon reviews |
+
+The Wafer is the first to cut if the deadline (about 25 December) gets close.
+
+## Not included
+
+- A level editor on the board, stars, saved progress and unlocking.
+- Special effects for swapping two bonuses, except two colour balls.
+- Adding new rows in the editor: a new piece also needs a drawing, so it starts in the file.

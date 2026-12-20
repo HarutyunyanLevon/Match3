@@ -21,7 +21,7 @@ On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refact
 | `spec-version` | Spec only: **every requirement below met** (1–28). Baseline submission and default branch, frozen except for bug fixes. Was `day1`. Tag `day1-end` = first cut (spec 1–14, old architecture). |
 | `extra` | All extras, on top of `spec-version`; bug fixes are merged in from it. Replaces the planned `day2` … `day7`. |
 
-Rule: never break the requirements on `extra`. Extras must not change the spec's behaviour (e.g. the 60 s timer, bonus rules) unless behind an option.
+Rule (changed 2026-12-20): extras may change the spec's behaviour on `extra`. The Classic level keeps the spec rules.
 
 ## Requirements (the spec, translated)
 
@@ -107,6 +107,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **Working style**: plan doc first, Levon approves it, then one step at a time (fresh subagent each), commit per step, keep code minimal.
 - **Git flow** (changed 2026-12-19): `spec-version` → merged into `extra`. Never the other way.
 - **Falling, refactor, generation, reshuffle** (2026-12-19, plan `docs/plans/falling-refactor.md`; built): columns fall as stacks; bombs and destroyers hit the piece drawn in the cell; boards are built without retries with at least `MinMoves` moves; a reshuffle moves the same pieces, shows "No moves, reshuffling", and stops the timer (agreed exception to the 60 s rule, `extra` only). Falling and hit fixes go to `spec-version` first.
+- **New mechanics and levels** (2026-12-20, plan `docs/plans/mechanics.md`, waiting for approval): 12 new pieces, a level per mechanic with a goal, time or moves switch, behaviours in `pieces.csv` with an editor tab in the debug window.
 
 ## Working rules
 
