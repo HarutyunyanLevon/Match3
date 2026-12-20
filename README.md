@@ -37,7 +37,7 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 
 - `src/Match3.Core` — pure logic, no MonoGame:
   - `GameConfig` — every gameplay value (board size, colours, minimum moves on a new board, simulation steps per second, duration, points, multiplier cap, swap/death/fall timings, bonus run lengths, destroyer speed, bomb delay/radius, reshuffle text/slide times), loaded from `Assets/config.json`.
-  - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer + behaviour flags: matchable, fallable, swappable, clickable, colored, hp).
+  - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer, size, hp, what it can do, what hits it, its effect).
   - `Board` — each cell has three layers (`Bottom`, `Main`, `Cover`); gameplay uses `Main`, a click hits `Board.Top(cell)`.
   - `Simulation` — fixed-step phases (deaths, gravity, falls, swaps, reshuffle, matches); each tick fills `Events` (see `SimEvent.cs`). `Piece.Progress` drives swap/death/reshuffle animation. When no moves are left the same pieces slide to new cells (`Reshuffler`).
   - `Falling`, `Swaps`, `Bonuses`, `Reshuffler` — the parts `Simulation` runs. A column falls as a stack: pieces never overlap. Destroyers and bombs hit the piece drawn in a cell.
@@ -65,7 +65,7 @@ Code: `DebugWindow.cs` (Myra UI), `GameLog.cs` and `Simulation.Place` in Core. P
 ## Tweaking
 
 - `src/Match3.Game/Assets/config.json` — edit values, missing keys keep their defaults. If you change a default in `GameConfig`, change the json too.
-- `src/Match3.Game/Assets/pieces.csv` — one row per piece type: `id,layer,matchable,fallable,swappable,clickable,colored,hp,effect` (flags are `1`/`0`; effect is `none`, `line_h`, `line_v` or `bomb`).
+- `src/Match3.Game/Assets/pieces.csv` — one row per piece type, columns explained in `docs/plans/mechanics.md` (flags are `1`/`0`). A wrong value stops the start with a message naming the row and column.
 
 ## Bonuses
 

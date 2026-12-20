@@ -14,7 +14,7 @@ class Falling(Board board, Random rng, GameConfig cfg, PieceType spawn, List<Sim
             {
                 var p = board[r, c];
                 if (p == null) { if (empty < 0) empty = r; }
-                else if (p.State is PieceState.Dying or PieceState.Swapping || !p.Type.Fallable) empty = -1;
+                else if (p.State is PieceState.Dying or PieceState.Swapping || !p.Type.CanFall) empty = -1;
                 else if (empty >= 0)
                 {
                     board[r, c] = null;

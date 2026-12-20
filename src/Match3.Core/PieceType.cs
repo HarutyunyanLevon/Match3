@@ -1,17 +1,71 @@
+using System.Globalization;
+using System.Reflection;
+
 namespace Match3.Core;
 
 public enum Layer { Bottom, Main, Cover }
 
-public enum Effect { None, LineH, LineV, Bomb }
+public enum Effect { None, LineH, LineV, Bomb, Color, Fly, Paint }
 
-public record PieceType(string Id, Layer Layer, bool Matchable, bool Fallable, bool Swappable, bool Clickable, bool Colored, int Hp, Effect Effect = Effect.None);
+public enum Act { None, Spread, Recolor }
+
+// What each column means: docs/plans/mechanics.md.
+public record PieceType(
+    string Id, char Symbol, Layer Layer = Layer.Main, int Width = 1, int Height = 1, int Hp = 1,
+    bool CanFall = false, bool CanSwap = false, bool CanMatch = false, bool HasColor = false, bool CanBlock = false,
+    bool HitByMatch = false, bool HitByNear = false, bool HitByBonus = false, bool HitByAbove = false,
+    Effect Effect = Effect.None, bool FiresOnSwap = false,
+    Act Act = Act.None, float ActSeconds = 0, int ActMoves = 0,
+    bool Collect = false, float DropChance = 0);
 
 public static class PieceTypes
 {
-    // pieces.csv: header row, then id,layer,matchable,fallable,swappable,clickable,colored,hp,effect (bools as 1/0, effect none/line_h/line_v/bomb).
-    public static Dictionary<string, PieceType> Load(string path) =>
-        File.ReadLines(path).Skip(1).Where(l => l.Trim() != "")
-            .Select(l => l.Split(',').Select(f => f.Trim()).ToArray())
-            .Select(f => new PieceType(f[0], Enum.Parse<Layer>(f[1]), f[2] == "1", f[3] == "1", f[4] == "1", f[5] == "1", f[6] == "1", int.Parse(f[7]), Enum.Parse<Effect>(f[8].Replace("_", ""), true)))
-            .ToDictionary(t => t.Id);
+    // The columns of pieces.csv are the parameters of PieceType in snake_case: CanFall is can_fall.
+    static readonly ConstructorInfo Ctor = typeof(PieceType).GetConstructors()[0];
+    static readonly (string Name, Type Type)[] Columns = [.. Ctor.GetParameters().Select(p => (Snake(p.Name!), p.ParameterType))];
+
+    public static Dictionary<string, PieceType> Load(string path) => Parse(File.ReadAllLines(path));
+
+    // A header row, then one row per type; columns in any order, bools as 1/0.
+    public static Dictionary<string, PieceType> Parse(string[] lines)
+    {
+        var header = Split(lines.FirstOrDefault() ?? "");
+        foreach (var (name, _) in Columns)
+            if (header.Count(h => h == name) is var n and not 1) throw Bad(1, "header", name, n == 0 ? "missing column" : "duplicate column");
+        if (header.Except(Columns.Select(c => c.Name)).FirstOrDefault() is { } unknown) throw Bad(1, "header", unknown, "unknown column");
+
+        var types = new Dictionary<string, PieceType>();
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].Trim() == "") continue;
+            var row = Split(lines[i]);
+            string Cell(string column) => row.ElementAtOrDefault(Array.IndexOf(header, column)) ?? "";
+            InvalidDataException BadCell(string column, string problem) => Bad(i + 1, Cell("id"), column, $"{problem} '{Cell(column)}'");
+
+            if (row.Length > header.Length) throw Bad(i + 1, Cell("id"), header[^1], "more values than columns");
+            var type = (PieceType)Ctor.Invoke([.. Columns.Select(c => Value(c.Name, c.Type, Cell(c.Name)) ?? throw BadCell(c.Name, "bad value"))]);
+            if (types.Values.Any(t => t.Symbol == type.Symbol)) throw BadCell("symbol", "duplicate");
+            if (!types.TryAdd(type.Id, type)) throw BadCell("id", "duplicate");
+        }
+        return types;
+    }
+
+    // null = not a valid value for this column.
+    static object? Value(string column, Type type, string text)
+    {
+        if (type == typeof(string)) return text != "" ? text : null;
+        if (type == typeof(char)) return text.Length == 1 ? text[0] : null;
+        if (type == typeof(bool)) return text is "0" or "1" ? text == "1" : null;
+        if (type.IsEnum) return Enum.GetValues(type).Cast<object>().FirstOrDefault(v => Snake($"{v}") == text.ToLowerInvariant());
+        int min = column is "width" or "height" or "hp" ? 1 : 0;
+        if (type == typeof(int)) return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= min ? n : null;
+        float max = column == "drop_chance" ? 1 : float.MaxValue;
+        return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float x) && x >= min && x <= max ? x : null;
+    }
+
+    static string[] Split(string line) => [.. line.Split(',').Select(f => f.Trim())];
+
+    static string Snake(string name) => string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? $"_{c}" : $"{c}")).ToLowerInvariant();
+
+    static InvalidDataException Bad(int line, string id, string column, string problem) => new($"pieces.csv line {line} ({id}), {column}: {problem}");
 }

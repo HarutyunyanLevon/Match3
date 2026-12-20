@@ -43,7 +43,7 @@ public static class Matcher
                 foreach (var b in new[] { new Cell(r, c + 1), new Cell(r + 1, c) })
                 {
                     var a = new Cell(r, c);
-                    if (!board.InBounds(b) || board[a] is not { Type.Swappable: true } || board[b] is not { Type.Swappable: true }) continue;
+                    if (!board.InBounds(b) || board[a] is not { Type.CanSwap: true } || board[b] is not { Type.CanSwap: true }) continue;
                     (board[a], board[b]) = (board[b], board[a]);
                     bool match = FindRuns(board).Count > 0;
                     (board[a], board[b]) = (board[b], board[a]);
@@ -60,7 +60,7 @@ public static class Matcher
         {
             var cell = horizontal ? new Cell(line, j) : new Cell(j, line);
             var p = j < board.Size ? board[cell] : null;
-            (PieceType?, PieceColor?)? k = p is { State: PieceState.Idle, Type.Matchable: true } ? (p.Color != null ? null : p.Type, p.Color) : null;
+            (PieceType?, PieceColor?)? k = p is { State: PieceState.Idle, Type.CanMatch: true } ? (p.Color != null ? null : p.Type, p.Color) : null;
             if (k != null && k == key) { run.Add(cell); continue; }
             if (run.Count >= MinRun) runs.Add(new Run(run, horizontal));
             run = k != null ? [cell] : [];

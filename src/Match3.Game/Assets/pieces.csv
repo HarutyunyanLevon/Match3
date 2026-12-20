@@ -1,5 +1,5 @@
-id,layer,matchable,fallable,swappable,clickable,colored,hp,effect
-gem,Main,1,1,1,1,1,1,none
-line_h,Main,1,1,1,1,1,1,line_h
-line_v,Main,1,1,1,1,1,1,line_v
-bomb,Main,1,1,1,1,1,1,bomb
+id,symbol,layer,width,height,hp,can_fall,can_swap,can_match,has_color,can_block,hit_by_match,hit_by_near,hit_by_bonus,hit_by_above,effect,fires_on_swap,act,act_seconds,act_moves,collect,drop_chance
+gem,G,Main,1,1,1,1,1,1,1,0,1,0,1,0,none,0,none,0,0,0,0
+line_h,-,Main,1,1,1,1,1,1,1,0,1,0,1,0,line_h,0,none,0,0,0,0
+line_v,|,Main,1,1,1,1,1,1,1,0,1,0,1,0,line_v,0,none,0,0,0,0
+bomb,*,Main,1,1,1,1,1,1,1,0,1,0,1,0,bomb,0,none,0,0,0,0

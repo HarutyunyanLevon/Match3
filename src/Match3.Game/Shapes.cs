@@ -39,7 +39,7 @@ public class Shapes
     public Shapes(GraphicsDevice gd)
     {
         const int size = Layout.CandyTextureSize;
-        var effects = Enum.GetValues<Effect>();
+        Effect[] effects = [Effect.None, Effect.LineH, Effect.LineV, Effect.Bomb]; // in enum order; the others have no look yet
         _textures = BakeAll((form, color, effect, p) => Sample(form, color, effect, p));
         _lights = BakeAll((form, _, effect, p) => effect == Effect.None ? Vector4.Zero : Lights(form, effect, p));
 

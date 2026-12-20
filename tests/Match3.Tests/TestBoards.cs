@@ -5,10 +5,10 @@ namespace Match3.Tests;
 static class TestBoards
 {
     public static readonly int Size = new GameConfig().BoardSize;
-    public static readonly PieceType Gem = new("gem", Layer.Main, true, true, true, true, true, 1);
-    public static readonly PieceType LineH = Gem with { Id = "line_h", Effect = Effect.LineH };
-    public static readonly PieceType LineV = Gem with { Id = "line_v", Effect = Effect.LineV };
-    public static readonly PieceType Bomb = Gem with { Id = "bomb", Effect = Effect.Bomb };
+    public static readonly PieceType Gem = new("gem", 'G', CanFall: true, CanSwap: true, CanMatch: true, HasColor: true, HitByMatch: true, HitByBonus: true);
+    public static readonly PieceType LineH = Gem with { Id = "line_h", Symbol = '-', Effect = Effect.LineH };
+    public static readonly PieceType LineV = Gem with { Id = "line_v", Symbol = '|', Effect = Effect.LineV };
+    public static readonly PieceType Bomb = Gem with { Id = "bomb", Symbol = '*', Effect = Effect.Bomb };
     public static readonly Dictionary<string, PieceType> Types = new() { ["gem"] = Gem, ["line_h"] = LineH, ["line_v"] = LineV, ["bomb"] = Bomb };
 
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.

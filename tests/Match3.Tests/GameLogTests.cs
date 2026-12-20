@@ -90,7 +90,7 @@ public class GameLogTests
         b[1, 0] = new Piece(TestBoards.LineH, PieceColor.Red);
         b[1, 1] = new Piece(TestBoards.LineV, PieceColor.Green);
         b[1, 2] = new Piece(TestBoards.Bomb, PieceColor.Blue);
-        b[1, 3] = new Piece(TestBoards.Gem with { Colored = false });
+        b[1, 3] = new Piece(TestBoards.Gem with { HasColor = false });
         var log = new GameLog();
         log.Board(b);
         var entry = log.Visible.Single();

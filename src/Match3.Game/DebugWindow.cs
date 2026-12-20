@@ -145,7 +145,7 @@ public class DebugWindow(Match3Game game)
         for (int i = 0; i < Types.Length; i++)
         {
             var slot = Slot(0, i);
-            DrawSlot(slot, Types[i], Types[i].Colored ? Picked?.Color ?? default : null, Picked?.Type == Types[i]);
+            DrawSlot(slot, Types[i], Types[i].HasColor ? Picked?.Color ?? default : null, Picked?.Type == Types[i]);
             game.DrawTextCentered(Types[i].Id, Layout.PaletteFont, new(slot.Center.X, slot.Bottom + Layout.PaletteCaptionY), Layout.Text);
         }
         for (int i = 0; i < GameScreen.Cfg.Colors; i++)

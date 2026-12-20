@@ -53,7 +53,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         if (game.Debug.Picked is { } pick)
         {
             _sel = null;
-            if (clicked is { } at) Place(at, pick.Type, pick.Type.Colored ? pick.Color : null);
+            if (clicked is { } at) Place(at, pick.Type, pick.Type.HasColor ? pick.Color : null);
             clicked = null; // a placing click never selects or swaps
         }
         var board = Session.Sim.Board;
@@ -97,7 +97,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     }
 
     // Spec 8-10: select, swap with adjacent, otherwise reset.
-    // A click hits only the top-most layer; only an idle, clickable, swappable Main piece can be selected.
+    // A click hits only the top-most layer; only an idle, swappable Main piece can be selected.
     private void Click(Cell cell)
     {
         var board = Session.Sim.Board;
@@ -106,7 +106,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             if (s.IsAdjacent(cell) && Session.TrySwap(s, cell)) game.Sounds.Play(Sound.Swap);
             _sel = null;
         }
-        else if (board.Top(cell) is { State: PieceState.Idle, Type: { Clickable: true, Swappable: true } } p && p == board[cell])
+        else if (board.Top(cell) is { State: PieceState.Idle, Type.CanSwap: true } p && p == board[cell])
         {
             (_sel, _selPiece) = (cell, p);
             game.Sounds.Play(Sound.Select);
