@@ -70,6 +70,7 @@ public class GameLog
                 case Fired f: Info($"Fired {f.Effect} at {At(f.Cell)}", LogFlag.Bonuses); break;
                 case ReshuffleStarted { Requested: true }: Info("Reshuffling (debug)"); break;
                 case ReshuffleStarted: Warning("No moves left: reshuffling"); break;
+                case NoMoves: Warning("No moves left, and a reshuffle cannot make one"); break;
             }
     }
 

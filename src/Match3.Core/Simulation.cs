@@ -44,6 +44,7 @@ public class Simulation
     // Waits until the board is at rest; ignored while one is running.
     public void Reshuffle() => _reshuffle |= !Reshuffling;
     public bool Reshuffling => _reshuffler.Active;
+    public bool IsStuck { get; private set; } // no moves were left and no reshuffle could make one: the game is over
 
     public void Tick(float dt)
     {
@@ -55,7 +56,11 @@ public class Simulation
         _falling.Fall(dt);
         // Swaps resolve after gravity so a finished swap's match is caught by the pass below before anything can fall.
         _swaps.Tick(dt);
-        _reshuffler.Tick(dt);
+        if (!_reshuffler.Tick(dt))
+        {
+            IsStuck = _rested = true; // no new search, so no new try, until something changes
+            Events.Add(new NoMoves());
+        }
         Matches();
     }
 

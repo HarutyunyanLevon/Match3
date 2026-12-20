@@ -5,6 +5,7 @@ public record Run(List<Cell> Cells, bool IsHorizontal);
 public static class Matcher
 {
     public const int MinRun = 3; // spec 7: 3+ in a row
+    static readonly Layer[] Layers = Enum.GetValues<Layer>();
 
     // All horizontal and vertical runs of MinRun+ idle matchable pieces: coloured ones match by colour whatever their type, others by type. Crossing runs share a cell.
     public static List<Run> FindRuns(Board board)
@@ -35,7 +36,7 @@ public static class Matcher
         return groups;
     }
 
-    // First adjacent swap (right or down) that would create a match, or null if there is none.
+    // First adjacent swap (right or down) that would create a match that hits something, or null if there is none.
     public static (Cell, Cell)? FindMove(Board board)
     {
         for (int r = 0; r < board.Size; r++)
@@ -43,9 +44,9 @@ public static class Matcher
                 foreach (var b in new[] { new Cell(r, c + 1), new Cell(r + 1, c) })
                 {
                     var a = new Cell(r, c);
-                    if (!board.InBounds(b) || board[a] is not { Type.CanSwap: true } || board[b] is not { Type.CanSwap: true }) continue;
+                    if (!board.InBounds(b) || !board.CanSwap(a) || !board.CanSwap(b)) continue;
                     (board[a], board[b]) = (board[b], board[a]);
-                    bool match = FindRuns(board).Count > 0;
+                    bool match = FindRuns(board).Any(run => (run.Cells.Contains(a) || run.Cells.Contains(b)) && run.Cells.Any(at => Layers.Any(l => board[at, l] is { Type.HitByMatch: true })));
                     (board[a], board[b]) = (board[b], board[a]);
                     if (match) return (a, b);
                 }

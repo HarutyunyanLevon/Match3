@@ -311,23 +311,25 @@ public class SimulationTests
         }
     }
 
-    static void SwapRandomMatch(GameSession g, Random player)
+    static void SwapRandomMatch(GameSession g, Random player) => SwapRandomMatch(g.Sim, player);
+
+    internal static void SwapRandomMatch(Simulation s, Random player)
     {
-        var b = g.Sim.Board;
+        var b = s.Board;
         var moves = new List<(Cell, Cell)>();
         for (int r = 0; r < TestBoards.Size; r++)
             for (int c = 0; c < TestBoards.Size; c++)
                 foreach (var to in new[] { new Cell(r, c + 1), new Cell(r + 1, c) })
                 {
                     var from = new Cell(r, c);
-                    if (!b.InBounds(to) || b[from] is not { State: PieceState.Idle } || b[to] is not { State: PieceState.Idle }) continue;
+                    if (!b.InBounds(to) || b[from] is not { State: PieceState.Idle } || b[to] is not { State: PieceState.Idle } || !b.CanSwap(from) || !b.CanSwap(to)) continue;
                     (b[from], b[to]) = (b[to], b[from]);
                     if (Matcher.FindRuns(b).Any(run => run.Cells.Contains(from) || run.Cells.Contains(to))) moves.Add((from, to));
                     (b[from], b[to]) = (b[to], b[from]);
                 }
         if (moves.Count == 0) return;
         var (x, y) = moves[player.Next(moves.Count)];
-        g.TrySwap(x, y);
+        s.TrySwap(x, y);
     }
 
     [Fact]

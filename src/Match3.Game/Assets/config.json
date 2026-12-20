@@ -10,6 +10,7 @@
   "DeathTime": 0.2,
   "FallAcceleration": 60,
   "FallMaxSpeed": 15,
+  "GrowTime": 0.2,
   "LineRun": 4,
   "BombRun": 5,
   "DestroyerSpeed": 20,

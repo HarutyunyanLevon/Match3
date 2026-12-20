@@ -12,3 +12,4 @@ public record Exploded(Cell Cell) : SimEvent; // a bomb's blast hit, BombDelay a
 public record Swapped(Cell A, Cell B) : SimEvent; // a swap finished and stays
 public record SwappedBack(Cell A, Cell B) : SimEvent; // the return slide of a failed swap finished
 public record ReshuffleStarted(bool Requested) : SimEvent; // not requested: no moves were left
+public record NoMoves : SimEvent; // no moves were left and no reshuffle can make one

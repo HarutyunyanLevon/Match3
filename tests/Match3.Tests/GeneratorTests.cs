@@ -60,11 +60,123 @@ public class GeneratorTests
         Assert.Contains("MinMoves", Assert.Throws<InvalidOperationException>(() =>
             Generator.Fill(new Board(4), new Random(1), new GameConfig(), TestBoards.Gem)).Message);
 
+    // Random boxes, stones, ice and jelly, each on this part of the cells.
+    internal static Board Layout(Random rng, double density)
+    {
+        var board = new Board(TestBoards.Size);
+        foreach (var cell in board.Cells)
+            foreach (var type in new[] { TestBoards.Box, TestBoards.Stone, TestBoards.Ice, TestBoards.Jelly })
+                if (rng.NextDouble() < density) board[cell, type.Layer] = new Piece(type);
+        return board;
+    }
+
+    static (Piece? Piece, PieceColor? Color)[] Layers(Board board) =>
+        [.. from layer in Enum.GetValues<Layer>() from cell in board.Cells select (board[cell, layer], board[cell, layer]?.Color)];
+
+    [Theory]
+    [InlineData(0.05, 5)]
+    [InlineData(0.15, 1)]
+    [InlineData(0.3, 1)]
+    public void FillWorksAroundBlockers(double density, int minMoves)
+    {
+        int filled = 0;
+        for (int seed = 0; seed < 300; seed++)
+        {
+            var board = Layout(new Random(seed), density);
+            var before = Layers(board);
+            try { Generator.Fill(board, new Random(seed), new GameConfig(), TestBoards.Gem); }
+            catch (InvalidOperationException e)
+            {
+                Assert.Contains("MinMoves", e.Message);
+                Assert.Null(Matcher.FindMove(board));
+                continue;
+            }
+            filled++;
+            Assert.All(before.Zip(Layers(board)), p => Assert.True(p.First.Piece == null || p.First == p.Second));
+            Assert.All(board.Cells, cell => Assert.True(board[cell] is { } p && p.Type.HasColor == (p.Color != null)));
+            Assert.Empty(Matcher.FindRuns(board));
+            Assert.InRange(CountFreeMoves(board), minMoves, int.MaxValue);
+        }
+        Assert.InRange(filled, density < 0.3 ? 300 : 150, 300);
+
+        static int CountFreeMoves(Board board)
+        {
+            int moves = 0;
+            foreach (var a in board.Cells)
+                foreach (var b in new[] { new Cell(a.Row, a.Col + 1), new Cell(a.Row + 1, a.Col) })
+                {
+                    if (!board.InBounds(b) || !board.CanSwap(a) || !board.CanSwap(b)) continue;
+                    (board[a], board[b]) = (board[b], board[a]);
+                    if (Matcher.FindRuns(board).Count > 0) moves++;
+                    (board[a], board[b]) = (board[b], board[a]);
+                }
+            return moves;
+        }
+    }
+
+    [Fact]
+    public void FillThrowsWhenNoMoveFits()
+    {
+        var board = new Board(TestBoards.Size);
+        foreach (var cell in board.Cells.Where(cell => cell.Row > 1 || cell.Col > 1)) board[cell] = new Piece(TestBoards.Box);
+        Assert.Contains("MinMoves", Assert.Throws<InvalidOperationException>(() => Generator.Fill(board, new Random(1), new GameConfig(), TestBoards.Gem)).Message);
+    }
+
+    [Theory]
+    [InlineData(0.05)]
+    [InlineData(0.15)]
+    [InlineData(0.3)]
+    public void RearrangeMovesOnlyFreePieces(double density)
+    {
+        int done = 0;
+        for (int seed = 0; seed < 300; seed++)
+        {
+            var rng = new Random(seed);
+            var board = Layout(rng, density);
+            foreach (var cell in board.Cells.Where(cell => board[cell] == null)) // no runs, but maybe no moves either
+                do board[cell] = new Piece(TestBoards.Gem, Generator.RandomColor(rng, 5));
+                while (Matcher.FindRuns(board).Count > 0);
+            var before = Layers(board);
+            var main = TestBoards.Pieces(board).ToHashSet();
+            var still = board.Cells.Where(cell => !board.CanSwap(cell)).ToDictionary(cell => cell, cell => (board[cell], board[cell]!.Color));
+            if (!Generator.Rearrange(board, rng, 5))
+            {
+                Assert.Equal(before, Layers(board));
+                Assert.Null(Matcher.FindMove(board));
+                continue;
+            }
+            done++;
+            AssertHasMove(board);
+            Assert.All(still, s => Assert.Equal(s.Value, (board[s.Key], board[s.Key]!.Color)));
+            Assert.Equal(main, TestBoards.Pieces(board).ToHashSet());
+            Assert.All(board.Cells, cell => Assert.Equal(board[cell]!.Type.HasColor, board[cell]!.Color != null));
+        }
+        Assert.InRange(done, density < 0.3 ? 300 : 150, 300);
+    }
+
+    static void AssertHasMove(Board board)
+    {
+        Assert.Empty(Matcher.FindRuns(board));
+        Assert.NotNull(Matcher.FindMove(board));
+    }
+
+    // Boxes but for one move shape: the free pieces must take the colour of the held ones.
+    [Fact]
+    public void RearrangeRecoloursToMatchHeldCandies()
+    {
+        var board = TestBoards.Parse("RRGB");
+        foreach (var cell in board.Cells.Where(cell => board[cell] == null)) board[cell] = new Piece(TestBoards.Box);
+        board[new Cell(0, 0), Layer.Cover] = new Piece(TestBoards.Ice);
+        board[new Cell(0, 1), Layer.Cover] = new Piece(TestBoards.Ice);
+        Assert.True(Generator.Rearrange(board, new Random(1), 5));
+        AssertHasMove(board);
+        Assert.Equal(PieceColor.Red, board[0, 3]!.Color);
+    }
+
     static void AssertPlayable(Board board)
     {
         Assert.DoesNotContain(null, Colors(board));
-        Assert.Empty(Matcher.FindRuns(board));
-        Assert.NotNull(Matcher.FindMove(board));
+        AssertHasMove(board);
     }
 
     static Board Rearranged(Board board, int seed)

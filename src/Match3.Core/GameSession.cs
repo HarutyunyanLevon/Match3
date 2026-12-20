@@ -5,7 +5,7 @@ public class GameSession
     public Simulation Sim { get; }
     public float TimeLeft { get; private set; }
     public float Elapsed => _cfg.Duration - TimeLeft;
-    public bool IsOver => _ended || TimeLeft <= 0;
+    public bool IsOver => _ended || TimeLeft <= 0 || Sim.IsStuck;
     public int Score { get; private set; }
     readonly GameConfig _cfg;
     bool _ended;

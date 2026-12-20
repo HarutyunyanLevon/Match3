@@ -3,12 +3,15 @@ namespace Match3.Core;
 public static class Generator
 {
     public static PieceColor RandomColor(Random rng, int colors) => (PieceColor)rng.Next(colors);
+    static IEnumerable<PieceColor> AllColors(int colors) => Enumerable.Range(0, colors).Select(i => (PieceColor)i);
 
-    // Fills an empty board so it has no runs and at least MinMoves moves.
+    // Fills the empty Main cells so that they make no runs and at least MinMoves moves, or as many as fit around the pieces already there.
     public static void Fill(Board board, Random rng, GameConfig cfg, PieceType spawn)
     {
-        foreach (var cell in board.Cells) board[cell] = new Piece(spawn);
-        var free = board.Cells.ToHashSet(); // cells no planted move uses
+        bool bare = board.Cells.All(cell => board.Top(cell) == null);
+        var cells = board.Cells.Where(cell => board[cell] == null).ToArray();
+        foreach (var cell in cells) board[cell] = new Piece(spawn);
+        var free = cells.ToHashSet(); // new cells no planted move uses
 
         int planted = 0;
         var moves = Moves(board).ToArray();
@@ -16,35 +19,40 @@ public static class Generator
         foreach (var move in moves)
         {
             if (planted == cfg.MinMoves) break;
+            if (!board.CanSwap(move.Gap) || !board.CanSwap(move.Gems[0])) continue;
             if (!free.Contains(move.Gap) || !move.Gems.All(free.Contains) || !Plant(board, rng, cfg.Colors, move.Gems)) continue;
             free.Remove(move.Gap);
             free.ExceptWith(move.Gems);
             planted++;
         }
-        if (planted < cfg.MinMoves)
-            throw new InvalidOperationException($"Only {planted} of MinMoves {cfg.MinMoves} fit on a {board.Size}x{board.Size} board");
-
-        foreach (var cell in board.Cells)
+        foreach (var cell in cells)
             if (board[cell] is { Color: null }) Recolor(board, rng, cfg.Colors, cell);
+        if (bare ? planted < cfg.MinMoves : Matcher.FindMove(board) == null)
+            throw new InvalidOperationException($"Only {planted} of MinMoves {cfg.MinMoves} fit on {(bare ? "a" : "this")} {board.Size}x{board.Size} board");
     }
 
-    // The reshuffle: moves the pieces of a full board to new cells so it has no runs and at least one move.
-    // Pieces change colour only if no swap gets them out of a run. Nothing here makes a new run, so one pass over the cells is enough.
-    public static void Rearrange(Board board, Random rng, int colors)
+    // The reshuffle: moves the free pieces of a full board to new cells so it has no runs and at least one move. All others stay.
+    // Pieces change colour only if there is no move or no way out of a run without it. False, with nothing changed, if no move can be made at all.
+    // Nothing here makes a new run, so one pass over the cells is enough.
+    public static bool Rearrange(Board board, Random rng, int colors)
     {
-        var pieces = board.Cells.Select(cell => board[cell]!).ToArray();
+        var cells = board.Cells.Where(cell => board.CanSwap(cell) && board[cell]!.Type is { Width: 1, Height: 1 }).ToArray();
+        var old = cells.Select(cell => board[cell]!).ToArray();
+        Piece[] pieces = [.. old];
         rng.Shuffle(pieces);
-        var gems = (pieces.GroupBy(p => p.Color).FirstOrDefault(g => g.Count() >= 3) ?? pieces.AsEnumerable()).Take(3).ToList();
-        foreach (var gem in gems) gem.Color = gems[0].Color; // changes nothing unless no colour has 3 pieces
+        foreach (var cell in cells) board[cell] = null;
+        if (PlantFrom(pieces, board, rng, colors, [.. cells]) is not { } planted)
+        {
+            foreach (var (cell, p) in cells.Zip(old)) board[cell] = p;
+            return false;
+        }
 
-        // The planted cells are never in a line, so every run has another cell that can be changed. That includes the gap:
-        // any colour that makes no run there keeps the move.
-        var moves = Moves(board).ToArray();
-        var planted = moves[rng.Next(moves.Length)].Gems;
-        var rest = board.Cells.Except(planted).ToArray();
-        foreach (var (cell, p) in planted.Concat(rest).Zip(gems.Concat(pieces.Except(gems)))) board[cell] = p;
+        // The planted cells make no run with each other or the fixed pieces, so every run has another cell that can be changed.
+        // That includes the gap: any colour that makes no run there keeps the move.
+        var rest = cells.Except(planted).ToArray();
+        foreach (var (cell, p) in rest.Zip(pieces.Except(planted.Select(cell => board[cell]!)).ToArray())) board[cell] = p;
 
-        bool InRun(Cell cell) => MakesRun(board, cell, board[cell]!.Color);
+        bool InRun(Cell cell) => board[cell] is { Type.CanMatch: true, Color: { } color } && MakesRun(board, cell, color);
         bool SwapOut(Cell a, Cell b)
         {
             (board[a], board[b]) = (board[b], board[a]);
@@ -55,6 +63,38 @@ public static class Generator
         rng.Shuffle(rest);
         foreach (var cell in rest)
             if (InRun(cell) && !rest.Any(other => SwapOut(cell, other))) Recolor(board, rng, colors, cell);
+        return true;
+    }
+
+    // Puts pieces into the free cells of one random move, and returns those cells; null if no move can be made.
+    // The two gems beside the gap may be fixed pieces: then the others must have their colour.
+    static Cell[]? PlantFrom(Piece[] pieces, Board board, Random rng, int colors, HashSet<Cell> free)
+    {
+        var gems = pieces.Where(p => p.Type is { HasColor: true, CanMatch: true, HitByMatch: true }).ToArray();
+        var moves = Moves(board).Where(m => free.Contains(m.Gap) && free.Contains(m.Gems[0])
+            && m.Gems.All(cell => free.Contains(cell) || board[cell] is { Type.CanMatch: true, Color: not null })).ToArray();
+        if (moves.Length == 0) return null;
+        int start = rng.Next(moves.Length);
+        var order = gems.Select(p => p.Color).OfType<PieceColor>().Union(AllColors(colors)).ToArray();
+        foreach (bool recolor in new[] { false, true })
+            for (int i = 0; i < moves.Length; i++)
+            {
+                var move = moves[(start + i) % moves.Length].Gems;
+                var open = move.Where(free.Contains).ToArray();
+                foreach (var color in order)
+                {
+                    if (move.Except(open).Any(cell => board[cell]!.Color != color)) continue;
+                    var picked = gems.OrderByDescending(p => p.Color == color).Take(open.Length).ToArray();
+                    if (picked.Length < open.Length || (!recolor && picked[^1].Color != color)) continue;
+                    foreach (var cell in open) board[cell] = new Piece(picked[0].Type, color); // a try, before any piece changes colour
+                    bool fits = !open.Any(cell => MakesRun(board, cell, color));
+                    foreach (var (cell, p) in open.Zip(picked)) board[cell] = fits ? p : null;
+                    if (!fits) continue;
+                    foreach (var p in picked) p.Color = color;
+                    return open;
+                }
+            }
+        return null;
     }
 
     // Every move shape: swapping Gems[0] into the gap lines it up with the other two, the gap being at either end or in the middle.
@@ -81,7 +121,7 @@ public static class Generator
     // Gives the cells one random colour that makes no run; false, with the cells uncoloured, if there is none.
     static bool Plant(Board board, Random rng, int colors, Cell[] gems)
     {
-        var order = Enumerable.Range(0, colors).Select(i => (PieceColor)i).ToArray();
+        var order = AllColors(colors).ToArray();
         rng.Shuffle(order);
         foreach (var color in order)
         {
@@ -94,7 +134,7 @@ public static class Generator
 
     // The colours that complete no run at the cell. At most 2 per axis are blocked, so with 5 colours there is always one.
     static List<PieceColor> FreeColors(Board board, Cell at, int colors) =>
-        Enumerable.Range(0, colors).Select(i => (PieceColor)i).Where(color => !MakesRun(board, at, color)).ToList();
+        AllColors(colors).Where(color => !MakesRun(board, at, color)).ToList();
 
     static void Recolor(Board board, Random rng, int colors, Cell at)
     {
@@ -102,12 +142,12 @@ public static class Generator
         board[at]!.Color = free[rng.Next(free.Count)];
     }
 
-    static bool MakesRun(Board board, Cell at, PieceColor? color)
+    static bool MakesRun(Board board, Cell at, PieceColor color)
     {
         int Same(int dr, int dc)
         {
             int n = 0;
-            for (var c = new Cell(at.Row + dr, at.Col + dc); board.InBounds(c) && board[c]?.Color == color; c = new(c.Row + dr, c.Col + dc)) n++;
+            for (var c = new Cell(at.Row + dr, at.Col + dc); board.InBounds(c) && board[c] is { Type.CanMatch: true } p && p.Color == color; c = new(c.Row + dr, c.Col + dc)) n++;
             return n;
         }
         return Same(0, -1) + 1 + Same(0, 1) >= Matcher.MinRun || Same(-1, 0) + 1 + Same(1, 0) >= Matcher.MinRun;

@@ -174,6 +174,7 @@ public class BoardView(Match3Game game, Simulation sim)
         float size = PieceSize, alpha = 1, t = p.Progress;
         // Core moves swaps and reshuffles linearly; redraw them with ease-in-out (smoothstep) on the same remaining path.
         if (p.State is PieceState.Swapping or PieceState.Shuffling && t < 1) offset *= (1 - t * t * (3 - 2 * t)) / (1 - t);
+        if (p.State == PieceState.Growing) size *= GameScreen.PopIn(t);
         if (p.State == PieceState.Dying)
         {
             if (p.Type.Effect == Effect.Bomb) return; // drawn as a swell

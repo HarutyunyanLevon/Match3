@@ -16,6 +16,7 @@ public record GameConfig
     public float DeathTime { get; init; } = 0.2f; // seconds
     public float FallAcceleration { get; init; } = 60f; // cells/s^2: 1-cell fall ~0.18 s
     public float FallMaxSpeed { get; init; } = 15f; // cells/s
+    public float GrowTime { get; init; } = 0.2f; // seconds a new piece grows in a gap nothing can fall into
     public int LineRun { get; init; } = 4; // exactly this long -> Line, spec 15
     public int BombRun { get; init; } = 5; // this long or more -> Bomb, spec 23
     public float DestroyerSpeed { get; init; } = 20f; // cells/s

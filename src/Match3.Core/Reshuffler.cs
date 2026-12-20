@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Match3.Core;
 
-// The animated reshuffle of a board at rest: every piece stands still for the text, then slides to its new cell.
+// The animated reshuffle of a board at rest: every piece stands still for the text, then the free ones slide to their new cells.
 class Reshuffler(Board board, Random rng, GameConfig cfg)
 {
     readonly List<(Piece Piece, Vector2 From)> _slides = []; // offsets at the start of the slide; empty while standing still
@@ -16,14 +16,14 @@ class Reshuffler(Board board, Random rng, GameConfig cfg)
         foreach (var cell in board.Cells) board[cell]!.State = PieceState.Shuffling;
     }
 
-    public void Tick(float dt)
+    // False if there is no arrangement with a move: the pieces are idle again where they were.
+    public bool Tick(float dt)
     {
-        if (!Active) return;
+        if (!Active) return true;
         _t += dt;
         if (_slides.Count == 0)
         {
-            if (_t >= cfg.ReshuffleTextTime) Rearrange();
-            return;
+            return _t < cfg.ReshuffleTextTime || Rearrange();
         }
 
         float k = _t < cfg.ReshuffleSlideTime ? 1 - _t / cfg.ReshuffleSlideTime : 0;
@@ -35,12 +35,18 @@ class Reshuffler(Board board, Random rng, GameConfig cfg)
             if (!Active) p.State = PieceState.Idle;
         }
         if (!Active) _slides.Clear();
+        return true;
     }
 
-    void Rearrange()
+    bool Rearrange()
     {
         var old = board.Cells.ToDictionary(cell => board[cell]!);
-        Generator.Rearrange(board, rng, cfg.Colors);
+        if (!Generator.Rearrange(board, rng, cfg.Colors))
+        {
+            Active = false;
+            foreach (var p in old.Keys) p.State = PieceState.Idle;
+            return false;
+        }
         foreach (var cell in board.Cells)
         {
             var p = board[cell]!;
@@ -48,5 +54,6 @@ class Reshuffler(Board board, Random rng, GameConfig cfg)
             _slides.Add((p, p.Offset));
         }
         _t = 0;
+        return true;
     }
 }

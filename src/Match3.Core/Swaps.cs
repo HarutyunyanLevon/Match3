@@ -26,7 +26,7 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
         return true;
     }
 
-    bool Free(Cell c) => board[c] is { State: PieceState.Idle, Type.CanSwap: true } && board[c, Layer.Cover] is not { Type.CanBlock: true };
+    bool Free(Cell c) => board[c] is { State: PieceState.Idle } && board.CanSwap(c);
 
     public void Tick(float dt)
     {
