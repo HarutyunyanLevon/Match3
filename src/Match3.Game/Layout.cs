@@ -7,8 +7,7 @@ public static class Layout
 {
     public const int WindowWidth = 800, WindowHeight = 900;
     public const int HudHeight = 100;
-    public const int CellSize = 80, PiecePadding = 8;
-    public const int ShapeTextureSize = 64, ShapeSupersample = 4;
+    public const int CellSize = 80, PiecePadding = 6;
 
     public static readonly Rectangle CenterButton = new((WindowWidth - 200) / 2, 450, 200, 70);
     public static readonly Rectangle OkButton = new((WindowWidth - 200) / 2, 500, 200, 70);
@@ -24,15 +23,20 @@ public static class Layout
     public const float OverlayAlpha = 0.7f;
     // Indexed by (int)PieceColor; uncoloured pieces use Neutral.
     public static readonly Color[] PieceColors =
-        [new(235, 70, 70), new(80, 200, 90), new(70, 140, 240), new(245, 210, 60), new(170, 90, 220)];
+        [new(245, 66, 78), new(60, 200, 104), new(48, 146, 246), new(255, 190, 40), new(164, 84, 232)];
     public static readonly Color Neutral = new(160, 120, 80);
-    public const int NeutralShape = 1; // square texture
+    public const int NeutralShape = 1; // square
+
+    // Candy textures (Shapes.cs). Lengths are in candy half-sizes; Reach leaves room for the shadow and halo, Size is 2x what is on screen.
+    public const float CandyTextureReach = 1.5f;
+    public const int CandyTextureSize = (int)(2 * (CellSize - 2 * PiecePadding) * CandyTextureReach), CandySupersample = 2;
+    public static readonly Color CandyShadow = new(14, 4, 36);
+    public const float CandyShadowAlpha = 0.38f, CandyShadowDrop = 0.15f;
+    // Bonus candies (spec 15-28): halo in the candy's colour, Line stripes, Bomb core.
+    public const float HaloAlpha = 0.75f, HaloWidth = 0.2f, HaloWhiteness = 0.25f;
+    public static readonly Color Stripe = new(255, 252, 244), Ember = new(255, 120, 30), Core = new(255, 250, 200);
 
     public const float PulseSpeed = 10, PulseAmount = 0.1f;
-    // Bonus markers (spec 15-28), sizes as a fraction of the piece size.
-    public static readonly Color Marker = Color.White, RingInner = new(20, 20, 30);
-    public const float StripeLength = 0.8f, StripeWidth = 0.2f, RingOuter = 0.5f, RingInnerSize = 0.3f;
-    public const int CircleShape = 0; // circle texture
     // Destroyers and blast, in pixels / seconds.
     public static readonly Color Destroyer = Color.White, Trail = new Color(255, 255, 255) * 0.35f, BlastFlash = new Color(255, 240, 200) * 0.8f;
     public const float DestroyerLength = 40, DestroyerWidth = 12, TrailLength = 120, BlastFlashTime = 0.2f;

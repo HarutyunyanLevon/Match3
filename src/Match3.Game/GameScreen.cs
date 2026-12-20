@@ -88,10 +88,7 @@ public class GameScreen(Match3Game game) : IScreen
             }
             if (_sel == new Cell(r, c) && layer == Layer.Main) size *= 1 + Layout.PulseAmount * MathF.Sin(_time * Layout.PulseSpeed);
             var center = new Vector2(Left + (c + offset.X + 0.5f) * CellSize, Top + (r + offset.Y + 0.5f) * CellSize);
-            var tex = game.ShapeTextures[p.Color is { } col ? (int)col : Layout.NeutralShape];
-            var tint = p.Color is { } k ? Layout.PieceColors[(int)k] : Layout.Neutral;
-            sb.Draw(tex, center, null, tint * alpha, 0, new Vector2(tex.Width / 2f), size / tex.Width, SpriteEffects.None, 0);
-            DrawMarker(sb, p.Type.Effect, center, size, alpha);
+            game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha);
         }
         // Spec 19-21: destroyers fly as bright bars with a trail.
         foreach (var d in Session.Sim.Destroyers)
@@ -121,18 +118,6 @@ public class GameScreen(Match3Game game) : IScreen
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
         game.DrawButton(OkButton, "Ok");
-    }
-
-    // Line = stripe along its direction, Bomb = ring.
-    private void DrawMarker(SpriteBatch sb, Effect e, Vector2 center, float size, float alpha)
-    {
-        if (e is Effect.LineH or Effect.LineV)
-            DrawBar(sb, center, size * Layout.StripeLength, size * Layout.StripeWidth, e == Effect.LineV ? MathHelper.PiOver2 : 0, Layout.Marker * alpha);
-        if (e != Effect.Bomb) return;
-        var circle = game.ShapeTextures[Layout.CircleShape];
-        var origin = new Vector2(circle.Width / 2f);
-        sb.Draw(circle, center, null, Layout.Marker * alpha, 0, origin, size * Layout.RingOuter / circle.Width, SpriteEffects.None, 0);
-        sb.Draw(circle, center, null, Layout.RingInner * alpha, 0, origin, size * Layout.RingInnerSize / circle.Width, SpriteEffects.None, 0);
     }
 
     // A rotated filled rectangle centred on `center`.
