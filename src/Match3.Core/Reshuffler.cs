@@ -40,16 +40,15 @@ class Reshuffler(Board board, Random rng, GameConfig cfg)
 
     bool Rearrange()
     {
-        var old = board.Cells.ToDictionary(cell => board[cell]!);
+        var old = board.Pieces(Layer.Main).ToDictionary(p => p.Piece, p => p.At);
         if (!Generator.Rearrange(board, rng, cfg.Colors))
         {
             Active = false;
             foreach (var p in old.Keys) p.State = PieceState.Idle;
             return false;
         }
-        foreach (var cell in board.Cells)
+        foreach (var (cell, p) in board.Pieces(Layer.Main))
         {
-            var p = board[cell]!;
             p.Offset = new(old[p].Col - cell.Col, old[p].Row - cell.Row);
             _slides.Add((p, p.Offset));
         }

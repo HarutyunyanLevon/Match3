@@ -195,6 +195,107 @@ static class Blocks
         return Over(c, Vector3.One, 0.85f * (1 - Smooth(0.08f, 0.2f, ((p - new Vector2(-0.36f, -0.46f)) * new Vector2(0.8f, 1.3f)).Length())));
     }
 
+    // A birthday cake on a plate, seen from above the front, with a candle on every slice that is left. Slices go from the front, around to its right.
+    internal static Vector4 Cake(Vector2 p, int slices)
+    {
+        const float fine = 0.75f * Layout.CandyTextureReach / Layout.CakeTextureSize; // a quarter of a pixel and more
+        var sum = Vector4.Zero;
+        foreach (var (x, y) in new[] { (-fine, -fine), (fine, -fine), (-fine, fine), (fine, fine) }) sum += CakeAt(p + new Vector2(x, y), slices); // smooth edges
+        return sum / 4;
+    }
+
+    private static Vector4 CakeAt(Vector2 p, int slices)
+    {
+        const float flat = 0.66f, floor = 0.24f, radius = 0.9f, plate = 1.06f, height = 0.46f, candleAt = 0.58f; // flat = how much the tilt shortens what lies; floor = the plate's middle
+        const int steps = 48;
+        const float start = Tau / 4 - Tau / Layout.CakeSlices / 2; // the first slice to go is the one in front
+        float Place(Vector2 g) => ((Atan2(g.Y, g.X) - start) / Tau + 1) % 1 * Layout.CakeSlices; // which slice, and where in it
+        bool Cut(Vector2 g) => g.Length() > radius || Place(g) < Layout.CakeSlices - slices;
+
+        var ground = new Vector2(p.X, (p.Y - floor) / flat);
+        var c = Over(Vector4.Zero, Layout.Shadow.ToVector3(), Layout.CandyShadowAlpha * (1 - Smooth(-0.1f, 0.12f, new Vector2(p.X, (p.Y - floor - 0.1f) / flat).Length() - plate)));
+        c = Over(c, Layout.Plate.ToVector3() * 0.6f, Body(new Vector2(p.X, (p.Y - floor - 0.05f) / flat).Length() - plate));
+        float rim = ground.Length() - plate;
+        var dish = Layout.Plate.ToVector3() * (0.92f + 0.12f * Smooth(-0.12f, -0.1f, rim));
+        dish = Vector3.Lerp(dish, Layout.Sponge.ToVector3() * 0.9f, Smooth(0.8f, 0.86f, Noise(ground * 13)) * Body(ground.Length() - radius)); // crumbs
+        bool Shaded(Vector2 g) => !Cut(g) || !Cut(g + new Vector2(-0.12f, -0.1f)); // beside the rest of the cake
+        c = Over(c, dish * (Shaded(ground) ? 0.72f : 1), Body(rim));
+
+        // Down from the top of the cake to the first point of it that lies under this pixel.
+        for (int i = 0; i <= steps; i++)
+        {
+            float up = 1 - i / (float)steps;
+            var g = new Vector2(p.X, (p.Y - floor + up * height) / flat);
+            if (Cut(g)) continue;
+            c = new(i == 0 ? CakeTop(g, Place(g)) : g.Length() > radius - 0.03f ? CakeSide(g, up) : CakeInside(g, up, Place(g)), 1);
+            break;
+        }
+
+        for (int n = 0; n < Layout.CakeSlices; n++) // from the back to the front
+        {
+            int slice = (Layout.CakeSlices / 2 + (n % 2 == 0 ? n / 2 : -(n + 1) / 2) + Layout.CakeSlices) % Layout.CakeSlices;
+            if (slice < Layout.CakeSlices - slices) continue;
+            var (sin, cos) = SinCos(start + (slice + 0.5f) * Tau / Layout.CakeSlices);
+            c = Candle(c, p - new Vector2(cos * candleAt, sin * candleAt * flat + floor - height), Layout.Rainbow[slice % Layout.Rainbow.Length].ToVector3());
+        }
+        return c;
+    }
+
+    // Icing with sprinkles, a thick edge, and lines where the slices will be cut.
+    private static Vector3 CakeTop(Vector2 g, float place)
+    {
+        float r = g.Length(), line = Abs(place - Round(place)) * r * Tau / Layout.CakeSlices;
+        var c = Layout.Icing.ToVector3() * (0.97f - 0.1f * Smooth(-0.9f, 0.9f, g.X + g.Y));
+        c = Vector3.Lerp(c, Layout.IcingPink.ToVector3(), Smooth(0.79f, 0.81f, r));
+        c *= 1 - 0.28f * (1 - Smooth(0.008f, 0.03f, line));
+        var spot = g * 6.5f + new Vector2(20);
+        int x = (int)Floor(spot.X), y = (int)Floor(spot.Y);
+        var (sin, cos) = SinCos(Hash(x, y) * Tau);
+        float sprinkle = Segment(spot - new Vector2(x + 0.5f, y + 0.5f), new Vector2(cos, sin) * -0.2f, new Vector2(cos, sin) * 0.2f) - 0.11f;
+        return Vector3.Lerp(c, Layout.Rainbow[(x + 2 * y) % Layout.Rainbow.Length].ToVector3(), r < 0.76f ? Body(sprinkle) : 0);
+    }
+
+    // Pink icing that runs down over a white wall, with a row of cream at the foot.
+    private static Vector3 CakeSide(Vector2 g, float up)
+    {
+        float turn = Atan2(g.Y, g.X), run = 0.6f + 0.17f * Sin(turn * 11) + 0.07f * Sin(turn * 17 + 1);
+        var c = Vector3.Lerp(Layout.Icing.ToVector3(), Layout.IcingPink.ToVector3(), Smooth(run - 0.03f, run + 0.03f, up));
+        c *= 1 - 0.25f * (1 - Smooth(0, 0.12f, Abs(up - run + 0.06f))) * (up < run ? 1 : 0); // shadow under the drips
+        float bead = new Vector2((turn * 5 / PI * 2 + 100) % 1 - 0.5f, (up - 0.1f) * 3.4f).Length();
+        c = Vector3.Lerp(c, Vector3.One * (1.02f - 0.5f * bead), Smooth(0.5f, 0.44f, bead));
+        return c * (0.94f - 0.26f * g.X);
+    }
+
+    // The cut: sponge and jam in layers under the icing. The side that looks to the left is lighter.
+    private static Vector3 CakeInside(Vector2 g, float up, float place)
+    {
+        float wave = up + 0.02f * Sin(g.Length() * 14);
+        var c = Layout.Sponge.ToVector3() * (0.86f + 0.3f * Noise(g * 9 + new Vector2(up * 24, up * 31)));
+        foreach (float jam in new[] { 0.3f, 0.6f })
+        {
+            c = Vector3.Lerp(c, Layout.Icing.ToVector3(), 1 - Smooth(0.065f, 0.08f, Abs(wave - jam)));
+            c = Vector3.Lerp(c, Layout.Jam.ToVector3(), 1 - Smooth(0.025f, 0.04f, Abs(wave - jam)));
+        }
+        c = Vector3.Lerp(c, Layout.IcingPink.ToVector3(), Smooth(0.87f, 0.9f, up));
+        return c * (place % 1 < 0.5f ? 0.8f : 1);
+    }
+
+    // p = 0 at its foot.
+    private static Vector4 Candle(Vector4 c, Vector2 p, Vector3 color)
+    {
+        const float tall = 0.27f, half = 0.042f, cream = 0.1f;
+        float foot = (p * new Vector2(1, 1.5f)).Length() - cream;
+        c = Over(c, Vector3.Lerp(Layout.Icing.ToVector3(), Layout.IcingPink.ToVector3(), Smooth(-0.04f, 0.09f, p.Y + p.X * 0.5f)), Body(foot));
+        float stick = RoundedBox(p + new Vector2(0, tall / 2), new(half, tall / 2), 0.015f);
+        var wax = Vector3.Lerp(color, Vector3.One, Smooth(-0.2f, 0.2f, Sin((p.Y + p.X * 0.8f) * 60)) * 0.85f) * (0.95f - 3.5f * Math.Max(0, p.X));
+        c = Over(Over(c, Layout.Shadow.ToVector3(), 0.5f * Body(stick - 0.012f)), wax, Body(stick));
+        var flame = p + new Vector2(0, tall + 0.065f);
+        c = Over(c, Layout.Ember.ToVector3(), 0.45f * Exp(-flame.LengthSquared() / 0.008f));
+        float drop = (flame * new Vector2(flame.Y < 0 ? 2.2f + 8 * -flame.Y : 2.2f, 1)).Length() - 0.075f;
+        c = Over(c, Layout.BlastGlow.ToVector3(), Body(drop));
+        return Over(c, Layout.Core.ToVector3(), Body(drop + 0.03f));
+    }
+
     // Two pairs of sugar wings, each upper one with the candy's own shape on it (emblem = distance to it), and a striped body.
     internal static Vector4 Butterfly(Vector2 p, Vector3 color, Func<Vector2, float> emblem)
     {

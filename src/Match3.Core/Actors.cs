@@ -43,7 +43,7 @@ class Actors(Board board, Random rng, GameConfig cfg, List<SimEvent> events)
 
     // Only pieces that stand still and are not held take part.
     bool Free(Cell at) => board.InBounds(at) && board[at] is { State: PieceState.Idle } && !board.IsHeld(at);
-    Cell[] Ready(PieceType type) => [.. board.Cells.Where(c => Free(c) && board[c]!.Type.Id == type.Id)];
+    Cell[] Ready(PieceType type) => [.. board.Pieces(Layer.Main).Where(p => p.Piece.Type.Id == type.Id && p.Piece.Type.CellsFrom(p.At).All(Free)).Select(p => p.At)];
 
     bool Recolor(PieceType type)
     {
@@ -57,11 +57,12 @@ class Actors(Board board, Random rng, GameConfig cfg, List<SimEvent> events)
         return cells.Count > 0;
     }
 
-    // One piece takes over one plain candy beside it.
+    // One piece takes over one plain candy beside it. A large one would not fit there.
     bool Spread(PieceType type)
     {
+        if (type.IsLarge) return false;
         Cell[] Targets(Cell from) => [.. from.Neighbours().Where(c => Free(c)
-            && board[c] is { Color: not null, Type: { CanMatch: true, Effect: Effect.None, Width: 1, Height: 1 } } p && p.Type.Id != type.Id)];
+            && board[c] is { Color: not null, Type: { CanMatch: true, Effect: Effect.None, IsLarge: false } } p && p.Type.Id != type.Id)];
         var sources = Ready(type).Where(c => Targets(c).Length > 0).ToArray();
         if (sources.Length == 0) return false;
         var from = sources[rng.Next(sources.Length)];

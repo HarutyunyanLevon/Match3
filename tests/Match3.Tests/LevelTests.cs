@@ -6,10 +6,7 @@ public class LevelTests
 {
     static readonly GameConfig Cfg = new();
     static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "Assets", "Levels");
-    static readonly Dictionary<string, PieceType> Types = new(TestBoards.Types)
-    {
-        ["cake"] = new("cake", 'C', Width: 2, Height: 2, HitByNear: true),
-    };
+    static readonly Dictionary<string, PieceType> Types = TestBoards.Types;
 
     internal static Level Load(string file) => Level.Load(Path.Combine(Folder, file), Cfg, TestBoards.Types);
 
@@ -84,16 +81,35 @@ public class LevelTests
     [InlineData(19, "..?.....", "line 19, main: unknown symbol '?'")]
     [InlineData(19, "..I.....", "line 19, main: ice belongs to cover")]
     [InlineData(27, "..G.....", "line 27, cover: gem belongs to main")]
-    [InlineData(19, "..CC....", "line 19, main: cake is larger than one cell")]
+    [InlineData(19, "..CC....", "line 19, main: cake at column 3 needs 'C' in 2x2 cells")]
+    [InlineData(19, ".......C\n.......C", "line 19, main: cake at column 8 needs 'C' in 2x2 cells", 2)]
+    [InlineData(25, "CC.....T", "line 25, main: cake at column 1 needs 'C' in 2x2 cells")]
+    [InlineData(19, "CCC.....\nCC......", "line 19, main: cake at column 3 needs 'C' in 2x2 cells", 2)]
+    [InlineData(19, ".CC.....\nCCC.....\nCC......", "line 20, main: cake at column 1 needs 'C' in 2x2 cells", 3)] // one cell belongs to the first
+    [InlineData(3, "goal: cake 1", "line 3, goal: 1 cake wanted, but the level has 0")]
     [InlineData(19, ".......", "line 19, main: needs 8 cells, not 7")]
     [InlineData(19, ".........", "line 19, main: needs 8 cells, not 9")]
     [InlineData(25, "", "line 17, main: needs 8 rows, not 7")]
     [InlineData(25, "........\n........", "line 17, main: needs 8 rows, not 9")]
-    public void BadFileIsRejected(int line, string text, string error)
+    public void BadFileIsRejected(int line, string text, string error, int replaced = 1)
     {
-        string[] lines = [.. Good];
-        lines[line - 1] = text;
+        string[] lines = [.. Good[..(line - 1)], text, .. Good[(line - 1 + replaced)..]];
         Assert.Equal("x.txt " + error, Assert.Throws<InvalidDataException>(() => Level.Parse("x.txt", string.Join('\n', lines).Split('\n'), Cfg, Types)).Message);
+    }
+
+    [Fact]
+    public void LargePiecesFillTheirCellsAndCountOnce()
+    {
+        var wide = new PieceType("wide", 'W', Width: 3, Height: 2);
+        var level = Level.Parse("x.txt", ["name: x", "goal: cake 3, gem 46", "spawn: stone 1", "main:", "CCCC....", "CCCC....", "CC......", "CC......", "........", "........", ".....WWW", ".....WWW"],
+            Cfg, new(Types) { ["wide"] = wide });
+        Assert.Equal([(new(0, 0), TestBoards.Cake), (new(0, 2), TestBoards.Cake), (new(2, 0), TestBoards.Cake), (new(6, 5), wide)], level.Layout);
+        var session = new GameSession(Cfg, new Random(1), TestBoards.Types, level);
+        TestBoards.AssertWhole(session.Sim.Board);
+        Assert.Equal(46, TestBoards.Pieces(session.Sim.Board).Count(p => p!.Type == TestBoards.Gem));
+        Assert.Throws<InvalidDataException>(() => Level.Parse("x.txt", ["name: x", "goal: gem 61", "spawn: stone 1", "main:", "CC......", "CC......", .. Enumerable.Repeat("........", 6)], Cfg, Types));
+        session = new GameSession(Cfg, new Random(1), TestBoards.Types, level with { Goals = [(TestBoards.Cake, Level.All)] });
+        Assert.Equal(3, session.GoalsLeft.Single().Left);
     }
 
     // What falls in, is made by matches or drops, or spreads can come again.

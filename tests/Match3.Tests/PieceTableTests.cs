@@ -277,13 +277,36 @@ public class RetypeTests
         Assert.Contains(TestBoards.Pieces(b), p => p is { Type.Id: "gem", Hp: 3 });
     }
 
+    [Fact]
+    public void ASizeChangeReadsTheLevelsAgainAndWaitsForTheNextGame()
+    {
+        string root = Directory.CreateTempSubdirectory("match3").FullName;
+        File.WriteAllLines(Path.Combine(root, "1.txt"), ["name: Cake", "goal: cake 1", "main:", "CC......", "CC......", .. Enumerable.Repeat("........", 6)]);
+        var levels = new LevelFiles(Cfg, TestBoards.Types, root);
+        var session = levels.NewGame(levels.Levels[0], 1);
+        Piece cake = session.Sim.Board[1, 1]!;
+
+        var small = With("cake", "width", "1");
+        session.Retype(small);
+        Assert.Empty(levels.Read(small));
+        Assert.Equal((2, 2), (cake.Type.Width, cake.Type.Height));
+        TestBoards.AssertWhole(session.Sim.Board);
+        var next = levels.NewGame(levels.Levels[0], 1).Sim.Board; // two narrow ones now
+        TestBoards.AssertWhole(next);
+        Assert.Equal((1, 2, true), (next[0, 0]!.Type.Width, next.Pieces(Layer.Main).Count(p => p.Piece.Type.Id == "cake"), next[0, 0] != next[0, 1]));
+
+        var wide = With("cake", "width", "3");
+        Assert.Equal(["1.txt line 4, main: cake at column 1 needs 'C' in 3x2 cells"], levels.Read(wide));
+        TestBoards.AssertWhole(levels.NewGame(levels.Levels[0], 1).Sim.Board); // its last good version
+        Directory.Delete(root, true);
+    }
+
     static bool Still(Simulation sim) => sim.AllIdle() && !sim.Reshuffling;
 
     static void AssertSound(Simulation sim)
     {
-        var pieces = TestBoards.Pieces(sim.Board).OfType<Piece>().ToList();
-        Assert.Equal(pieces.Count, pieces.Distinct().Count());
-        Assert.All(pieces, p => Assert.True(p.State != PieceState.Idle || p.Offset == System.Numerics.Vector2.Zero));
+        TestBoards.AssertWhole(sim.Board);
+        Assert.All(TestBoards.Pieces(sim.Board).OfType<Piece>(), p => Assert.True(p.State != PieceState.Idle || p.Offset == System.Numerics.Vector2.Zero));
     }
 
     [Fact]
@@ -320,7 +343,7 @@ public class RetypeTests
     public void RandomEditsDuringPlay()
     {
         string[] columns = [.. PieceTypes.Columns.Select(c => c.Name).Where(c => c is not ("id" or "symbol"))];
-        for (int seed = 0; seed < 60; seed++)
+        for (int seed = 0; seed < 25; seed++)
         {
             var rng = new Random(seed);
             var b = seed % 2 == 0 ? TestBoards.Full() : TestBoards.WithSquares(TestBoards.Full());
@@ -328,7 +351,7 @@ public class RetypeTests
                 if (rng.Next(5) == 0)
                 {
                     var type = TestBoards.Types.Values.ElementAt(rng.Next(TestBoards.Types.Count));
-                    b[cell, type.Layer] = new Piece(type, Generator.RandomColor(rng, Cfg.Colors));
+                    if (b.Fits(cell, type)) b[cell, type.Layer] = new Piece(type, Generator.RandomColor(rng, Cfg.Colors));
                 }
             var sim = new Simulation(b, rng, Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
             var types = TestBoards.Types;

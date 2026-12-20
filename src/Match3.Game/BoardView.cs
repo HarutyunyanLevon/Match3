@@ -39,6 +39,8 @@ public class BoardView(Match3Game game, Simulation sim)
     public Cell? CellAt(Point p) => BoardRect.Contains(p) ? new Cell((p.Y - Top) / CellSize, (p.X - Left) / CellSize) : null;
     private Vector2 Center(float row, float col) => new(Left + (col + 0.5f) * CellSize, Top + (row + 0.5f) * CellSize);
 
+    private Vector2 Center(Cell at, PieceType type) => Center(type.Middle(at).Y, type.Middle(at).X);
+
     // Call after each simulation step: everything runs in game time, effects start from that step's events.
     public void Step(float dt)
     {
@@ -54,15 +56,18 @@ public class BoardView(Match3Game game, Simulation sim)
             switch (e)
             {
                 case Killed { Type.Collect: true } k:
-                    var at = Center(k.Cell.Row, k.Cell.Col);
+                    var at = Center(k.Cell, k.Type);
                     _drops.Add(new(k.Type, k.Color, at));
                     Flare(at, Layout.WonText);
                     break;
                 case Spread s: _oozes[sim.Board[s.To]!] = new(new(s.From.Col - s.To.Col, s.From.Row - s.To.Row), s.Eaten); break;
                 case Recolored r: Pop(Center(r.Cell.Row, r.Cell.Col), Layout.ChipCount, [Layout.ColorOf(r.Color), .. Layout.Rainbow]); break;
-                case Killed { Cell.Row: >= 0 } k: Pop(Center(k.Cell.Row, k.Cell.Col), Layout.BurstCount, ShardsOf(k.Type, k.Color)); break; // not above the board
+                case Killed { Cell.Row: >= 0 } k: // not above the board
+                    foreach (var c in k.Type.CellsFrom(k.Cell)) Pop(Center(c.Row, c.Col), Layout.BurstCount, ShardsOf(k.Type, k.Color));
+                    if (k.Type.IsLarge) Burst(Center(k.Cell, k.Type), CellSize * Math.Max(k.Type.Width, k.Type.Height));
+                    break;
                 case Damaged d:
-                    Pop(Center(d.Cell.Row, d.Cell.Col), Layout.ChipCount, ShardsOf(d.Type, null));
+                    Pop(Center(d.Cell, d.Type), Layout.ChipCount, ShardsOf(d.Type, null));
                     if (sim.Board[d.Cell, d.Type.Layer] is { } hit) _squish.Jolt(hit);
                     break;
                 case Fired { Effect: Effect.Bomb } f: _swells.Add(new(f.Cell, ShiftOf(f.Cell), f.Color)); break;
@@ -167,11 +172,14 @@ public class BoardView(Match3Game game, Simulation sim)
     }
 
     // A new bonus appears.
-    private void Reveal(Vector2 at)
+    private void Reveal(Vector2 at) => Burst(at, CellSize);
+
+    // A golden flash, a ring that grows to twice the size, and sugar of all colours.
+    private void Burst(Vector2 at, float size)
     {
         const float ring = 1 / Layout.RingRadius;
         Flare(at, Layout.WonText);
-        _over.Add(new(game.Sprites.Ring, at, Color.White, CellSize * ring / 2, CellSize * 2 * ring, Layout.BlastTime));
+        _over.Add(new(game.Sprites.Ring, at, Color.White, size * ring / 2, size * 2 * ring, Layout.BlastTime));
         _particles.Burst(at, Layout.BlastCount, Layout.BurstSpeed, Layout.Rainbow);
     }
 
@@ -210,9 +218,7 @@ public class BoardView(Match3Game game, Simulation sim)
         sb.Begin(rasterizerState: Scissor, transformMatrix: shaken);
         DrawFlashes(sb, _under);
         foreach (var layer in Enum.GetValues<Layer>()) // Bottom -> Main -> Cover
-        for (int r = 0; r < N; r++)
-        for (int c = 0; c < N; c++)
-            if (sim.Board[r, c, layer] is { } p) DrawPiece(sb, p, r, c, selected == new Cell(r, c) && layer == Layer.Main ? time : null);
+        foreach (var (at, p) in sim.Board.Pieces(layer)) DrawPiece(sb, p, at, selected == at && layer == Layer.Main ? time : null);
         foreach (var swell in _swells) DrawSwell(sb, swell);
         foreach (var b in _beams)
             game.Sprites.DrawBeam(sb, b.From + b.Dir * Math.Max(0, b.Length - Layout.TrailLength), b.From + b.Dir * b.Length, b.Color);
@@ -232,8 +238,9 @@ public class BoardView(Match3Game game, Simulation sim)
     }
 
     // pulse = time for the pulse of the selected piece.
-    private void DrawPiece(SpriteBatch sb, Piece p, int r, int c, float? pulse)
+    private void DrawPiece(SpriteBatch sb, Piece p, Cell at, float? pulse)
     {
+        var (r, c) = (at.Row, at.Col);
         var offset = p.Offset;
         float size = PieceSize, alpha = 1, t = p.Progress;
         // Core moves swaps and reshuffles linearly; redraw them with ease-in-out (smoothstep) on the same remaining path.
@@ -248,9 +255,11 @@ public class BoardView(Match3Game game, Simulation sim)
             else (size, alpha) = (size * Layout.DeathPopScale * (1 - (t - pop) / (1 - pop)), 1 - (t - pop) / (1 - pop));
         }
         if (pulse is { } time) size *= 1 + Layout.PulseAmount * MathF.Sin(time * Layout.PulseSpeed);
-        var center = Center(r + offset.Y, c + offset.X);
+        var center = Center(at, p.Type) + offset * CellSize;
         var (scale, drop) = _squish.Of(p);
-        center.Y += drop * size;
+        var span = (new Vector2(p.Type.Width, p.Type.Height) * CellSize - new Vector2(2 * Layout.PiecePadding)) / PieceSize; // 1 for a single cell
+        scale *= span;
+        center.Y += drop * size * span.Y;
         if (oozes)
         {
             float k = ooze.Age / Layout.OozeTime, rest = (1 - k) * (1 - k);
@@ -261,8 +270,8 @@ public class BoardView(Match3Game game, Simulation sim)
         }
         if (p.Type.Act == Act.Spread) scale *= Squish.Stretched(Layout.SlimeWobble * MathF.Sin(_time * Layout.SlimeSpeed + r * 2 + c));
         if (p.Type.Layer == Layer.Bottom) scale *= Squish.Stretched(Layout.JellyWobble * MathF.Sin(_time * Layout.JellySpeed + r + c));
-        game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale);
-        game.Shapes.DrawCracks(sb, Shapes.CrackStage(p.Hp, p.Type.Hp), center, size, alpha, scale);
+        game.Shapes.DrawPiece(sb, p.Type, p.Color, center, size, alpha, scale, hp: (float)p.Hp / p.Type.Hp);
+        game.Shapes.DrawCracks(sb, p.Type, Shapes.CrackStage(p.Hp, p.Type.Hp), center, size, alpha, scale);
         if (p.Type.Effect == Effect.Bomb)
             game.Shapes.DrawHeat(sb, p.Type, p.Color, center, size, Layout.HeatAmount * (0.5f + 0.5f * MathF.Sin(_time * Layout.HeatSpeed)), scale);
         else if (p.Type.Act == Act.Recolor && p.State == PieceState.Idle && !sim.Board.IsHeld(new(r, c)))

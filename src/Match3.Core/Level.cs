@@ -39,13 +39,13 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
 
         var spawn = values.ContainsKey("spawn") ? Amounts("spawn") : [(types[Candy], 1)];
         foreach (var type in spawn.Select(s => s.Type).Append(types[Candy])) // the free cells start with candies
-            if (type is not { Layer: Layer.Main, Width: 1, Height: 1, CanFall: true }) throw Bad(values.GetValueOrDefault("spawn").Line, "spawn", $"{type.Id} cannot fall in");
+            if (type is not { Layer: Layer.Main, IsLarge: false, CanFall: true }) throw Bad(values.GetValueOrDefault("spawn").Line, "spawn", $"{type.Id} cannot fall in");
         bool squares = !values.TryGetValue("squares", out var on) || on.Text == "1" || (on.Text == "0" ? false : throw Bad(on.Line, "squares", $"bad value '{on.Text}'"));
         var goals = values.ContainsKey("goal") ? Amounts("goal") : [];
         foreach (var (type, wanted) in goals)
         {
             int there = layout.Count(p => p.Type == type);
-            if (type.Id == Candy) there += cfg.BoardSize * cfg.BoardSize - layout.Count(p => p.Type.Layer == Layer.Main);
+            if (type.Id == Candy) there += cfg.BoardSize * cfg.BoardSize - layout.Where(p => p.Type.Layer == Layer.Main).Sum(p => p.Type.Width * p.Type.Height);
             bool fallsIn = spawn.Any(s => s.Type == type);
             if (wanted == All && (there == 0 || fallsIn)) throw Bad(values["goal"].Line, "goal", $"'all' needs {type.Id} in the level and none falling in");
             // More can come: it falls in, matches and drops make it, or it spreads.
@@ -67,17 +67,23 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
             var rows = lines.Skip(at + 1).TakeWhile(l => l.Trim() != "" && !l.Contains(':')).Select(l => l.Trim()).ToArray();
             if (rows.Length != cfg.BoardSize) throw Bad(at, key, $"needs {cfg.BoardSize} rows, not {rows.Length}");
             for (int r = 0; r < rows.Length; r++)
+                if (rows[r].Length != cfg.BoardSize) throw Bad(at + 1 + r, key, $"needs {cfg.BoardSize} cells, not {rows[r].Length}");
+            var board = new Board(cfg.BoardSize); // the cells covered so far
+            for (int r = 0; r < rows.Length; r++)
             {
                 int line = at + 1 + r;
-                if (rows[r].Length != cfg.BoardSize) throw Bad(line, key, $"needs {cfg.BoardSize} cells, not {rows[r].Length}");
                 for (int c = 0; c < rows[r].Length; c++)
                 {
                     char symbol = rows[r][c];
                     if (symbol == PieceTypes.NoPiece) continue;
                     var type = types.Values.FirstOrDefault(t => t.Symbol == symbol) ?? throw Bad(line, key, $"unknown symbol '{symbol}'");
                     if (type.Layer != Enum.Parse<Layer>(key, true)) throw Bad(line, key, $"{type.Id} belongs to {type.Layer.ToString().ToLowerInvariant()}");
-                    if (type is not { Width: 1, Height: 1 }) throw Bad(line, key, $"{type.Id} is larger than one cell");
-                    layout.Add((new(r, c), type));
+                    var cell = new Cell(r, c); // its top-left one, as the others come later
+                    if (board[cell, type.Layer] != null) continue;
+                    if (!board.Fits(cell, type) || !type.CellsFrom(cell).All(o => rows[o.Row][o.Col] == symbol && board[o, type.Layer] == null))
+                        throw Bad(line, key, $"{type.Id} at column {c + 1} needs '{symbol}' in {type.Width}x{type.Height} cells");
+                    board[cell, type.Layer] = new Piece(type);
+                    layout.Add((cell, type));
                 }
             }
         }

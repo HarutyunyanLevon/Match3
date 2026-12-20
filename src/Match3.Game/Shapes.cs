@@ -38,7 +38,7 @@ public class Shapes
 
     private enum Look { Plain, LineH, LineV, Bomb, Chameleon, Butterfly, Paint } // the first ones are the effects, in their order
     private static readonly string[] Candies = ["gem", "line_h", "line_v", "bomb", "chameleon", "butterfly", "paint"]; // by Look; the rest is in Blocks, or a tile
-    private readonly Dictionary<string, Texture2D> _blocks;
+    private readonly Dictionary<string, Texture2D[]> _blocks; // the last one for a whole piece, those before it for what is left of a damaged one
     private readonly Texture2D[] _cracks; // by stage, from 1
     private readonly Match3Game _game;
     private readonly Texture2D _tile;
@@ -52,10 +52,11 @@ public class Shapes
         Look[] all = Enum.GetValues<Look>();
         _textures = BakeAll((form, color, look, p) => Sample(form, color, look, p));
         _lights = BakeAll((form, _, look, p) => look is Look.Plain or Look.Butterfly or Look.Paint ? Vector4.Zero : Lights(form, look, p));
-        _blocks = Blocks.Looks.ToDictionary(look => look.Key, look => BakeBlock(look.Value));
+        _blocks = Blocks.Looks.ToDictionary(look => look.Key, look => new[] { BakeBlock(look.Value) });
+        _blocks["cake"] = [.. Enumerable.Range(1, Layout.CakeSlices).Select(slices => BakeBlock(p => Blocks.Cake(p, slices), Layout.CakeTextureSize))];
         _cracks = [.. Enumerable.Range(1, Layout.CrackStages).Select(stage => BakeBlock(p => Blocks.Cracks(p, stage)))];
 
-        Texture2D BakeBlock(Func<Vector2, Vector4> sample) => Texture(gd, size, size, p => sample(p * (2 * Layout.CandyTextureReach / size)));
+        Texture2D BakeBlock(Func<Vector2, Vector4> sample, int size = size) => Texture(gd, size, size, p => sample(p * (2 * Layout.CandyTextureReach / size)));
 
         Texture2D[][] BakeAll(Func<Form, Vector3, Look, Vector2, Vector4> sample)
         {
@@ -77,11 +78,11 @@ public class Shapes
         }
     }
 
-    // size = the candy without its shadow and halo; scale = its squish; angle in radians.
-    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null, float angle = 0)
+    // size = the candy without its shadow and halo; scale = its squish, and its cells if it is large; angle in radians; hp = the part left.
+    public void DrawPiece(SpriteBatch sb, PieceType type, PieceColor? color, Vector2 center, float size, float alpha = 1, Vector2? scale = null, float angle = 0, float hp = 1)
     {
         if (Candies.Contains(type.Id)) Draw(sb, _textures, type, color, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
-        else if (_blocks.TryGetValue(type.Id, out var tex)) Draw(sb, tex, center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
+        else if (_blocks.TryGetValue(type.Id, out var tex)) Draw(sb, tex[Math.Clamp((int)Ceiling(hp * tex.Length), 1, tex.Length) - 1], center, null, Color.White * alpha, (scale ?? Vector2.One) * size, angle);
         else DrawTile(sb, type, color, center, size, type.Layer == Layer.Cover ? alpha * Layout.CoverTileAlpha : alpha, scale ?? Vector2.One);
     }
 
@@ -89,15 +90,19 @@ public class Shapes
     public void DrawIcon(SpriteBatch sb, PieceType type, PieceColor color, Vector2 center, float size, Vector2 scale)
     {
         var gem = GameScreen.Types["gem"];
+        scale *= Fit(type);
         if (type.Layer == Layer.Cover) DrawPiece(sb, gem, color, center, size, scale: scale);
         DrawPiece(sb, type, type.HasColor ? color : null, center, size, scale: scale);
         if (type.Layer == Layer.Bottom) DrawPiece(sb, gem, color, center, size, scale: scale);
     }
 
-    // Over a damaged piece of any type, from its first lost hp to the last.
-    public void DrawCracks(SpriteBatch sb, int stage, Vector2 center, float size, float alpha, Vector2 scale)
+    // Shrinks the shorter side of a large piece, so that the longer one fills an icon.
+    public static Vector2 Fit(PieceType type) => new Vector2(type.Width, type.Height) / Math.Max(type.Width, type.Height);
+
+    // Over a damaged piece of any type, from its first lost hp to the last, unless it has drawings of its own for that.
+    public void DrawCracks(SpriteBatch sb, PieceType type, int stage, Vector2 center, float size, float alpha, Vector2 scale)
     {
-        if (stage > 0) Draw(sb, _cracks[stage - 1], center, null, Color.White * alpha, scale * size);
+        if (stage > 0 && _blocks.GetValueOrDefault(type.Id) is not { Length: > 1 }) Draw(sb, _cracks[stage - 1], center, null, Color.White * alpha, scale * size);
     }
 
     // 0 = whole; the last stage once less than 1 / CrackStages is left.

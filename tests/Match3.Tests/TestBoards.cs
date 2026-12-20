@@ -19,7 +19,8 @@ static class TestBoards
     public static readonly PieceType ColorBall = new("color_ball", 'O', CanFall: true, CanSwap: true, HitByBonus: true, Effect: Effect.Color, FiresOnSwap: true);
     public static readonly PieceType Butterfly = Gem with { Id = "butterfly", Symbol = 'F', Effect = Effect.Fly };
     public static readonly PieceType Paint = Gem with { Id = "paint", Symbol = 'P', Effect = Effect.Paint };
-    public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone, Slime, Cherry, Chameleon, ColorBall, Butterfly, Paint }.ToDictionary(t => t.Id);
+    public static readonly PieceType Cake = new("cake", 'C', Width: 2, Height: 2, Hp: 8, CanBlock: true, HitByNear: true, HitByBonus: true, DropChance: 1);
+    public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone, Slime, Cherry, Chameleon, ColorBall, Butterfly, Paint, Cake }.ToDictionary(t => t.Id);
     public static readonly Level Plain = new("Plain", new GameConfig().Duration, new GameConfig().Moves, [(Gem, 1)]) { Squares = false };
 
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.
@@ -62,7 +63,7 @@ static class TestBoards
     {
         var squares = new Board(board.Size) { Squares = true };
         foreach (var layer in Enum.GetValues<Layer>())
-            foreach (var cell in board.Cells) squares[cell, layer] = board[cell, layer];
+            foreach (var (at, p) in board.Pieces(layer)) squares[at, layer] = p;
         return squares;
     }
 
@@ -75,6 +76,24 @@ static class TestBoards
 
     public static IEnumerable<Piece?> Pieces(Board board) =>
         from r in Enumerable.Range(0, board.Size) from c in Enumerable.Range(0, board.Size) select board[r, c];
+
+    // Every piece is in exactly the cells it covers, and nowhere twice.
+    public static void AssertWhole(Board board)
+    {
+        foreach (var layer in Enum.GetValues<Layer>())
+        {
+            var seen = new HashSet<Piece>();
+            int covered = 0;
+            foreach (var (at, p) in board.Pieces(layer))
+            {
+                if (!seen.Add(p)) Assert.Fail($"{p.Type.Id} is at {at} and in another place too");
+                foreach (var c in p.Type.CellsFrom(at))
+                    if (board[c, layer] != p) Assert.Fail($"{p.Type.Id} at {at} misses {c}");
+                covered += p.Type.Width * p.Type.Height;
+            }
+            Assert.Equal(board.Cells.Count(c => board[c, layer] != null), covered);
+        }
+    }
 
     public static bool Contains(Board board, Piece piece)
     {

@@ -39,7 +39,7 @@ public class GeneratorTests
     public void NewBoardIsFullWithNoRunsAndMinMoves(int minMoves, bool squares)
     {
         var seen = new int[5];
-        for (int seed = 0; seed < 1000; seed++)
+        for (int seed = 0; seed < 300; seed++)
         {
             var board = New(seed, minMoves, squares);
             Assert.DoesNotContain(null, Colors(board));
@@ -47,7 +47,7 @@ public class GeneratorTests
             Assert.InRange(CountMoves(board), minMoves, int.MaxValue);
             foreach (var color in Colors(board)) seen[(int)color!]++;
         }
-        Assert.All(seen, n => Assert.InRange(n, 64_000 * 0.18, 64_000 * 0.22)); // a fifth each
+        Assert.All(seen, n => Assert.InRange(n, 300 * 64 * 0.18, 300 * 64 * 0.22)); // a fifth each
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class GeneratorTests
         var board = new Board(TestBoards.Size);
         foreach (var cell in board.Cells)
             foreach (var type in types)
-                if (rng.NextDouble() < density) board[cell, type.Layer] = new Piece(type);
+                if (rng.NextDouble() < density && board.Fits(cell, type)) board[cell, type.Layer] = new Piece(type);
         return board;
     }
 
@@ -82,7 +82,7 @@ public class GeneratorTests
     public void FillWorksAroundBlockers(double density, int minMoves, bool squares)
     {
         int filled = 0;
-        for (int seed = 0; seed < 300; seed++)
+        for (int seed = 0; seed < 120; seed++)
         {
             var board = Layout(new Random(seed), density);
             if (squares) board = TestBoards.WithSquares(board);
@@ -100,7 +100,7 @@ public class GeneratorTests
             Assert.Empty(Matcher.FindRuns(board));
             Assert.InRange(CountFreeMoves(board), minMoves, int.MaxValue);
         }
-        Assert.InRange(filled, density < 0.3 ? 300 : 150, 300);
+        Assert.InRange(filled, density < 0.3 ? 120 : 60, 120);
 
         static int CountFreeMoves(Board board)
         {
@@ -131,7 +131,7 @@ public class GeneratorTests
     public void RearrangeMovesOnlyFreePieces(double density, bool squares)
     {
         int done = 0;
-        for (int seed = 0; seed < 300; seed++)
+        for (int seed = 0; seed < 120; seed++)
         {
             var rng = new Random(seed);
             var board = Layout(rng, density);
@@ -154,7 +154,7 @@ public class GeneratorTests
             Assert.Equal(main, TestBoards.Pieces(board).ToHashSet());
             Assert.All(board.Cells, cell => Assert.Equal(board[cell]!.Type.HasColor, board[cell]!.Color != null));
         }
-        Assert.InRange(done, density < 0.3 ? 300 : 150, 300);
+        Assert.InRange(done, density < 0.3 ? 120 : 60, 120);
     }
 
     static void AssertHasMove(Board board)

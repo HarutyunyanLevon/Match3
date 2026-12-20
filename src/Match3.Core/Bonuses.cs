@@ -119,12 +119,12 @@ class Bonuses(Simulation sim, GameConfig cfg, Random rng, Dictionary<string, Pie
     Piece? Choose(Flyer flyer)
     {
         bool Wanted(Piece? p) => p is { State: not PieceState.Dying } && (p.Type.HitByBonus || p.Type.HitByAbove) && sim.Wanted(p.Type);
-        // Of the piece hit, what it covers, and the jelly under it.
-        bool Helps(Cell at, Piece hit) => Wanted(hit) || (hit.Type.Layer == Layer.Cover && Wanted(Board[at])) || Wanted(Board[at, Layer.Bottom]);
         var taken = _flyers.Where(f => f != flyer).Select(f => f.Target).ToHashSet();
-        var hits = Board.Cells.Select(at => (At: at, sim.Target(at, Cause.Bonus)?.Piece)).Where(t => t.Piece != null).ToList();
-        var goals = hits.Where(t => Helps(t.At, t.Piece!)).Select(t => t.Piece).ToArray();
-        var candies = hits.Where(t => t.Piece!.Color != null).Select(t => t.Piece).ToArray();
+        var hits = Board.Cells.Select(at => (At: at, sim.Target(at, Cause.Bonus)?.Piece)).Where(t => t.Piece != null).ToList(); // a large piece once per cell
+        // Of the piece hit, what it covers (unless a free cell of that can be hit), and the jelly under it.
+        bool Helps(Cell at, Piece hit) => Wanted(hit) || (hit.Type.Layer == Layer.Cover && Wanted(Board[at]) && !hits.Exists(t => t.Piece == Board[at])) || Wanted(Board[at, Layer.Bottom]);
+        var goals = hits.Where(t => Helps(t.At, t.Piece!)).Select(t => t.Piece).Distinct().ToArray();
+        var candies = hits.Where(t => t.Piece!.Color != null).Select(t => t.Piece).Distinct().ToArray();
         var from = new[] { [.. goals.Where(p => !taken.Contains(p))], goals, [.. candies.Where(p => !taken.Contains(p))], candies }.FirstOrDefault(c => c.Length > 0);
         return from?[rng.Next(from.Length)];
     }
@@ -156,7 +156,7 @@ class Bonuses(Simulation sim, GameConfig cfg, Random rng, Dictionary<string, Pie
                 var colors = candies.Select(s => s.Piece.Color).Distinct().ToArray();
                 var color = z.All || colors.Length == 0 ? null : z.Color ?? colors[rng.Next(colors.Length)];
                 z.Targets = [.. candies.Where(s => z.All || s.Piece.Color == color)
-                    .OrderBy(s => Math.Pow(s.At.Row - z.From.Row, 2) + Math.Pow(s.At.Col - z.From.Col, 2)).Select(s => s.Piece)];
+                    .OrderBy(s => Math.Pow(s.At.Row - z.From.Row, 2) + Math.Pow(s.At.Col - z.From.Col, 2)).Select(s => s.Piece).Distinct()];
             }
             z.T += dt;
             for (; z.Done < z.Targets.Length && z.T >= cfg.ColorTime * z.Done / z.Targets.Length; z.Done++)

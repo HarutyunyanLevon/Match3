@@ -6,7 +6,7 @@ using static System.MathF;
 namespace Match3.Game;
 
 // Pop is the first of PopSteps sounds, one for each combo step.
-public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Crack, Break, Splat, Win, Collect, Ooze, Recolor, Flutter, Splash, Zap, Pop }
+public enum Sound { Select, Swap, Bonk, Land, Sparkle, Beam, Fuse, Boom, Click, Tick, LastTick, GameOver, Shuffle, Crack, Break, Splat, Win, Collect, Ooze, Recolor, Flutter, Splash, Zap, Bite, Party, Pop }
 
 // All sounds, computed once at startup, and when they play. Without an audio device the game stays silent.
 public class Sounds
@@ -21,7 +21,7 @@ public class Sounds
     // Loudest sample of each sound, 1 = full scale. Low enough for several sounds at once.
     private const float PopPeak = 0.34f, SelectPeak = 0.2f, SwapPeak = 0.2f, BonkPeak = 0.34f, LandPeak = 0.12f, SparklePeak = 0.18f, BeamPeak = 0.26f,
         FusePeak = 0.28f, BoomPeak = 0.5f, ClickPeak = 0.28f, TickPeak = 0.24f, LastTickPeak = 0.27f, GameOverPeak = 0.27f, ShufflePeak = 0.26f,
-        CrackPeak = 0.3f, BreakPeak = 0.36f, SplatPeak = 0.26f, WinPeak = 0.3f, CollectPeak = 0.3f, OozePeak = 0.2f, RecolorPeak = 0.13f, FlutterPeak = 0.2f, SplashPeak = 0.32f, ZapPeak = 0.26f;
+        CrackPeak = 0.3f, BreakPeak = 0.36f, SplatPeak = 0.26f, WinPeak = 0.3f, CollectPeak = 0.3f, OozePeak = 0.2f, RecolorPeak = 0.13f, FlutterPeak = 0.2f, SplashPeak = 0.32f, ZapPeak = 0.26f, BitePeak = 0.3f, PartyPeak = 0.36f;
     private const float C4 = 261.6f, E4 = 329.6f, G4 = 392, C5 = 523.3f, E5 = 659.3f, G5 = 784, C6 = 1046.5f, E6 = 1318.5f, G6 = 1568, C7 = 2093;
     private static readonly int[] Pentatonic = [0, 2, 4, 7, 9]; // semitones
 
@@ -77,9 +77,11 @@ public class Sounds
     private static Sound? SoundOf(SimEvent e) => e switch
     {
         Collected => Sound.Collect,
+        Killed { Type.Id: "cake" } => Sound.Party,
         Killed { Type.Layer: Layer.Bottom } or Killed { Type.Act: Act.Spread } => Sound.Splat,
         Killed { Type.CanMatch: false } => Sound.Break,
         Killed k => PopOf(k.Chain),
+        Damaged { Type.Id: "cake" } => Sound.Bite,
         Damaged => Sound.Crack,
         Spread => Sound.Ooze,
         Recolored => Sound.Recolor,
@@ -180,6 +182,11 @@ public class Sounds
             case Sound.Zap:
                 return Render(0.6f, ZapPeak, t => (Tone(Glide(t, 300, 1500, 0.3f)) * (0.6f + 0.4f * Sign(Sin(Tau * 38 * t))) + 0.5f * noise.Next(5000)) * Hit(t, 0.01f, 0.2f)
                     + 0.5f * Phrase(t, 0.06f, 0.07f, C5, E5, G5, C6, E6, G6, C7));
+            case Sound.Bite: // soft sponge, with a few crumbs
+                return Render(0.2f, BitePeak, t => (Tone(Glide(t, 300, 130, 0.03f)) + 1.2f * noise.Next(1100)) * Hit(t, 0.004f, 0.035f) + 0.4f * noise.Next(3800) * Hit(t - 0.05f, 0.002f, 0.015f));
+            case Sound.Party: // a cork, then a short fanfare
+                return Render(0.9f, PartyPeak, t => Tone(Glide(t, 180, 640, 0.015f)) * Hit(t, 0.002f, 0.03f) + noise.Next(3000) * Hit(t, 0.002f, 0.05f)
+                    + 0.7f * Phrase(t - 0.08f, 0.07f, 0.16f, G5, C6, E6, G6) + 0.12f * noise.Next(7000) * Hit(t - 0.1f, 0.02f, 0.2f));
             default: throw new ArgumentOutOfRangeException(nameof(sound));
         }
     }

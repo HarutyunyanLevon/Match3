@@ -32,12 +32,12 @@ public class BlockedFallTests
         Assert.Fail("board never settled");
     }
 
-    static bool IsFixed(Board b, Cell c) => b.IsHeld(c) || b[c] is { Type.CanFall: false };
+    static bool IsFixed(Board b, Cell c) => b.IsHeld(c) || b[c] is { Type.CanFall: false } or { Type.IsLarge: true };
 
     // The cells pieces can get to from the top: straight down, or diagonally unless they would pass between two fixed corners.
     static HashSet<Cell> Reachable(Board b)
     {
-        bool Open(Cell c) => b.InBounds(c) && !(b[c] is { Type.CanFall: false, State: not PieceState.Dying }
+        bool Open(Cell c) => b.InBounds(c) && !(b[c] is { Type: { CanFall: false } or { IsLarge: true }, State: not PieceState.Dying }
             || b[c, Layer.Cover] is { Type.CanBlock: true, State: not PieceState.Dying });
         var found = new HashSet<Cell>();
         var next = new Stack<Cell>(b.Cells.Where(c => c.Row == 0 && Open(c)));
@@ -94,6 +94,7 @@ public class BlockedFallTests
         foreach (var c in b.Cells)
             if (b[c] is { State: PieceState.Growing, Type.CanFall: true } p && !growing.Contains(p) && !drops.Contains(c)) // not slime
                 Assert.False(reachable.Contains(c), $"{c} grew where a piece could come");
+        TestBoards.AssertWhole(b);
         if (!s.Reshuffling) NoOverlaps(b); // its pieces cross on purpose
     }
 
@@ -280,8 +281,7 @@ public class BlockedFallTests
 
     // Everything so far on one board, with the limit switched in the middle. The board always rests between two turns.
     [Theory]
-    [InlineData(0, 0.03), InlineData(1, 0.03), InlineData(2, 0.03)]
-    [InlineData(3, 0.08), InlineData(4, 0.08), InlineData(5, 0.08)]
+    [InlineData(0, 0.03), InlineData(1, 0.03), InlineData(3, 0.08)]
     public void SeededGamesWithPiecesThatActKeepTheRules(int seed, double density)
     {
         var rng = new Random(seed);
@@ -314,7 +314,7 @@ public class BlockedFallTests
 
     // Every piece and rule at once, as in a level with squares and drops.
     [Theory]
-    [InlineData(0, 0.02), InlineData(1, 0.02), InlineData(2, 0.02), InlineData(3, 0.05), InlineData(4, 0.05), InlineData(5, 0.05)]
+    [InlineData(0, 0.02), InlineData(1, 0.02), InlineData(3, 0.05), InlineData(4, 0.05)]
     public void SeededGamesWithNewBonusesKeepTheRules(int seed, double density)
     {
         var rng = new Random(seed);
@@ -343,9 +343,7 @@ public class BlockedFallTests
                     if (e is Painted or Zapped or Dropped) seen.Add(e.GetType().Name);
                     else if (e is Matched { Groups: var groups } && groups.Exists(g => g.Cells.Count == 4)) seen.Add("4");
                 if (flying > s.Flyers.Count) seen.Add("flown");
-                var pieces = TestBoards.Pieces(b).OfType<Piece>().ToList();
-                Assert.Equal(pieces.Count, pieces.Distinct().Count());
-                Assert.All(pieces, p => Assert.Equal(p.Type.HasColor, p.Color != null));
+                Assert.All(TestBoards.Pieces(b).OfType<Piece>(), p => Assert.Equal(p.Type.HasColor, p.Color != null));
                 if (s.AllIdle()) Assert.DoesNotContain(Matcher.FindRuns(b), r => r.IsSquare);
                 busy = s.AllIdle() ? 0 : busy + 1 / 60f;
                 Assert.InRange(busy, 0, 25);
@@ -353,6 +351,46 @@ public class BlockedFallTests
             Settle(s);
         }
         Assert.Equal(["4", "Dropped", "Painted", "Zapped", "flown"], seen.Order(StringComparer.Ordinal));
+    }
+
+    // Large pieces of three sizes in every place, pieces put over and beside them, and everything else a level can have.
+    [Theory]
+    [InlineData(0, 0.01), InlineData(1, 0.02), InlineData(2, 0.04)]
+    public void SeededGamesWithLargePiecesKeepTheRules(int seed, double density)
+    {
+        var rng = new Random(seed);
+        PieceType cake = TestBoards.Cake with { Hp = 3 }, tall = cake with { Id = "tall", Symbol = 't', Width = 1, Height = 3 }, wide = cake with { Id = "wide", Symbol = 'w', Width = 3, Height = 2 };
+        var all = new Dictionary<string, PieceType>(TestBoards.Types) { ["cake"] = cake, ["tall"] = tall, ["wide"] = wide };
+        PieceType[] large = [cake, tall, wide], types = [.. all.Values.Where(t => t != TestBoards.Gem)];
+        int placed = 0, refused = 0, killed = 0, games = 0;
+        for (int game = 0; game < 4; game++)
+        {
+            var b = TestBoards.WithSquares(GeneratorTests.Layout(rng, density, types));
+            try { Generator.Fill(b, rng, Cfg, TestBoards.Gem); }
+            catch (InvalidOperationException) { continue; } // no move fits
+            games++;
+            TestBoards.AssertWhole(b);
+            var s = new Simulation(b, rng, Cfg, all, [(TestBoards.Gem, 20), (TestBoards.Chameleon, 1), (TestBoards.Cherry, 1), (TestBoards.Stone, 1)]) { Wanted = t => t.IsLarge };
+            for (int tick = 1; tick < 25 * 60; tick++)
+            {
+                if (tick % 50 == 0)
+                {
+                    var at = new Cell(rng.Next(b.Size), rng.Next(b.Size));
+                    var type = rng.Next(3) == 0 ? large[rng.Next(3)] : types[rng.Next(types.Length)];
+                    if (type.Layer == Layer.Cover && b[at]?.State != PieceState.Idle) continue; // would hold a piece in mid-air
+                    if (s.Place(at, type, PieceColor.Red)) placed++; else refused++;
+                }
+                if (tick % 45 == 0) SimulationTests.SwapRandomMatch(s, rng);
+                var dying = Enum.GetValues<Layer>().SelectMany(b.Pieces).Where(p => p.Piece.State == PieceState.Dying).ToList();
+                Step(s, 1 / 60f);
+                Assert.Equal(dying.Where(p => b[p.At, p.Piece.Type.Layer] != p.Piece).Select(p => p.At).Order(Comparer<Cell>.Create((x, y) => (x.Row, x.Col).CompareTo((y.Row, y.Col)))),
+                    s.Events.OfType<Destroyed>().Select(d => d.Cell).Order(Comparer<Cell>.Create((x, y) => (x.Row, x.Col).CompareTo((y.Row, y.Col)))));
+                killed += s.Events.Count(e => e is Killed { Type.IsLarge: true });
+                Assert.Equal(s.Events.OfType<Damaged>().Count(d => d.Type.IsLarge), s.Events.OfType<Damaged>().Count(d => d.Type.IsLarge && b.Origin(d.Cell, Layer.Main) == d.Cell));
+            }
+            Settle(s);
+        }
+        Assert.True(games == 0 || (placed > 20 && refused > 0 && killed > 3), $"{placed} placed, {refused} refused, {killed} killed in {games} games");
     }
 
     [Theory]

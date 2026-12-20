@@ -22,7 +22,7 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
                 bool held = board.IsHeld(new(r, c));
                 if (p == null && !held)
                     empty = Math.Max(empty, r);
-                else if (p == null || held || !p.Type.CanFall || p.Offset.X != 0 || p.State is PieceState.Dying or PieceState.Swapping or PieceState.Growing)
+                else if (p == null || held || !Falls(p.Type) || p.Offset.X != 0 || p.State is PieceState.Dying or PieceState.Swapping or PieceState.Growing)
                     empty = -1;
                 else if (empty >= 0)
                 {
@@ -82,7 +82,7 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
         {
             int from = c + side;
             if (!Open(r, from) || board[r, from] == null || board.IsHeld(new(r - 1, from))) continue; // it would fall straight down, or is held
-            if (board[r - 1, from] is not { State: PieceState.Idle, Type: { CanFall: true, Width: 1, Height: 1 } } p) continue;
+            if (board[r - 1, from] is not { State: PieceState.Idle } p || !Falls(p.Type)) continue;
             (board[r - 1, from], board[r, c]) = (null, p);
             p.State = PieceState.Falling;
             p.Offset = new(side, -1);
@@ -105,7 +105,9 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
     // On the board and not closed for good. What is only in the way for now, such as a dying box, is open.
     bool Open(int r, int c) => board.InBounds(new(r, c)) && !Closed(r, c);
 
-    bool Closed(int r, int c) => board[r, c] is { Type.CanFall: false, State: not PieceState.Dying }
+    static bool Falls(PieceType type) => type is { CanFall: true, IsLarge: false };
+
+    bool Closed(int r, int c) => (board[r, c] is { State: not PieceState.Dying } p && !Falls(p.Type))
         || (board.IsHeld(new(r, c)) && board[r, c, Layer.Cover]!.State != PieceState.Dying);
 
     // The row a piece is drawn in, and the column it is sliding out of: its own if it is not sliding. Swapping pieces count by their cell.

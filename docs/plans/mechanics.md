@@ -69,6 +69,7 @@ Starting values ("-" = 0 or none):
 ## Rules
 
 - **Hit**: every hit takes 1 hp from the top layer of the cell that the cause can damage. Ice takes the hit, and the candy under it survives. One match, blast or flight hits a multicell piece once. Ice takes at most one hit per `DeathTime`, so a match made only of iced candies does not break it at once.
+- **Large pieces** (any size, any layer) are one piece in all their cells: one hit per match, blast or flight, one death, one drop, in the bottom row of their cells. A cover protects only its own cell; a butterfly gets stopped only if all cells are covered. When one dies, what lies under each of its cells is hit. They never swap or match, and until the Wafer never fall, whatever the table says.
 - **Match bonus under ice**: it goes to a matched cell that was really destroyed. If there is none, no bonus is made.
 - **Diagonal fall**: straight down always goes first. Only when nothing above a gap can fall into it, the falling single-cell piece up-left or up-right of it slides in, one cell at a time, and falls on from there. If both sides could, they take turns, by a rule and not by chance. Candies held by ice never slide, and nothing slides between two blockers that touch only at a corner.
 - **Collect**: a cherry that stands still in the bottom row, not under ice, leaves the board. It counts and scores like a destroyed piece, with the multiplier of the chain it comes in, but does not make the chain longer.

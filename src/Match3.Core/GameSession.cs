@@ -37,7 +37,7 @@ public class GameSession
     static Simulation NewSim(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)
     {
         foreach (string id in cfg.Drops)
-            if (types.GetValueOrDefault(id) is not { Layer: Layer.Main, Width: 1, Height: 1 }) throw new InvalidDataException($"config.json, Drops: '{id}' is no Main piece of one cell");
+            if (types.GetValueOrDefault(id) is not { Layer: Layer.Main, IsLarge: false }) throw new InvalidDataException($"config.json, Drops: '{id}' is no Main piece of one cell");
         var board = new Board(cfg.BoardSize) { Squares = level.Squares };
         foreach (var (cell, type) in level.Layout) board[cell, type.Layer] = new Piece(type);
         Generator.Fill(board, rng, cfg, types["gem"]);
@@ -47,7 +47,7 @@ public class GameSession
     // How many of each goal are still needed. All = until none is on the board, so this can grow too.
     public IEnumerable<(PieceType Type, int Left)> GoalsLeft =>
         Level.Goals.Select(g => (g.Type, g.Wanted == Level.All ? OnBoard(g.Type) : Math.Max(0, g.Wanted - _killed.GetValueOrDefault(g.Type.Id))));
-    int OnBoard(PieceType type) => Sim.Board.Cells.Count(c => Sim.Board[c, type.Layer] is { State: not PieceState.Dying } p && p.Type.Id == type.Id);
+    int OnBoard(PieceType type) => Sim.Board.Pieces(type.Layer).Count(p => p.Piece.State != PieceState.Dying && p.Piece.Type.Id == type.Id);
     bool GoalsReached => Level.Goals.Count > 0 && GoalsLeft.All(g => g.Left == 0);
 
     // Decided: the game only waits for the board to come to rest.

@@ -47,7 +47,7 @@ public static class Generator
     // Nothing here makes a new run, so one pass over the cells is enough.
     public static bool Rearrange(Board board, Random rng, int colors)
     {
-        var cells = board.Cells.Where(cell => board.CanSwap(cell) && board[cell]!.Type is { Width: 1, Height: 1 }).ToArray();
+        var cells = board.Cells.Where(cell => board.CanSwap(cell)).ToArray();
         var old = cells.Select(cell => board[cell]!).ToArray();
         Piece[] pieces = [.. old];
         rng.Shuffle(pieces);
@@ -83,7 +83,7 @@ public static class Generator
     {
         var gems = pieces.Where(p => p.Type is { HasColor: true, CanMatch: true, HitByMatch: true }).ToArray();
         var moves = Moves(board).Where(m => free.Contains(m.Gap) && free.Contains(m.Gems[0])
-            && m.Gems.All(cell => free.Contains(cell) || board[cell] is { Type.CanMatch: true, Color: not null })).ToArray();
+            && m.Gems.All(cell => free.Contains(cell) || board[cell] is { Type: { CanMatch: true, IsLarge: false }, Color: not null })).ToArray();
         if (moves.Length == 0) return null;
         int start = rng.Next(moves.Length);
         var order = gems.Select(p => p.Color).OfType<PieceColor>().Union(AllColors(colors)).ToArray();

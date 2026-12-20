@@ -35,7 +35,7 @@ public class FloatingPoints(GameConfig cfg)
         var hits = kills[..matched];
         foreach (var x in events.OfType<Exploded>())
         {
-            bool InBlast(Killed k) => Math.Abs(k.Cell.Row - x.Cell.Row) <= cfg.BombRadius && Math.Abs(k.Cell.Col - x.Cell.Col) <= cfg.BombRadius;
+            bool InBlast(Killed k) => k.Type.CellsFrom(k.Cell).Any(c => Math.Abs(c.Row - x.Cell.Row) <= cfg.BombRadius && Math.Abs(c.Col - x.Cell.Col) <= cfg.BombRadius);
             Add(hits.FindAll(InBlast), Layout.HitPoints);
             hits.RemoveAll(InBlast);
         }
@@ -55,7 +55,7 @@ public class FloatingPoints(GameConfig cfg)
     {
         if (kills.Count == 0) return null;
         // Kills above the board score too, so they are shown at its top.
-        var at = new Vector2((float)kills.Average(k => k.Cell.Col), Math.Max(0, (float)kills.Average(k => k.Cell.Row)));
+        var at = new Vector2(kills.Average(k => k.Type.Middle(k.Cell).X), Math.Max(0, kills.Average(k => k.Type.Middle(k.Cell).Y)));
         // Numbers rise, so a number that would start on another one goes below it, or well above it at the bottom of the board.
         foreach (int way in new[] { 0, 1, 2, -2, -3 })
         {

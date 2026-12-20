@@ -2,6 +2,7 @@ using System.Numerics;
 
 namespace Match3.Core;
 
+// The cell of a piece larger than one is its top-left one.
 public abstract record SimEvent;
 public record Matched(List<(PieceColor? Color, List<Cell> Cells, int Kills)> Groups, int Chain) : SimEvent; // Kills = how many Killed the group caused: the last ones of the tick, group by group
 public record Destroyed(Cell Cell) : SimEvent;

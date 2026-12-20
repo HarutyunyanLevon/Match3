@@ -29,7 +29,7 @@ public static class Matcher
 
     // What it matches with: its colour, or its type if it has none. Null if it matches nothing now.
     static (PieceType?, PieceColor?)? Key(Board board, Cell at) =>
-        board.InBounds(at) && board[at] is { State: PieceState.Idle, Type.CanMatch: true } p ? (p.Color != null ? null : p.Type, p.Color) : null;
+        board.InBounds(at) && board[at] is { State: PieceState.Idle, Type: { CanMatch: true, IsLarge: false } } p ? (p.Color != null ? null : p.Type, p.Color) : null;
 
     // Runs sharing a cell (so the same colour) form one group, e.g. an L or T.
     internal static List<List<Run>> Groups(List<Run> runs)

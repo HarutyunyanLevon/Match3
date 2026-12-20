@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Reflection;
 
 namespace Match3.Core;
@@ -28,6 +29,12 @@ public record PieceType(
         Cause.Bonus => HitByBonus,
         _ => HitByAbove,
     };
+
+    public bool IsLarge => Width > 1 || Height > 1;
+
+    // The cells it covers with its top-left one here, and the middle of them (X = col, Y = row).
+    public IEnumerable<Cell> CellsFrom(Cell at) => from r in Enumerable.Range(0, Height) from c in Enumerable.Range(0, Width) select new Cell(at.Row + r, at.Col + c);
+    public Vector2 Middle(Cell at) => new(at.Col + (Width - 1) / 2f, at.Row + (Height - 1) / 2f);
 }
 
 public static class PieceTypes

@@ -111,7 +111,8 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         string piece = type.HasColor ? $"{color} {type.Id}" : type.Id, at = $"({cell.Row + 1},{cell.Col + 1})";
         if (!Session.Sim.Place(cell, type, color))
         {
-            game.Log.Warning($"Cannot place {piece} at {at}: the piece there is moving or dying");
+            string why = !Session.Sim.Board.Fits(cell, type) ? $"its {type.Width}x{type.Height} cells do not fit there" : "a piece there is moving or dying";
+            game.Log.Warning($"Cannot place {piece} at {at}: {why}");
             return;
         }
         game.Log.Info($"Placed {piece} at {at}");
@@ -127,7 +128,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
             if (s.IsAdjacent(cell) && Session.TrySwap(s, cell)) game.Sounds.Play(Sound.Swap);
             _sel = null;
         }
-        else if (board.Top(cell) is { State: PieceState.Idle, Type.CanSwap: true } p && p == board[cell])
+        else if (board.Top(cell) is { State: PieceState.Idle } p && p == board[cell] && board.CanSwap(cell))
         {
             (_sel, _selPiece) = (cell, p);
             game.Sounds.Play(Sound.Select);
