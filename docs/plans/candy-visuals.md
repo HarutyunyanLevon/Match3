@@ -1,6 +1,6 @@
 # Candy visuals, effects and sound plan
 
-Status: waiting for Levon's approval. No game code changed yet.
+Status: approved by Levon 2026-12-20, bomb B. In progress.
 
 ![Look, bomb ideas and squish](img/candy.jpg)
 
@@ -9,7 +9,7 @@ Status: waiting for Levon's approval. No game code changed yet.
 1. **Look**: sugar gummies on a dark berry "dusk" board.
 2. **Art**: drawn in code by us. No SpriteCook, no image files.
 3. **Line**: striped sugar candy; the stripes point the way it fires.
-4. **Bomb**: needs a new, interesting look. **Open: A, B or C in the picture** (B recommended, the plan assumes it).
+4. **Bomb**: **B in the picture**: a cracked sugar shell around a hot core.
 5. **Squish**: candies are a little squishy when falling and landing, less when swapping.
 6. **Effects**: punchy.
 7. **Sound**: yes, on `extra`.
