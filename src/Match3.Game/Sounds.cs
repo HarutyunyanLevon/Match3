@@ -114,7 +114,7 @@ public class Sounds
             case Sound.Beam:
                 return Render(0.36f, BeamPeak, t => Tone(Glide(t, 1900, 330, 0.07f)) * Hit(t, 0.004f, 0.075f) + 0.7f * noise.Next(5000 - 10000 * t) * Hit(t, 0.02f, 0.1f));
             case Sound.Fuse:
-                float fuse = GameScreen.Cfg.BombDelay; // shortcut: real seconds, so in debug slow motion the boom comes later
+                float fuse = Math.Max(FadeOut, GameScreen.Cfg.BombDelay); // shortcut: real seconds, so in debug slow motion the boom comes later
                 return Render(fuse, FusePeak, t => (noise.Next(900 + 3000 * t / fuse) + 0.2f * Tone(Glide(t, 70, 190, fuse))) * Pow(t / fuse, 1.5f));
             case Sound.Boom:
                 var crumbs = new Noise(rng);

@@ -31,7 +31,7 @@ public class Hud(Match3Game game, GameSession session)
         DrawStat("TIME", (int)MathF.Ceiling(left), Layout.TimePos, hurry ? Layout.HurryText : Layout.Text, 1 + Layout.HurryPop * beat);
         game.Sprites.DrawTimeBar(sb, left / GameScreen.Cfg.Duration, hurry, beat);
         if (_combo == 0) return;
-        float heat = Math.Min(1, (_combo - 2f) / (GameScreen.Cfg.MaxMultiplier - 2));
+        float heat = Math.Min(1, (_combo - 2f) / Math.Max(1, GameScreen.Cfg.MaxMultiplier - 2));
         float scale = MathHelper.Lerp(Layout.ComboMinScale, 1, heat) * Bounce(_comboAge, Layout.ComboBounce);
         game.DrawTextCentered($"x{_combo}", Layout.ComboFont, Layout.ComboPos, Heat(heat), scale, 1 - _comboQuiet / Layout.ComboFadeTime, Layout.ComboOutline);
     }
