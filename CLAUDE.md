@@ -82,7 +82,7 @@ Rule: never break the requirements on `extra`. Extras must not change the spec's
 - **extra**: extras only; a complete, polished match-3 by the deadline. First extra: the debug window (`docs/plans/debug-window.md`).
 - **Delivery**: GitHub repo link given to the interviewer.
 - **extra direction**: stay arcade (60 s mode), go deep on polish: bonus+bonus combos, juice, sound, high scores, modes, plus more piece types.
-- **Visuals**: `spec-version` uses code-drawn shapes; `extra` switches to sprite art + particles.
+- **Visuals** (2026-12-20): sugar candies on a dusk board, a little squishy when they fall, land or swap. All drawn in code and baked to textures once at startup; no image assets.
 - **Tests**: xUnit tests for the logic layer (matching, gravity, bonus creation/triggering) from day1.
 - **Line direction**: perpendicular to the match (horizontal 4 → vertical Line, and vice versa).
 - **Board start**: no ready matches and at least one possible move (`extra`: at least `MinMoves`, planted). Reshuffle when no moves are left.

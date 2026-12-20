@@ -32,6 +32,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         // Spec 14: Game Over overlay, board input stops.
         if (Session.IsOver)
         {
+            _sel = null; // the frozen board must not keep a bouncing candy
             View.StepEffects(simTime); // the board is frozen, its last effects still finish
             _hud.Step(simTime);
             if (_overTime == 0) game.Sounds.Play(Sound.GameOver);

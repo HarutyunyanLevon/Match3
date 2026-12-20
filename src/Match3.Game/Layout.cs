@@ -81,7 +81,7 @@ public static class Layout
 
     // Candy textures (Shapes.cs). Lengths are in candy half-sizes; Reach leaves room for the shadow and halo, Size is 2x what is on screen.
     public const float CandyTextureReach = 1.5f;
-    public const int CandyTextureSize = (int)(2 * (CellSize - 2 * PiecePadding) * CandyTextureReach), CandySupersample = 2;
+    public const int CandyTextureSize = (int)(2 * (CellSize - 2 * PiecePadding) * CandyTextureReach);
     public const float CandyShadowAlpha = 0.38f, CandyShadowDrop = 0.15f;
     // Bonus candies (spec 15-28): halo in the candy's colour, Line stripes, Bomb core.
     public const float HaloAlpha = 0.75f, HaloWidth = 0.2f, HaloWhiteness = 0.25f;
