@@ -1,21 +1,61 @@
 # Match3
 
-A Match-3 game in C# with MonoGame, made as a test task for Game Forest. Game logic lives in a pure C# library with xUnit tests; the MonoGame project only draws, plays sounds and reads input.
+A Match-3 game in C# with MonoGame, made as a test task for Game Forest. The game logic is a pure C# library covered by xUnit tests; the MonoGame project only draws, plays sounds and reads input.
 
-Sugar candies on a dusk-coloured board, all drawn in code: the textures are computed at startup, there are no image or sound files.
-
-<img src="docs/img/game.jpg" width="400" alt="The game: a bomb blast and two destroyers on the board">
+Sugar candies on a dusk-coloured board, all drawn in code: every texture and sound is computed once at startup, the repository has no image or sound assets.
 
 ## Branches
 
-| Branch | Meaning |
-|--------|---------|
-| `spec-version` | The spec-only version of the game: requirements 1–28 and nothing else. Default branch. |
-| `extra` | Extra features built on top of `spec-version`. |
+| Branch | What it is |
+|--------|------------|
+| `spec-version` | The game exactly as the task describes it: requirements 1–28 and nothing more. Default branch. |
+| `extra` | **This branch.** Everything on top of `spec-version`: levels, new pieces, effects, sound, a debug window. Its Classic level keeps the spec rules. |
+
+## Screenshots
+
+**`spec-version`**: main menu, a bomb blast with two destroyers, Game Over.
+
+<img src="docs/img/spec-menu.jpg" width="260" alt="Main menu with the Play button"> <img src="docs/img/spec-game.jpg" width="260" alt="A bomb blast and two destroyers on the board"> <img src="docs/img/spec-game-over.jpg" width="260" alt="Game Over with the final score and the Ok button">
+
+**`extra`**: the level menu with the Time / Moves switch and its slider, and the Mix level with a colour ball firing beside the cake.
+
+<img src="docs/img/extra-menu.jpg" width="395" alt="The menu: 14 levels, the goal, the Time / Moves switch and its slider"> <img src="docs/img/extra-mix.png" width="395" alt="The Mix level: a colour ball fires beside the cake">
+
+## Build and run
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download). Built and tested on Windows; MonoGame DesktopGL also targets Linux and macOS.
+
+```
+git clone https://github.com/HarutyunyanLevon/Match3.git
+cd Match3
+git checkout extra
+dotnet run --project src/Match3.Game
+```
+
+Tests:
+
+```
+dotnet test
+```
+
+A self-contained build that runs without the SDK:
+
+```
+dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
+```
+
+The game is then in `src/Match3.Game/bin/Release/net10.0/win-x64/publish/Match3.Game.exe` (use `linux-x64` or `osx-arm64` for other systems).
+
+## How to play
+
+- Pick a level on the menu, then **Time** or **Moves** and how much of it on the slider, then **Play**.
+- Click a candy to select it, then click a candy beside it to swap the two. A swap that makes no match swaps back; a click elsewhere drops the selection. Candies that stand still can be swapped while others fall.
+- Lines of 3+ of one colour vanish; candies above fall, straight down or sliding diagonally around blockers, and new ones drop in.
+- **Exactly 4 in a row** makes a **Line**: two destroyers fly to the board edges. **5 in a row** or an **L / T** makes a **Bomb**: the 3x3 around it blows up 250 ms after it is hit. Outside Classic a **2x2 square** makes a **Butterfly**. Bonuses hit by other bonuses fire too.
+- Every destroyed piece scores 10 points, times the cascade multiplier (x2 ... x10).
+- Reach every goal shown under the timer to win; Classic has no goal, it is played for the best score.
 
 ## What `extra` adds
-
-<img src="docs/img/levels-menu.png" width="400" alt="The menu: 14 levels, the goal, the Time / Moves switch and its slider"> <img src="docs/img/levels-mix.png" width="400" alt="The Mix level: a colour ball fires beside the cake">
 
 - **14 levels**, all open from the start: Classic, one for each new piece, and Mix. See below.
 - **12 new pieces**, blockers of any size, diagonal falls around them, and three new bonuses.
@@ -25,17 +65,6 @@ Sugar candies on a dusk-coloured board, all drawn in code: the textures are comp
 - **Sound**: all effects are made in code at startup. **M** mutes, on every screen.
 - **Boards** start with at least 5 possible moves; with no moves left, the pieces visibly slide to new places.
 - **Debug window** (F1), see below.
-
-## Build, run, test
-
-Requires the .NET 10 SDK.
-
-```
-dotnet build
-dotnet test
-dotnet run --project src/Match3.Game
-dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
-```
 
 ## Levels and goals
 
