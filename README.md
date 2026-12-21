@@ -13,6 +13,12 @@ The candies, board and buttons are drawn in code: every texture is computed once
 | `spec-version` | **This branch.** The game as the task describes it: requirements 1–28 and nothing more. Default branch. |
 | `extra` | Everything on top: 14 levels with goals, 12 new pieces, effects, sound, a debug window. See its README. |
 
+What `extra` looks like: a level menu with a Time / Moves switch, and the Mix level with new pieces and bonuses.
+
+<img src="docs/img/extra-menu.jpg" width="395" alt="The extra menu: 14 levels, the goal, the Time / Moves switch and its slider"> <img src="docs/img/extra-mix.png" width="395" alt="The Mix level: a colour ball fires beside the cake">
+
+To play it: `git checkout extra`, then build and run as below.
+
 ## Build and run
 
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download). Built and tested on Windows; MonoGame DesktopGL also targets Linux and macOS.
