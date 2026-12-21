@@ -2,15 +2,13 @@ using System.Numerics;
 
 namespace Match3.Core;
 
-// Gravity, spawning, sliding, growing and falling.
 class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType Type, int Weight)> spawn, List<SimEvent> events)
 {
     public IReadOnlyList<(PieceType Type, int Weight)> Spawn { get; set; } = spawn;
     readonly int[] _side = [.. Enumerable.Repeat(1, board.Size)]; // per column: where the last slide into it came from, 1 = right
 
-    // The grid changes right away: pieces drop into gaps below them and are drawn above (Offset.Y < 0) until they fall in.
-    // Pieces that cannot fall and held cells block; empty top cells get new pieces from above the board.
-    // Row by row, so that all that is under a large piece has moved before it: it drops as one, as far as all its columns let it.
+    // Pieces move into gaps in the grid at once and are drawn above (Offset.Y < 0) until they fall in; held cells and fixed pieces block.
+    // Row by row, so all under a large piece moves first and it drops as one, as far as all its columns let it.
     public void Gravity()
     {
         var empty = new int[board.Size]; // per column: lowest unfilled empty row above the last blocker
@@ -30,7 +28,7 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
                 var at = board.Origin(new(r, c), Layer.Main);
                 var (width, height) = p == null ? (1, 1) : (p.Type.Width, p.Type.Height);
                 if (c != at.Col || r != at.Row + height - 1) continue; // a large piece moves with its bottom left cell
-                int to = empty[c]; // the row its bottom gets to
+                int to = empty[c];
                 for (int col = c + 1; col < c + width; col++) to = Math.Min(to, empty[col]);
                 if (p == null || !p.Type.CanFall || p.Offset.X != 0 || p.State is PieceState.Dying or PieceState.Swapping or PieceState.Growing || IsHeld(p, at)) to = -1;
                 if (to >= 0)
@@ -150,8 +148,7 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
         return false;
     }
 
-    // Going bottom to top, a piece never gets closer than one cell to the one below, so lower pieces land first.
-    // A slider holds up its old column too, but passes the corner of the piece it rested on there.
+    // Bottom to top, a piece never gets closer than one cell to the one below; a slider holds up its old column too.
     public void Fall(float dt)
     {
         var below = new (float Row, float Speed)[board.Size]; // per column: the highest drawn piece so far, at first the floor
@@ -164,14 +161,14 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
                 if (c != at.Col || r != at.Row + p.Type.Height - 1) continue;
                 if (p.State == PieceState.Growing && (p.Progress += dt / cfg.GrowTime) >= 1)
                 {
-                    p.State = PieceState.Idle; // no Landed: it did not fall
+                    p.State = PieceState.Idle;
                     p.Progress = 0;
                 }
                 var (rest, speed) = below[c];
                 for (int col = c + 1; col < c + p.Type.Width; col++)
                     if (below[col].CompareTo((rest, speed)) < 0) (rest, speed) = below[col];
                 float y = p.State == PieceState.Falling ? Move(p, at, rest - p.Type.Height, speed, dt) : Drawn(p, at.Row, c).Row;
-                int old = Drawn(p, at.Row, c).Old; // beside c, or c itself
+                int old = Drawn(p, at.Row, c).Old;
                 for (int col = Math.Min(c, old); col < Math.Max(c + p.Type.Width, old + 1); col++)
                     if (y < below[col].Row) below[col] = (y, p.Velocity);
             }
@@ -186,14 +183,14 @@ class Falling(Board board, Random rng, GameConfig cfg, IReadOnlyList<(PieceType 
         if (next > limit)
         {
             if (rest <= r) p.Velocity = Math.Min(p.Velocity, restSpeed);
-            next = Math.Max(y, limit); // held back, but never moved up
+            next = Math.Max(y, limit);
         }
         p.Offset.Y = next - r;
         if (p.Offset.X != 0) p.Offset.X = MathF.CopySign(p.Offset.Y, p.Offset.X); // a slide is a straight diagonal
         if (next < r) return next;
         p.Offset = Vector2.Zero;
         var under = Enumerable.Range(at.Col, p.Type.Width).Select(col => new Cell(r + p.Type.Height, col));
-        if (under.All(c => board.InBounds(c) && board[c] is null or { State: PieceState.Falling } && !board.IsHeld(c))) return r; // falls on from here
+        if (under.All(c => board.InBounds(c) && board[c] is null or { State: PieceState.Falling } && !board.IsHeld(c))) return r;
         p.State = PieceState.Idle;
         p.Velocity = 0;
         events.Add(new Landed(at));

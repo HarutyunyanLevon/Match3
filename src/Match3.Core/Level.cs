@@ -2,11 +2,10 @@ using System.Globalization;
 
 namespace Match3.Core;
 
-// One level file; its format: docs/plans/mechanics.md. No goals = best score. The Main cells the layout leaves free get random candies.
-// Time and moves are not the level's: the player picks them (GameSession).
+// One level file (format: docs/plans/mechanics.md). No goals = best score. Main cells the layout leaves free get random candies.
 public record Level(string Name, IReadOnlyList<(PieceType Type, int Weight)> Spawn)
 {
-    public IReadOnlyList<PieceType> Shows { get; init; } = []; // what the menu announces
+    public IReadOnlyList<PieceType> Shows { get; init; } = [];
     public IReadOnlyList<(PieceType Type, int Wanted)> Goals { get; init; } = [];
     public IReadOnlyList<(Cell Cell, PieceType Type)> Layout { get; init; } = [];
 

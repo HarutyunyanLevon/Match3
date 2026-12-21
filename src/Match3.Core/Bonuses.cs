@@ -2,23 +2,23 @@ using System.Numerics;
 
 namespace Match3.Core;
 
-// Which bonus a match creates, and what fired bonuses do: blasts, destroyers, butterflies, paint and colour balls.
-// All of it waits until the match or hit that fired it is done.
+// Which bonus a match creates, and what fired bonuses do; all of it waits until the match or hit that fired it is done.
 class Bonuses(Simulation sim, GameConfig cfg, Random rng, Dictionary<string, PieceType> types)
 {
-    readonly List<Destroyer> _destroyers = [];
-    readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
-    readonly List<Flyer> _flyers = [];
-    readonly List<(Cell At, PieceColor Color)> _splashes = [];
-    readonly List<Zap> _zaps = [];
-    Board Board => sim.Board;
     public Dictionary<string, PieceType> Types { get; set; } = types;
     public IReadOnlyList<Destroyer> Destroyers => _destroyers;
     public IReadOnlyList<Flyer> Flyers => _flyers;
     public bool Active => _destroyers.Count > 0 || _blasts.Count > 0 || _flyers.Count > 0 || _splashes.Count > 0 || _zaps.Count > 0;
 
+    readonly List<Destroyer> _destroyers = [];
+    readonly List<(Cell At, float T)> _blasts = [];
+    readonly List<Flyer> _flyers = [];
+    readonly List<(Cell At, PieceColor Color)> _splashes = [];
+    readonly List<Zap> _zaps = [];
+    Board Board => sim.Board;
+
     // Bomb > Line > Butterfly: H x V crossing -> Bomb at the crossing (25); 5+ -> Bomb (23); exactly 4 -> Line perpendicular to the run (15, 18); a 2x2 square -> Butterfly.
-    // destroyed = the matched cells whose candy died: only they can hold the bonus.
+    // destroyed = the matched cells whose candy died: only they can hold it.
     public (Cell, PieceType)? For(List<Run> group, List<Cell> destroyed, IReadOnlyList<Cell> moved)
     {
         var runs = group.FindAll(r => !r.IsSquare);
@@ -90,7 +90,8 @@ class Bonuses(Simulation sim, GameConfig cfg, Random rng, Dictionary<string, Pie
                 d.Done++;
                 at = new(d.From.Row + (int)d.Dir.Y * d.Done, d.From.Col + (int)d.Dir.X * d.Done);
                 sim.Hit(at, Cause.Bonus, d.Hit);
-                if (d.Dir.Y < 0) sim.Hit(at with { Row = at.Row + 1 }, Cause.Bonus, d.Hit); // a piece falling past it may have just crossed into the cell behind
+                // A piece falling past may have just crossed into the cell behind.
+                if (d.Dir.Y < 0) sim.Hit(at with { Row = at.Row + 1 }, Cause.Bonus, d.Hit);
             }
             if (!Board.InBounds(at)) _destroyers.Remove(d);
         }
@@ -120,7 +121,7 @@ class Bonuses(Simulation sim, GameConfig cfg, Random rng, Dictionary<string, Pie
     {
         bool Wanted(Piece? p) => p is { State: not PieceState.Dying } && (p.Type.HitByBonus || p.Type.HitByAbove) && sim.Wanted(p.Type);
         var taken = _flyers.Where(f => f != flyer).Select(f => f.Target).ToHashSet();
-        var hits = Board.Cells.Select(at => (At: at, sim.Target(at, Cause.Bonus)?.Piece)).Where(t => t.Piece != null).ToList(); // a large piece once per cell
+        var hits = Board.Cells.Select(at => (At: at, sim.Target(at, Cause.Bonus)?.Piece)).Where(t => t.Piece != null).ToList();
         // Of the piece hit, what it covers (unless a free cell of that can be hit), and the jelly under it.
         bool Helps(Cell at, Piece hit) => Wanted(hit) || (hit.Type.Layer == Layer.Cover && Wanted(Board[at]) && !hits.Exists(t => t.Piece == Board[at])) || Wanted(Board[at, Layer.Bottom]);
         var goals = hits.Where(t => Helps(t.At, t.Piece!)).Select(t => t.Piece).Distinct().ToArray();
@@ -161,7 +162,7 @@ class Bonuses(Simulation sim, GameConfig cfg, Random rng, Dictionary<string, Pie
             z.T += dt;
             for (; z.Done < z.Targets.Length && z.T >= cfg.ColorTime * z.Done / z.Targets.Length; z.Done++)
             {
-                if (sim.PosOf(z.Targets[z.Done]) is not { } pos) continue; // gone
+                if (sim.PosOf(z.Targets[z.Done]) is not { } pos) continue;
                 sim.Events.Add(new Zapped(z.From, pos, z.Targets[z.Done].Color));
                 sim.Strike(z.Targets[z.Done]);
             }

@@ -9,24 +9,27 @@ public class GameSession
 {
     public Simulation Sim { get; }
     public Level Level { get; private set; }
-    // What ends the game. Can change at any time: moves are always counted, the clock runs only while time is the limit.
-    // Changing to moves when none are left ends the game as after a last move: once the board is at rest.
+    // Can change mid-game: moves are always counted, the clock runs only while time is the limit.
     public Limit Limit { get; set; }
     public float Time { get; } // the limits it started with, chosen in the menu
     public int Moves { get; }
     public float TimeLeft { get; private set; }
     public int MovesLeft { get; private set; }
-    public float Elapsed { get; private set; } // seconds played, in both modes
-    public Result Result { get; private set; } // lost because no move can be made: Sim.IsStuck
+    public float Elapsed { get; private set; }
+    public Result Result { get; private set; }
     public bool IsOver => Result != Result.None;
     public bool TakesInput => !IsOver && !Ending;
     public int Score { get; private set; }
+
+    // How many of each goal are still needed. All = until none is on the board, so this can grow too.
+    public IEnumerable<(PieceType Type, int Left)> GoalsLeft =>
+        Level.Goals.Select(g => (g.Type, g.Wanted == Level.All ? OnBoard(g.Type) : Math.Max(0, g.Wanted - _killed.GetValueOrDefault(g.Type.Id))));
+
     readonly GameConfig _cfg;
-    readonly Dictionary<string, int> _killed = []; // by type id
-    readonly HashSet<string> _reached = []; // goals, by type id
+    readonly Dictionary<string, int> _killed = [];
+    readonly HashSet<string> _reached = [];
     double _due; // steps not run yet, less than one between frames
 
-    // Without a time or moves: the base ones of the config.
     public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level, float? time = null, int? moves = null)
         : this(cfg, NewSim(cfg, rng, types, level), level, time, moves) { }
 
@@ -47,13 +50,9 @@ public class GameSession
         return new Simulation(board, rng, cfg, types, level.Spawn);
     }
 
-    // How many of each goal are still needed. All = until none is on the board, so this can grow too.
-    public IEnumerable<(PieceType Type, int Left)> GoalsLeft =>
-        Level.Goals.Select(g => (g.Type, g.Wanted == Level.All ? OnBoard(g.Type) : Math.Max(0, g.Wanted - _killed.GetValueOrDefault(g.Type.Id))));
     int OnBoard(PieceType type) => Sim.Board.Pieces(type.Layer).Count(p => p.Piece.State != PieceState.Dying && p.Piece.Type.Id == type.Id);
     bool GoalsReached => Level.Goals.Count > 0 && GoalsLeft.All(g => g.Left == 0);
 
-    // Decided: the game only waits for the board to come to rest.
     bool Ending => GoalsReached || (Limit == Limit.Moves && MovesLeft == 0);
 
     // With moves as the limit, every swap in flight may still cost one.
@@ -61,7 +60,6 @@ public class GameSession
     public void DestroyAll() { if (TakesInput) Sim.DestroyAll(); }
     public void Reshuffle() { if (TakesInput) Sim.Reshuffle(); }
 
-    // The pieces table was edited.
     public void Retype(Dictionary<string, PieceType> types)
     {
         Sim.Retype(types);

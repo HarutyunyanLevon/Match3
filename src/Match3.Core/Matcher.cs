@@ -1,6 +1,5 @@
 namespace Match3.Core;
 
-// Cells that match: a row, a column, or a 2x2 square.
 public record Run(List<Cell> Cells, bool IsHorizontal, bool IsSquare = false);
 
 public static class Matcher
@@ -8,8 +7,7 @@ public static class Matcher
     public const int MinRun = 3; // spec 7: 3+ in a row
     static readonly Layer[] Layers = Enum.GetValues<Layer>();
 
-    // All horizontal and vertical runs of MinRun+ idle matchable pieces: coloured ones match by colour whatever their type, others by type. Crossing runs share a cell.
-    // Where the board has squares on, every 2x2 of one colour too.
+    // Runs of MinRun+ idle matchable pieces, by colour whatever the type, else by type; crossing runs share a cell. Plus 2x2 squares where on.
     public static List<Run> FindRuns(Board board)
     {
         var runs = new List<Run>();
@@ -24,7 +22,6 @@ public static class Matcher
         return runs;
     }
 
-    // The 2x2 with its top-left cell here.
     internal static Cell[] Square(Cell at) => [at, new(at.Row, at.Col + 1), new(at.Row + 1, at.Col), new(at.Row + 1, at.Col + 1)];
 
     // What it matches with: its colour, or its type if it has none. Null if it matches nothing now.

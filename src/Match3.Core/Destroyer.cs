@@ -8,7 +8,7 @@ public class Destroyer(Cell from, Vector2 dir)
     public readonly Cell From = from;
     public readonly Vector2 Dir = dir;
     public float Dist { get; internal set; } // cells flown
-    internal int Done; // cells passed so far
-    internal readonly HashSet<Piece> Hit = []; // each piece only once
+    internal int Done;
+    internal readonly HashSet<Piece> Hit = [];
     public Vector2 Pos => new Vector2(From.Col, From.Row) + Dir * Dist;
 }

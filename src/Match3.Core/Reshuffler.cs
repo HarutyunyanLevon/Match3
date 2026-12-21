@@ -21,10 +21,7 @@ class Reshuffler(Board board, Random rng, GameConfig cfg)
     {
         if (!Active) return true;
         _t += dt;
-        if (_slides.Count == 0)
-        {
-            return _t < cfg.ReshuffleTextTime || Rearrange();
-        }
+        if (_slides.Count == 0) return _t < cfg.ReshuffleTextTime || Rearrange();
 
         float k = _t < cfg.ReshuffleSlideTime ? 1 - _t / cfg.ReshuffleSlideTime : 0;
         Active = k > 0;

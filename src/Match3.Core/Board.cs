@@ -5,12 +5,13 @@ public class Board(int size)
 {
     public int Size { get; } = size;
     public bool Squares { get; init; } // 2x2 squares match too, and new bonuses drop
+    public IReadOnlyList<Cell> Cells { get; } = [.. from r in Enumerable.Range(0, size) from c in Enumerable.Range(0, size) select new Cell(r, c)];
     readonly Piece?[,,] _cells = new Piece?[size, size, Enum.GetValues<Layer>().Length];
 
     public Piece? this[int row, int col, Layer layer]
     {
         get => _cells[row, col, (int)layer];
-        // Takes out all of what was there, and puts all of a large piece in with its top-left cell here: no cell is left behind.
+        // Clears all cells of a large piece that was here, and fills all cells of a large one put here with its top-left cell.
         set
         {
             var at = new Cell(row, col);
@@ -30,7 +31,6 @@ public class Board(int size)
     public Piece? this[int row, int col] { get => this[row, col, Layer.Main]; set => this[row, col, Layer.Main] = value; }
     public Piece? this[Cell c] { get => this[c, Layer.Main]; set => this[c, Layer.Main] = value; }
 
-    // The top-left cell of the piece that covers this one.
     public Cell Origin(Cell at, Layer layer)
     {
         if (this[at, layer] is not { Type.IsLarge: true } p) return at;
@@ -39,7 +39,7 @@ public class Board(int size)
         return at;
     }
 
-    // Each piece once, with its top-left cell. Cells are read as the loop gets to them, so it may change the board.
+    // Each piece once, with its top-left cell. Read lazily, so the loop may change the board.
     public IEnumerable<(Cell At, Piece Piece)> Pieces(Layer layer)
     {
         foreach (var at in Cells)
@@ -48,14 +48,11 @@ public class Board(int size)
 
     public bool Fits(Cell at, PieceType type) => InBounds(at) && type.Height <= Size - at.Row && type.Width <= Size - at.Col;
 
-    // Top-most non-empty layer: a click hits only this piece.
     public Piece? Top(Cell c) => this[c, Layer.Cover] ?? this[c, Layer.Main] ?? this[c, Layer.Bottom];
 
     // A blocking cover holds the cell: nothing falls in or out, and the piece in it cannot be swapped.
     public bool IsHeld(Cell c) => this[c, Layer.Cover] is { Type.CanBlock: true };
     public bool CanSwap(Cell c) => this[c] is { Type: { CanSwap: true, IsLarge: false } } && !IsHeld(c);
-
-    public IReadOnlyList<Cell> Cells { get; } = [.. from r in Enumerable.Range(0, size) from c in Enumerable.Range(0, size) select new Cell(r, c)];
 
     public bool InBounds(Cell c) => c.Row >= 0 && c.Row < Size && c.Col >= 0 && c.Col < Size;
 }

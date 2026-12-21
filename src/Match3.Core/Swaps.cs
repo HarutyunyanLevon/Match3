@@ -12,10 +12,10 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
         public bool Returning;
     }
 
-    readonly List<Swap> _swaps = [];
     public int Count => _swaps.Count;
-    readonly List<Cell> _moved = [];
     public IReadOnlyList<Cell> Moved => _moved; // pairs of cells a player swap moved a piece into, resolved this tick (spec 16, 24)
+    readonly List<Swap> _swaps = [];
+    readonly List<Cell> _moved = [];
 
     public bool TryStart(Cell a, Cell b)
     {
@@ -72,7 +72,6 @@ class Swaps(Board board, GameConfig cfg, List<SimEvent> events)
         }
     }
 
-    // Swaps the two pieces in the grid and starts them sliding from their old cells.
     void Exchange(Swap s)
     {
         (board[s.A], board[s.B]) = (board[s.B], board[s.A]);

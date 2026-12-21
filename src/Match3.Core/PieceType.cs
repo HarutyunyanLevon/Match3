@@ -107,7 +107,6 @@ public static class PieceTypes
 
     public static string Text(PieceType type, string column) => Text(Properties[column].GetValue(type)!);
 
-    // A value as it stands in the file.
     public static string Text(object value) => value switch
     {
         bool on => on ? "1" : "0",

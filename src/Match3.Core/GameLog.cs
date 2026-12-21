@@ -10,20 +10,20 @@ public enum LogFlag { None, Board, Swaps, Matches, Bonuses }
 public record LogEntry(float Time, LogLevel Level, LogFlag Flag, string Text)
 {
     public string Prefix => FormattableString.Invariant($"[{Time:0.00}] {Level}:");
-    public string Line => Prefix + (Flag == LogFlag.Board ? "\n" : " ") + Text; // board rows start on their own line
+    public string Line => Prefix + (Flag == LogFlag.Board ? "\n" : " ") + Text;
 }
 
-// Text log of a whole game for the debug console. Filters hide entries, they never delete them.
+// Text log of a whole game for the debug console. Filters hide entries, never delete them.
 public class GameLog
 {
     public const int MaxVisible = 500;
 
     readonly List<LogEntry> _entries = [];
-    float _time; // game time of the last Read
+    float _time;
     readonly HashSet<LogLevel> _levels = [.. Enum.GetValues<LogLevel>()];
     readonly HashSet<LogFlag> _flags = [.. Enum.GetValues<LogFlag>()];
 
-    public int Version { get; private set; } // grows whenever the entries or the filters change
+    public int Version { get; private set; }
     public IReadOnlySet<LogLevel> Levels => _levels;
     public IReadOnlySet<LogFlag> Flags => _flags;
     public IEnumerable<LogEntry> Visible =>
@@ -45,7 +45,6 @@ public class GameLog
         Version++;
     }
 
-    // The whole log for a file, ignoring the filters.
     public string Export(GameSession session, int seed) => string.Join('\n', [
         $"Level: {session.Level.Name}",
         FormattableString.Invariant($"Seed: {seed}"),
@@ -101,7 +100,6 @@ public class GameLog
     // 1-based, so a person can count the cells on screen.
     static string At(Cell c) => $"({c.Row + 1},{c.Col + 1})";
 
-    // Main layer, one "colour initial + mark" token per cell.
     static string BoardText(Board board)
     {
         var sb = new StringBuilder();
@@ -117,6 +115,5 @@ public class GameLog
         return sb.ToString();
     }
 
-    // Plain candies have none.
     static char Mark(PieceType type) => type is { Effect: Effect.None, Act: Act.None, CanMatch: true } ? ' ' : type.Symbol;
 }

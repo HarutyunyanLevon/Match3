@@ -1,20 +1,17 @@
 namespace Match3.Core;
 
-// What pieces do by themselves. All pieces of a type share one clock, so the player learns one beat: a turn comes every ActSeconds,
-// or with moves as the limit every ActMoves moves. Then it waits until the board is at rest, so that a move's whole cascade counts for it;
-// moves made before that share the turn. 0 = never.
+// Pieces that act by themselves. A type shares one clock: a turn every ActSeconds or ActMoves (0 = never), taken at rest so a whole cascade counts.
 class Actors(Board board, Random rng, GameConfig cfg, List<SimEvent> events)
 {
     class Clock
     {
         public float Time;
         public int Moves;
-        public bool Hit; // a piece of the type was hit or destroyed since the last turn
+        public bool Hit; // since the last turn: then it does not spread
     }
 
-    readonly Dictionary<string, Clock> _clocks = []; // by type id
+    readonly Dictionary<string, Clock> _clocks = [];
 
-    // Seconds or moves until the type's next turn.
     public float Left(PieceType type, Limit limit)
     {
         var clock = _clocks.GetValueOrDefault(type.Id) ?? new();
@@ -22,7 +19,7 @@ class Actors(Board board, Random rng, GameConfig cfg, List<SimEvent> events)
         return type.Act == Act.None || wait == 0 ? float.PositiveInfinity : Math.Max(0, wait - done);
     }
 
-    // Call after the matches of a tick, so that no turn breaks one that was just made. True if a piece changed.
+    // After the matches of a tick, so that no turn breaks one just made. True if a piece changed.
     public bool Tick(float dt, IEnumerable<PieceType> types, Limit limit, bool atRest)
     {
         bool acted = false;
@@ -41,7 +38,6 @@ class Actors(Board board, Random rng, GameConfig cfg, List<SimEvent> events)
         return acted;
     }
 
-    // Only pieces that stand still and are not held take part.
     bool Free(Cell at) => board.InBounds(at) && board[at] is { State: PieceState.Idle } && !board.IsHeld(at);
     Cell[] Ready(PieceType type) => [.. board.Pieces(Layer.Main).Where(p => p.Piece.Type.Id == type.Id && p.Piece.Type.CellsFrom(p.At).All(Free)).Select(p => p.At)];
 
@@ -57,7 +53,6 @@ class Actors(Board board, Random rng, GameConfig cfg, List<SimEvent> events)
         return cells.Count > 0;
     }
 
-    // One piece takes over one plain candy beside it. A large one would not fit there.
     bool Spread(PieceType type)
     {
         if (type.IsLarge) return false;

@@ -6,12 +6,19 @@ namespace Match3.Core;
 public class Simulation
 {
     public Board Board { get; }
-    public List<SimEvent> Events { get; } = []; // what happened during the last Tick
+    public List<SimEvent> Events { get; } = [];
     public IReadOnlyList<Destroyer> Destroyers => _bonuses.Destroyers;
     public IReadOnlyList<Flyer> Flyers => _bonuses.Flyers;
     public int Chain { get; private set; } // match passes since the board was last fully idle, at most MaxMultiplier
-    static readonly Layer[] Layers = Enum.GetValues<Layer>();
     public Dictionary<string, PieceType> Types { get; private set; }
+    public bool Reshuffling => _reshuffler.Active;
+    public bool IsStuck { get; private set; } // no moves were left and no reshuffle could make one: the game is over
+    public bool Ending { get; set; } // the game is over once the board is at rest: no reshuffle starts any more, and no piece acts
+    public Func<PieceType, bool> Wanted { get; set; } = _ => false; // what the goals still need: butterflies go there first
+    public Limit Limit { get; set; }
+    public int SwapsInFlight => _swaps.Count;
+
+    static readonly Layer[] Layers = Enum.GetValues<Layer>();
     readonly GameConfig _cfg;
     readonly Random _rng;
     readonly Falling _falling;
@@ -19,7 +26,7 @@ public class Simulation
     readonly Bonuses _bonuses;
     readonly Reshuffler _reshuffler;
     readonly Actors _actors;
-    bool _destroyAll, _reshuffle; // requests
+    bool _destroyAll, _reshuffle;
     bool _rested; // still since the last search for a possible move
 
     public Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types, IReadOnlyList<(PieceType Type, int Weight)> spawn)
@@ -63,7 +70,7 @@ public class Simulation
                 }
         _falling.Spawn = [.. _falling.Spawn.Select(s => (TypeOf(s.Type), s.Weight))];
         _bonuses.Types = Types;
-        _rested = false; // there may be no move now
+        _rested = false;
     }
 
     public PieceType TypeOf(PieceType old) => Types.GetValueOrDefault(old.Id, old);
@@ -73,14 +80,8 @@ public class Simulation
 
     // Waits until the board is at rest; ignored while one is running.
     public void Reshuffle() => _reshuffle |= !Reshuffling;
-    public bool Reshuffling => _reshuffler.Active;
-    public bool IsStuck { get; private set; } // no moves were left and no reshuffle could make one: the game is over
 
-    public bool Ending { get; set; } // the game is over once the board is at rest: no reshuffle starts any more, and no piece acts
-    public Func<PieceType, bool> Wanted { get; set; } = _ => false; // what the goals still need: butterflies go there first
-    public Limit Limit { get; set; } // what pieces that act count: seconds or moves
     public float UntilTurn(PieceType type) => _actors.Left(type, Limit); // seconds or moves, infinite if it never acts
-    public int SwapsInFlight => _swaps.Count;
 
     public void Tick(float dt)
     {
@@ -115,7 +116,6 @@ public class Simulation
                 if (Matcher.Fires(Board[at]!, Board[other]!) && !runs.Exists(r => r.Cells.Contains(at))) Kill(at, Layer.Main, with: Board[other]);
     }
 
-    // Pieces that stand still in the bottom row leave the board there.
     void Collect()
     {
         for (int c = 0; c < Board.Size; c++)
@@ -154,7 +154,6 @@ public class Simulation
             }
     }
 
-    // Puts a random new bonus into the cell.
     void Drop(Cell at, Vector2 offset)
     {
         if (_cfg.Drops.Count == 0) return;
@@ -164,7 +163,6 @@ public class Simulation
         Events.Add(new Dropped(DrawnAt(at), type));
     }
 
-    // A long cascade turns a random plain candy into a new bonus.
     void RewardChain()
     {
         var plain = Board.Cells.Where(c => !Board.IsHeld(c)
@@ -199,7 +197,6 @@ public class Simulation
         return true;
     }
 
-    // Ends the chain, and reshuffles if no move is left.
     void Rest()
     {
         if (Ending || (_rested && !_reshuffle)) return;
@@ -226,15 +223,14 @@ public class Simulation
 
     // Where the middle of a piece is drawn (X = col, Y = row); null once it is dying or gone.
     internal Vector2? PosOf(Piece p) => p.State != PieceState.Dying && CellOf(p) is { } at ? p.Type.Middle(at) + p.Offset : null;
-    Cell? CellOf(Piece p) // its top-left one
+    Cell? CellOf(Piece p)
     {
         foreach (var at in Board.Cells)
             if (Board[at, p.Type.Layer] == p) return at;
         return null;
     }
 
-    // The top-most piece in the cell that the cause can damage, and its grid cell. Cover and Bottom pieces stay in their cell;
-    // a Main piece counts where it is drawn, which while falling belongs to a lower grid cell, and while sliding to one beside it.
+    // The top-most piece in the cell that the cause can damage, and its grid cell; a Main piece counts where it is drawn, even mid-fall or slide.
     internal (Cell From, Piece Piece)? Target(Cell at, Cause cause)
     {
         if (!Board.InBounds(at)) return null;
@@ -263,7 +259,6 @@ public class Simulation
         else if (p.State != PieceState.Dying && p.Type.HitByBonus) Damage(at, p, Cause.Bonus);
     }
 
-    // from = any of its grid cells.
     void Damage(Cell from, Piece p, Cause cause)
     {
         from = Board.Origin(from, p.Type.Layer);
@@ -276,8 +271,7 @@ public class Simulation
         Events.Add(new Damaged(p.Type.Layer == Layer.Main ? DrawnAt(from) : from, p.Type, p.Hp));
     }
 
-    // The one way a piece is destroyed: it starts dying where it is drawn, scores, and fires its effect from there (spec 19, 22, 27, 28).
-    // at = any of its grid cells. with = what it was swapped with, if that destroys it.
+    // The one way a piece is destroyed: it dies, scores and fires where it is drawn (spec 19, 22, 27, 28). at = any of its cells; with = its swap partner, if that destroys it.
     void Kill(Cell at, Layer layer, bool collected = false, Piece? with = null)
     {
         if (Board[at, layer] is not { } p || p.State == PieceState.Dying) return;
@@ -305,7 +299,6 @@ public class Simulation
         foreach (var cell in p.Type.CellsFrom(drawn)) Hit(cell, Cause.Above, once);
     }
 
-    // Every cell has a Main piece, and nothing moves, cracks or dies on any layer.
     public bool AllIdle()
     {
         if (_bonuses.Active) return false;

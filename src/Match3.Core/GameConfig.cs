@@ -4,12 +4,12 @@ namespace Match3.Core;
 
 public record GameConfig
 {
-    public int BoardSize { get; init; } = 8; // cells per side
+    public int BoardSize { get; init; } = 8;
     public int Colors { get; init; } = 5; // spec 5; Load accepts only 5
     public int MinMoves { get; init; } = 5; // possible moves a new board has at least, 1-8
-    public int StepsPerSecond { get; init; } = 240; // simulation steps per game second, whatever the frame rate or debug speed
-    public float Duration { get; init; } = 60f; // seconds, the base limit; the menu can change it
-    public int Moves { get; init; } = 30; // the base limit; the menu can change it
+    public int StepsPerSecond { get; init; } = 240;
+    public float Duration { get; init; } = 60f; // seconds; Duration and Moves are the base limits, the menu changes them
+    public int Moves { get; init; } = 30;
     public int PointsPerPiece { get; init; } = 10;
     public int MaxMultiplier { get; init; } = 10; // cascade multiplier cap: swapping during cascades would grow it without end
     public float SwapTime { get; init; } = 0.15f; // seconds
@@ -34,7 +34,6 @@ public record GameConfig
 
     public int PointsOf(Killed k) => PointsPerPiece * k.Chain;
 
-    // Missing keys keep their defaults.
     public static GameConfig Load(string path)
     {
         var cfg = JsonSerializer.Deserialize<GameConfig>(File.ReadAllText(path)) ?? new();
