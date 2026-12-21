@@ -21,12 +21,6 @@ Sugar candies on a dusk-coloured board, all drawn in code: every texture and sou
 
 <img src="docs/img/extra-menu.jpg" width="395" alt="The menu: 14 levels, the goal, the Time / Moves switch and its slider"> <img src="docs/img/extra-mix.png" width="395" alt="The Mix level: a colour ball fires beside the cake">
 
-What `extra` looks like: a level menu with a Time / Moves switch, and the Mix level with new pieces and bonuses.
-
-<img src="docs/img/extra-menu.jpg" width="395" alt="The extra menu: 14 levels, the goal, the Time / Moves switch and its slider"> <img src="docs/img/extra-mix.png" width="395" alt="The Mix level: a colour ball fires beside the cake">
-
-To play it: `git checkout extra`, then build and run as below.
-
 ## Build and run
 
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download). Built and tested on Windows; MonoGame DesktopGL also targets Linux and macOS.
