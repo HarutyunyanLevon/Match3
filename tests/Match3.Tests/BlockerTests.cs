@@ -3,7 +3,7 @@ using Match3.Game;
 
 namespace Match3.Tests;
 
-// Hits by cause, layer and hp: ice, box, jelly, stone (docs/plans/mechanics.md).
+// Hits by cause, layer and hp: ice, box, jelly, stone.
 public class BlockerTests
 {
     static readonly GameConfig Cfg = new();

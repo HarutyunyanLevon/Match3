@@ -5,7 +5,7 @@ Deadline: **7 days**. Any third-party library or framework is allowed **except U
 
 Status: `spec-version` complete: spec 1–28 on the rewritten architecture. Architecture and tech stack are decided in grilling sessions with Levon; record decisions in the "Decisions" section below.
 
-On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refactor, board generation and animated reshuffle (`docs/plans/falling-refactor.md`); candy visuals, effects and sound (`docs/plans/candy-visuals.md`); 14 levels with goals, Time / Moves, 12 new pieces and an editor for them (`docs/plans/mechanics.md`). All done; Levon reviews the last one.
+On `extra`: debug window (F1, `docs/plans/debug-window.md`); falling fix, refactor, board generation and animated reshuffle (`docs/plans/falling-refactor.md`); candy visuals, effects and sound (`docs/plans/candy-visuals.md`); 14 levels with goals, Time / Moves, 12 new pieces and an editor for them (`docs/plans/mechanics.md`). All done. The plan docs were removed from the repo on 2026-12-21 for the hand-off; they are in git history.
 
 ## Environment
 

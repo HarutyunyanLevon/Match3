@@ -2,7 +2,7 @@ using Match3.Core;
 
 namespace Match3.Game;
 
-// The pieces table while it is edited (docs/plans/mechanics.md): every state is a snapshot that never changes.
+// The pieces table while it is edited: every state is a snapshot that never changes.
 // A bad value or file throws and changes nothing.
 public class PieceTable(Dictionary<string, PieceType> types)
 {

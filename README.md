@@ -130,12 +130,12 @@ Press **F1** on the Game Screen. It has two tabs, **Play** and **Pieces**.
 - **Console** — info, warnings and errors, with filters for board state, swaps, matches and bonuses. Board state marks: `-` / `|` Line, `*` Bomb. Every new game clears the log and prints the board once; **Print board**, **Clear log** and **Save log** (`logs/` next to the game, the whole log) do the rest.
 - **Pieces tab** — edits `pieces.csv` while the game runs: pick a piece, change its values. Layer, width and height apply from the next game. Undo / Redo (Ctrl+Z / Ctrl+Y), **Save** (the project's file when run from the repo, and the copy next to the game), **Reload** from disk; `*` marks unsaved edits.
 
-Code: `DebugWindow.cs` and `PiecesTab.cs` (Myra UI), `PieceTable.cs` (undo, save), `GameLog.cs` and `Simulation.Place` in Core. Plan: `docs/plans/debug-window.md`.
+Code: `DebugWindow.cs` and `PiecesTab.cs` (Myra UI), `PieceTable.cs` (undo, save), `GameLog.cs` and `Simulation.Place` in Core.
 
 ## Tweaking
 
 - `src/Match3.Game/Assets/config.json` — edit values, missing keys keep their defaults. If you change a default in `GameConfig`, change the json too.
-- `src/Match3.Game/Assets/pieces.csv` — one row per piece type, flags are `1`/`0`. Edit it in the Pieces tab or as text. Columns: `symbol` (its letter in level files), `layer`, `width`, `height`, `hp`, `can_...` (fall, swap, match, block), `has_color`, `hit_by_...` (a match on it, a match near it, a bonus, the piece above it), `effect` and `fires_on_swap`, `act` with `act_seconds` and `act_moves`, `collect`, `drop_chance`. More in `docs/plans/mechanics.md`. A wrong value stops the start with a message naming the row and column.
+- `src/Match3.Game/Assets/pieces.csv` — one row per piece type, flags are `1`/`0`. Edit it in the Pieces tab or as text. Columns: `symbol` (its letter in level files), `layer`, `width`, `height`, `hp`, `can_...` (fall, swap, match, block), `has_color`, `hit_by_...` (a match on it, a match near it, a bonus, the piece above it), `effect` and `fires_on_swap`, `act` with `act_seconds` and `act_moves`, `collect`, `drop_chance`. A wrong value stops the start with a message naming the row and column.
 - `src/Match3.Game/Assets/Levels/*.txt` — one level per file, in the menu by file name. A new file is a new level; 15 fit.
 
 ```

@@ -3,7 +3,7 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Butterfly, Paint and Colour ball (docs/plans/mechanics.md).
+// Butterfly, Paint and Colour ball.
 public class NewBonusTests
 {
     static readonly GameConfig Cfg = new();

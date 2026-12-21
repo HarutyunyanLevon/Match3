@@ -10,7 +10,7 @@ using Myra.Graphics2D.UI;
 
 namespace Match3.Game;
 
-// The F1 window around the game (docs/plans/debug-window.md). All Myra code lives here and in PiecesTab.
+// The F1 window around the game. All Myra code lives here and in PiecesTab.
 public class DebugWindow(Match3Game game)
 {
     private readonly record struct Ui(Desktop Desktop, TextBox Seed, Label PauseText, Label LimitText, Label SpeedText, Label FpsText, VerticalStackPanel Lines, ScrollViewer Scroll,

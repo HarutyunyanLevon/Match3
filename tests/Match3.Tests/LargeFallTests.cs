@@ -3,7 +3,7 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Large pieces that fall (docs/plans/mechanics.md). Every tick also keeps the rules of BlockedFallTests.Step.
+// Large pieces that fall. Every tick also keeps the rules of BlockedFallTests.Step.
 public class LargeFallTests
 {
     const float Dt = 0.01f;

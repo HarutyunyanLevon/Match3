@@ -3,7 +3,7 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Falling, sliding, growing in place and reshuffling around blockers (docs/plans/mechanics.md).
+// Falling, sliding, growing in place and reshuffling around blockers.
 public class BlockedFallTests
 {
     static readonly GameConfig Cfg = new();

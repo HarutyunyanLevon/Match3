@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Match3.Core;
 
-// One level file (format: docs/plans/mechanics.md). No goals = best score. Main cells the layout leaves free get random candies.
+// One level file (format: README, Tweaking). No goals = best score. Main cells the layout leaves free get random candies.
 public record Level(string Name, IReadOnlyList<(PieceType Type, int Weight)> Spawn)
 {
     public IReadOnlyList<PieceType> Shows { get; init; } = [];

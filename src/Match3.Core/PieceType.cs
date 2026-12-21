@@ -13,7 +13,7 @@ public enum Act { None, Spread, Recolor }
 // What hits a piece: a match on it, a match beside it, a bonus, the Main piece above it dying.
 public enum Cause { Match, Near, Bonus, Above }
 
-// What each column means: docs/plans/mechanics.md.
+// What each column means: README, Tweaking.
 public record PieceType(
     string Id, char Symbol, Layer Layer = Layer.Main, int Width = 1, int Height = 1, int Hp = 1,
     bool CanFall = false, bool CanSwap = false, bool CanMatch = false, bool HasColor = false, bool CanBlock = false,

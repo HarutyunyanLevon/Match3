@@ -2,7 +2,7 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Cherries that are collected, and slime and chameleons that act by themselves (docs/plans/mechanics.md).
+// Cherries that are collected, and slime and chameleons that act by themselves.
 public class ActorTests
 {
     static readonly GameConfig Cfg = new();

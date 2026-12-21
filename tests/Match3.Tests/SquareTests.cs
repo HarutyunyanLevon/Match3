@@ -2,7 +2,7 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// 2x2 squares and the Butterfly they make (docs/plans/mechanics.md).
+// 2x2 squares and the Butterfly they make.
 public class SquareTests
 {
     static readonly GameConfig Cfg = new();
