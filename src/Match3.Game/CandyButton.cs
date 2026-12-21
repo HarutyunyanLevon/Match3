@@ -12,7 +12,6 @@ public class CandyButton(Match3Game game, Rectangle r, string text)
     public Vector2 Scale => Squish.Stretched(Squish.Wobble(_pressAge, 1)) * (1 + Layout.ButtonHoverScale * _hover);
     private float _hover, _pressAge = Layout.WobbleTime; // 0..1, seconds
 
-    // True when it is clicked.
     public bool Update(float dt)
     {
         bool over = r.Contains(game.Mouse), clicked = over && game.Clicked;

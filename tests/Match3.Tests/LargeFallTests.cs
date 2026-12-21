@@ -3,16 +3,14 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Large pieces that fall (docs/plans/mechanics.md, step 11). Every tick also keeps the rules of BlockedFallTests.Step.
+// Large pieces that fall (docs/plans/mechanics.md). Every tick also keeps the rules of BlockedFallTests.Step.
 public class LargeFallTests
 {
-    static readonly GameConfig Cfg = new();
     const float Dt = 0.01f;
     const float Rest = 5; // seconds any of these boards may take to come to rest
     static readonly PieceType Wafer = TestBoards.Wafer;
 
     static PieceType Type(int width, int height) => Wafer with { Id = "big", Width = width, Height = height };
-    static Simulation Sim(Board b) => BlockedFallTests.Sim(b);
     static Board Stones(params string[] rows) => BlockedFallTests.Stones(rows);
     static Piece Put(Board b, PieceType type, int r, int c) => BlockedFallTests.Put(b, type, r, c);
     static Cell At(Board b, Piece p) => b.Pieces(p.Type.Layer).First(x => x.Piece == p).At;
@@ -46,7 +44,7 @@ public class LargeFallTests
         Piece[] above = [.. Enumerable.Range(3, width).Select(c => b[1, c]!)];
         foreach (int r in new[] { 5, 6, 7 })
             for (int c = 3; c < 3 + width; c++) b[r, c] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s);
         Assert.Equal(new(5, 3), At(b, big)); // the grid first
         Assert.InRange(big.Offset.Y, -3, -2.9f);
@@ -68,7 +66,7 @@ public class LargeFallTests
         for (int r = 1 + height; r < 8; r++)
             for (int c = 3; c < 3 + width; c++)
                 if (c != 3 + step || r < 6) b[r, c] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s);
         Assert.Equal(new(6 - height, 3), At(b, big));
         while (big.State == PieceState.Falling)
@@ -88,7 +86,7 @@ public class LargeFallTests
         var wafer = Put(b, Wafer, 6, 1);
         b[7, 2] = null;
         Piece slider = b[6, 3]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         b[6, 0] = new Piece(TestBoards.Stone);
         Step(s);
         Assert.Same(slider, b[7, 2]);
@@ -109,7 +107,7 @@ public class LargeFallTests
         var wafer = Put(b, Wafer, 5, 0);
         Put(b, TestBoards.Types[support], 6, 1);
         b[6, 0] = b[7, 0] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s);
         Assert.Equal(PieceState.Growing, b[6, 0]!.State);
         Settle(s);
@@ -132,7 +130,7 @@ public class LargeFallTests
             var wafer = Put(b, Wafer, 5, col);
             b[6, col] = b[7, col] = null;
             b[dying, col + 1]!.State = PieceState.Dying;
-            var s = Sim(b);
+            var s = TestBoards.Sim(b);
             while (b[dying, col + 1]?.State == PieceState.Dying)
             {
                 Assert.Equal((null, null), (b[6, col], b[7, col]));
@@ -151,7 +149,7 @@ public class LargeFallTests
         Piece low = Put(b, Wafer, 3, 2), left = Put(b, Wafer, 2, 1), right = Put(b, Wafer, 2, 3), top = Put(b, Wafer, 1, 2);
         for (int r = 4; r < 8; r++)
             for (int c = 1; c < 5; c++) b[r, c] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         var landed = Settle(s).OfType<Landed>().Select(e => e.Cell).Where(c => b[c]!.Type == Wafer).ToList();
         Assert.Equal([new(7, 2), new(6, 1), new(6, 3), new(5, 2)], landed);
         Assert.Equal<Piece?>([low, left, right, top], landed.Select(c => b[c]));
@@ -167,7 +165,7 @@ public class LargeFallTests
         for (int r = 2; r < 8; r++)
             foreach (int c in new[] { col, col + 1 })
                 if (b[r, c]!.Type != TestBoards.Cake) b[r, c] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         while (At(b, wafer).Row < 5 || wafer.State == PieceState.Falling) Step(s);
         for (int i = 0; i < Rest / Dt && !s.AllIdle(); i++)
         {
@@ -190,7 +188,7 @@ public class LargeFallTests
             for (int c = 4; c < 7; c++) b[5, c] = new Piece(c == 6 ? TestBoards.LineH : TestBoards.Gem, PieceColor.Red);
             var wafer = Put(b, Wafer with { HitByNear = false }, 3, 1);
             wafer.Hp = hp;
-            var s = Sim(b);
+            var s = TestBoards.Sim(b);
             for (int i = 0; i < 100 && wafer.Hp == hp; i++)
             {
                 if (i == delay)
@@ -220,7 +218,7 @@ public class LargeFallTests
         var wafer = Put(b, Wafer, 5, 3);
         var ice = Put(b, TestBoards.Ice, 5, 4);
         b[6, 3] = b[6, 4] = b[7, 3] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Settle(s);
         Assert.Equal(new(5, 3), At(b, wafer));
         ice.State = PieceState.Dying;
@@ -242,7 +240,7 @@ public class LargeFallTests
             var b = Stones();
             var wafer = Put(b, Wafer, 1, 0);
             for (int r = 2; r < 8; r++) b[r, 0] = b[r, 1] = null;
-            var s = Sim(b);
+            var s = TestBoards.Sim(b);
             for (int i = 0; i < delay; i++) Step(s);
             if (what == "fixed") s.Retype(new(TestBoards.Types) { ["wafer"] = Wafer with { CanFall = false } });
             else if (what == "iced") Assert.True(s.Place(At(b, wafer), TestBoards.Ice, null));
@@ -257,7 +255,7 @@ public class LargeFallTests
         var b = Stones();
         var cake = Put(b, TestBoards.Cake, 4, 3);
         b[6, 3] = b[6, 4] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Settle(s);
         Assert.Equal(new(4, 3), At(b, cake));
         s.Retype(new(TestBoards.Types) { ["cake"] = TestBoards.Cake with { CanFall = true } });
@@ -283,7 +281,7 @@ public class LargeFallTests
                 var (at, type) = (b.Cells[rng.Next(b.Cells.Count)], types[rng.Next(types.Length)]);
                 if (b.Fits(at, type)) Put(b, type, at.Row, at.Col);
             }
-            Settle(Sim(b));
+            Settle(TestBoards.Sim(b));
         }
     }
 }

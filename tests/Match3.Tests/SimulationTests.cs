@@ -6,7 +6,6 @@ namespace Match3.Tests;
 public class SimulationTests
 {
     static readonly GameConfig Cfg = new();
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
 
     static void Run(Simulation s, float seconds)
     {
@@ -37,7 +36,7 @@ public class SimulationTests
     {
         var b = TestBoards.Full("RRG", "BBR");
         Piece g = b[0, 2]!, r = b[1, 2]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Assert.True(s.TrySwap(new(0, 2), new(1, 2)));
         Run(s, Cfg.SwapTime + 0.01f);
         Assert.Same(r, b[0, 2]);
@@ -55,7 +54,7 @@ public class SimulationTests
     {
         var b = TestBoards.Parse("RGB");
         Piece r = b[0, 0]!, bl = b[0, 2]!;
-        Assert.False(Sim(b).TrySwap(new(0, 0), new(0, 2)));
+        Assert.False(TestBoards.Sim(b).TrySwap(new(0, 0), new(0, 2)));
         Assert.Same(r, b[0, 0]);
         Assert.Same(bl, b[0, 2]);
         Assert.Equal(PieceState.Idle, r.State);
@@ -66,7 +65,7 @@ public class SimulationTests
     {
         var b = TestBoards.Full("RGB");
         Piece r = b[0, 0]!, g = b[0, 1]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Assert.True(s.TrySwap(new(0, 0), new(0, 1)));
         Run(s, 0.2f);
         Assert.Same(r, b[0, 0]); // grid already swapped back, sliding home
@@ -85,7 +84,7 @@ public class SimulationTests
     {
         var b = TestBoards.Full("RRG", "BBR");
         Piece r = b[1, 2]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.TrySwap(new(0, 2), new(1, 2));
         Assert.Equal(new Vector2(0, 1), r.Offset); // starts drawn at its old cell (one row below)
         s.Tick(Cfg.SwapTime / 2);
@@ -100,7 +99,7 @@ public class SimulationTests
     public void CannotSwapPieceAlreadySwapping()
     {
         var b = TestBoards.Parse("RGB");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Assert.True(s.TrySwap(new(0, 0), new(0, 1)));
         Assert.False(s.TrySwap(new(0, 1), new(0, 2)));
     }
@@ -108,7 +107,7 @@ public class SimulationTests
     [Fact]
     public void RejectsOutOfBoundsAndEmpty()
     {
-        var s = Sim(TestBoards.Parse("R."));
+        var s = TestBoards.Sim(TestBoards.Parse("R."));
         Assert.False(s.TrySwap(new(0, 0), new(0, -1)));
         Assert.False(s.TrySwap(new(0, 0), new(0, 1)));
     }
@@ -118,7 +117,7 @@ public class SimulationTests
     {
         var b = TestBoards.Full(".......", ".......", ".......", ".......", ".......", ".......", "YYYBGBG", "RRRGBGB");
         Piece r = b[7, 0]!, above = b[6, 0]!, top = b[0, 0]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Assert.Equal(PieceState.Dying, r.State);
         Assert.Equal(PieceState.Dying, above.State); // Y row matches too
@@ -141,7 +140,7 @@ public class SimulationTests
         // column 0 rows 5-7 match; the G above drops into row 7 next to G G
         var b = TestBoards.Full("", "", "", "", "G", "R", "R", "RGG");
         Piece g = b[4, 0]!, g1 = b[7, 1]!, g2 = b[7, 2]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Settle(s);
         Assert.False(TestBoards.Contains(b, g));
         Assert.False(TestBoards.Contains(b, g1));
@@ -153,7 +152,7 @@ public class SimulationTests
     {
         var b = TestBoards.Full("", "", "", ".....GGB", ".......G", "", "", "RRR");
         Piece g1 = b[3, 5]!, g2 = b[3, 6]!, g3 = b[4, 7]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Assert.Equal(PieceState.Dying, b[7, 0]!.State);
         Assert.True(s.TrySwap(new(3, 7), new(4, 7)));
@@ -169,7 +168,7 @@ public class SimulationTests
         // column 2 rows 5-7 die; B<->G at row 4 makes GGG while the G's column below empties
         var b = TestBoards.Full("", "", "", "", "GGBG", "..R", "..R", "..R");
         Piece g1 = b[4, 0]!, g2 = b[4, 1]!, g3 = b[4, 3]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Run(s, 0.1f);
         Assert.True(s.TrySwap(new(4, 2), new(4, 3)));
         Settle(s);
@@ -180,14 +179,14 @@ public class SimulationTests
     [Fact]
     public void CannotSwapFallingOrDyingPiece()
     {
-        Assert.False(Sim(TestBoards.Parse("rG")).TrySwap(new(0, 0), new(0, 1)));
+        Assert.False(TestBoards.Sim(TestBoards.Parse("rG")).TrySwap(new(0, 0), new(0, 1)));
         var b = TestBoards.Full("RRR");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Assert.False(s.TrySwap(new(0, 0), new(1, 0)));
     }
 
-    static GameSession Session(Board b) => new(Cfg, Sim(b), TestBoards.Plain);
+    static GameSession Session(Board b) => new(Cfg, TestBoards.Sim(b), TestBoards.Plain);
 
     [Fact]
     public void MatchOfThreeScores30()
@@ -244,7 +243,7 @@ public class SimulationTests
     {
         var b = TestBoards.Full("RRG", "BBR");
         Piece r = b[1, 2]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.TrySwap(new(0, 2), new(1, 2));
         s.Tick(Cfg.SwapTime / 2);
         Assert.Equal(0.5f, r.Progress, 0.01f);
@@ -259,7 +258,7 @@ public class SimulationTests
     public void FallAcceleratesAndLandedFires()
     {
         var b = TestBoards.Full("", "", "", "", "", "", "", "RRR");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Run(s, Cfg.DeathTime + 0.01f);
         Piece p = b[7, 0]!;
         Assert.Equal(PieceState.Falling, p.State);
@@ -338,7 +337,7 @@ public class SimulationTests
         var b = TestBoards.Full();
         b[0, 0] = b[1, 0] = null;
         b[2, 0] = new Piece(TestBoards.Gem, PieceColor.Red) { State = PieceState.Falling, Offset = new(0, -5) }; // drawn at row -3
-        Sim(b).Tick(0);
+        TestBoards.Sim(b).Tick(0);
         Assert.Equal(-4, 1 + b[1, 0]!.Offset.Y);
         Assert.Equal(-5, b[0, 0]!.Offset.Y);
     }
@@ -351,10 +350,10 @@ public class SimulationTests
         return true;
     }
 
-    // B2: bonus creation (spec 15-18, 23-26).
+    // Bonus creation (spec 15-18, 23-26).
     static Piece SwapAndResolve(Board b, Cell a, Cell c)
     {
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Assert.True(s.TrySwap(a, c));
         Run(s, Cfg.SwapTime + 0.01f);
         return b[a]!;
@@ -378,7 +377,7 @@ public class SimulationTests
     public void CascadeCreatesBonus(string[] rows, int r, int c, string type)
     {
         var b = TestBoards.Full(rows);
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Assert.Equal(type, b[r, c]!.Type.Id);
         Assert.Equal(PieceState.Idle, b[r, c]!.State);
@@ -389,13 +388,13 @@ public class SimulationTests
     public void PlainThreeCreatesNoBonus()
     {
         var b = TestBoards.Full("RRR");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Assert.DoesNotContain(s.Events, e => e is Created);
         Assert.All(new[] { 0, 1, 2 }, c => Assert.Equal(PieceState.Dying, b[0, c]!.State));
     }
 
-    // B3: bonus firing (spec 19-22, 27-28).
+    // Bonus firing (spec 19-22, 27-28).
     static Board WithBonus(Board b, PieceType t, int r, int c)
     {
         b[r, c] = new Piece(t, b[r, c]!.Color);
@@ -409,7 +408,7 @@ public class SimulationTests
     {
         var b = vertical ? WithBonus(TestBoards.Full("R", "R", "R"), TestBoards.LineV, 0, 0) : WithBonus(TestBoards.Full("RRR"), TestBoards.LineH, 0, 0);
         var line = Enumerable.Range(0, TestBoards.Size).Select(i => vertical ? b[i, 0]! : b[0, i]!).ToList();
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Assert.Contains(s.Events, e => e is Fired(var at, _, _) && at == new Cell(0, 0));
         Assert.Equal(PieceState.Idle, line[^1].State); // destroyers have not reached the edge yet
@@ -424,7 +423,7 @@ public class SimulationTests
     {
         var b = WithBonus(WithBonus(TestBoards.Full("RRR"), TestBoards.LineH, 0, 0), TestBoards.Bomb, 0, 5);
         Piece below = b[1, 5]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         bool fired = false;
         for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(var at, Effect.Bomb, _) && at == new Cell(0, 5)); }
         Assert.True(fired);
@@ -436,7 +435,7 @@ public class SimulationTests
     {
         var b = WithBonus(TestBoards.Full("", "", "", "RRR"), TestBoards.Bomb, 3, 1);
         Piece near = b[4, 2]!, far = b[5, 1]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Run(s, 0.19f);
         Assert.Equal(PieceState.Idle, near.State);
@@ -450,7 +449,7 @@ public class SimulationTests
     {
         var b = WithBonus(TestBoards.Full("", "", "", "RRR"), TestBoards.Bomb, 3, 1);
         Piece near = b[4, 2]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         float now = 0, fired = -1;
         var exploded = new List<(Cell At, float Time)>();
         for (int i = 0; i < 100; i++)
@@ -471,7 +470,7 @@ public class SimulationTests
     {
         var b = WithBonus(WithBonus(TestBoards.Full("", "", "", "RRR"), TestBoards.Bomb, 3, 1), TestBoards.LineV, 4, 1);
         Piece bottom = b[7, 1]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         bool fired = false;
         for (int i = 0; i < 100; i++) { s.Tick(0.01f); fired |= s.Events.Any(e => e is Fired(_, Effect.LineV, _)); }
         Assert.True(fired);
@@ -490,7 +489,7 @@ public class SimulationTests
     // The second tick is long enough for the bonus to hit column 3, and hits come before falls.
     static Simulation FireAtColumn3(Board b)
     {
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.001f);
         s.Tick(Cfg.BombDelay);
         return s;
@@ -518,7 +517,7 @@ public class SimulationTests
                 (p.State, p.Offset, p.Velocity) = (PieceState.Falling, new(0, -up), Cfg.FallMaxSpeed);
                 if (r - up >= 0) visible.Add(p);
             }
-            var s = Sim(b);
+            var s = TestBoards.Sim(b);
             for (int i = 0; i < 60; i++) s.Tick(1 / 60f);
             Assert.DoesNotContain(visible, p => TestBoards.Contains(b, p));
         }
@@ -576,7 +575,6 @@ public class SimulationTests
         Assert.True(s.Score >= TestBoards.Size * 10, $"score {s.Score}");
     }
 
-    // D1: swap/reshuffle events, Place.
     static List<SimEvent> Collect(Simulation s, float seconds)
     {
         var events = new List<SimEvent>();
@@ -587,7 +585,7 @@ public class SimulationTests
     [Fact]
     public void MatchingSwapEmitsSwappedOnce()
     {
-        var s = Sim(TestBoards.Full("RRG", "BBR"));
+        var s = TestBoards.Sim(TestBoards.Full("RRG", "BBR"));
         s.TrySwap(new(0, 2), new(1, 2));
         var events = Collect(s, Cfg.SwapTime + 0.01f);
         Assert.Equal(new Swapped(new(0, 2), new(1, 2)), Assert.Single(events.OfType<Swapped>()));
@@ -597,7 +595,7 @@ public class SimulationTests
     [Fact]
     public void FailedSwapEmitsOnlySwappedBackAfterTheReturn()
     {
-        var s = Sim(TestBoards.Full("RGB"));
+        var s = TestBoards.Sim(TestBoards.Full("RGB"));
         s.TrySwap(new(0, 0), new(0, 1));
         Assert.Empty(Collect(s, 0.2f)); // still sliding home
         Assert.Equal([new SwappedBack(new(0, 0), new(0, 1))], Collect(s, 0.3f));
@@ -623,7 +621,7 @@ public class SimulationTests
         var b = TestBoards.Dead();
         b[3, 3] = new Piece(TestBoards.Bomb, b[3, 3]!.Color);
         var before = TestBoards.Pieces(b).ToDictionary(p => p!, p => p!.Color);
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         if (requested) s.Reshuffle();
         s.Tick(0.01f);
         Assert.Equal([new ReshuffleStarted(false)], s.Events);
@@ -636,7 +634,7 @@ public class SimulationTests
     [Fact]
     public void RequestedReshuffleStartsOnAPlayableBoardAtRest()
     {
-        var s = Sim(TestBoards.Full("RRG", "BBR"));
+        var s = TestBoards.Sim(TestBoards.Full("RRG", "BBR"));
         s.Tick(0.01f); // already at rest
         Assert.Empty(s.Events);
         s.Reshuffle();
@@ -649,7 +647,7 @@ public class SimulationTests
     [Fact]
     public void ReshuffleRequestedMidCascadeWaitsForRest()
     {
-        var s = Sim(TestBoards.Full("RRR"));
+        var s = TestBoards.Sim(TestBoards.Full("RRR"));
         s.Tick(0.01f);
         s.Reshuffle();
         s.Tick(0.01f);
@@ -662,7 +660,7 @@ public class SimulationTests
     [Fact]
     public void ReshuffleRequestedDuringAReshuffleIsIgnored()
     {
-        var s = Sim(TestBoards.Dead());
+        var s = TestBoards.Sim(TestBoards.Dead());
         s.Tick(0.01f);
         s.Reshuffle();
         FinishReshuffle(s);
@@ -673,7 +671,7 @@ public class SimulationTests
     public void ReshuffleSlidesPiecesFromWhereTheyWere()
     {
         var b = TestBoards.Dead();
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Dictionary<Piece, Vector2> Drawn() => (from r in Enumerable.Range(0, TestBoards.Size) from c in Enumerable.Range(0, TestBoards.Size)
             select (P: b[r, c]!, At: new Vector2(c, r))).ToDictionary(x => x.P, x => x.At + x.P.Offset);
         var start = Drawn();
@@ -707,7 +705,7 @@ public class SimulationTests
     public void ReshuffleBlocksInputAndDestroyAllWaits()
     {
         var b = TestBoards.Dead();
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         s.DestroyAll();
         while (s.Reshuffling)
@@ -736,7 +734,7 @@ public class SimulationTests
     {
         var row1 = "RGBYRGBY"; var row2 = "BYRGBYRG";
         var b = TestBoards.Parse(row1, row1, "BRRGBYRG", row2, row1, row1, row2, row2); // dead but for the red at (2, 1)
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         Assert.Empty(s.Events);
         b[2, 1]!.Color = PieceColor.Yellow; // behind the simulation's back: not noticed
@@ -747,7 +745,6 @@ public class SimulationTests
         Assert.Equal([new ReshuffleStarted(false)], s.Events);
     }
 
-    // D7: DestroyAll.
     static int CountKilled(Simulation s) => s.Events.OfType<Killed>().Count();
 
     // Every piece is dying now, and the board refills and comes to rest with nothing left in flight.
@@ -769,7 +766,7 @@ public class SimulationTests
         var b = TestBoards.Full();
         b[3, 3] = new Piece(TestBoards.Bomb, PieceColor.Red);
         b[6, 6] = new Piece(TestBoards.LineH, PieceColor.Blue);
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.DestroyAll();
         Assert.True(AllIdle(b));
         s.Tick(0.01f);
@@ -784,7 +781,7 @@ public class SimulationTests
     [Fact]
     public void DestroyAllMidSwap()
     {
-        var s = Sim(TestBoards.Full("RRG", "BBR"));
+        var s = TestBoards.Sim(TestBoards.Full("RRG", "BBR"));
         s.TrySwap(new(0, 2), new(1, 2));
         Run(s, Cfg.SwapTime / 2);
         s.DestroyAll();
@@ -797,7 +794,7 @@ public class SimulationTests
     public void DestroyAllMidFall()
     {
         var b = TestBoards.Full("", "", "", "", "", "", "", "RRR");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Run(s, Cfg.DeathTime + 0.05f);
         Assert.Equal(PieceState.Falling, b[7, 0]!.State);
         s.DestroyAll();
@@ -812,7 +809,7 @@ public class SimulationTests
         var b = TestBoards.Full("RRR");
         b[0, 0] = new Piece(TestBoards.Bomb, PieceColor.Red);
         b[0, 1] = new Piece(TestBoards.LineV, PieceColor.Red);
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(0.01f);
         s.DestroyAll();
         s.Tick(0.01f);
@@ -824,7 +821,7 @@ public class SimulationTests
     [Fact]
     public void DestroyAllUsesTheCurrentChainAndTheCascadeContinuesIt()
     {
-        var s = Sim(TestBoards.Full("RRR"));
+        var s = TestBoards.Sim(TestBoards.Full("RRR"));
         s.Tick(0.01f); // x1
         for (int c = 0; c < 3; c++) s.Place(new(7, c), TestBoards.Gem, PieceColor.Blue);
         s.Tick(0.01f); // x2
@@ -838,7 +835,7 @@ public class SimulationTests
     public void PlaceReplacesIdlePieceAndFillsEmptyCell()
     {
         var b = TestBoards.Parse("R.");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Assert.True(s.Place(new(0, 0), TestBoards.Bomb, PieceColor.Blue));
         Assert.True(s.Place(new(0, 1), TestBoards.Gem, PieceColor.Green));
         Assert.Equal(("bomb", PieceColor.Blue), (b[0, 0]!.Type.Id, b[0, 0]!.Color));
@@ -851,7 +848,7 @@ public class SimulationTests
         var b = TestBoards.Parse("r"); // a falling Main piece does not block the Cover layer
         Piece main = b[0, 0]!;
         var cover = TestBoards.Gem with { Id = "cover", Layer = Layer.Cover };
-        Assert.True(Sim(b).Place(new(0, 0), cover, null));
+        Assert.True(TestBoards.Sim(b).Place(new(0, 0), cover, null));
         Assert.Same(main, b[0, 0]);
         Assert.Same(cover, b[new Cell(0, 0), Layer.Cover]!.Type);
     }
@@ -866,11 +863,11 @@ public class SimulationTests
             Assert.False(s.Place(new(0, 0), TestBoards.Gem, PieceColor.Blue));
             Assert.Same(p, s.Board[0, 0]);
         }
-        Refused(Sim(TestBoards.Parse("r")), PieceState.Falling);
-        var swapping = Sim(TestBoards.Full("RGB"));
+        Refused(TestBoards.Sim(TestBoards.Parse("r")), PieceState.Falling);
+        var swapping = TestBoards.Sim(TestBoards.Full("RGB"));
         swapping.TrySwap(new(0, 0), new(0, 1));
         Refused(swapping, PieceState.Swapping);
-        var dying = Sim(TestBoards.Full("RRR"));
+        var dying = TestBoards.Sim(TestBoards.Full("RRR"));
         dying.Tick(0.01f);
         Refused(dying, PieceState.Dying);
         Assert.False(dying.Place(new(-1, 0), TestBoards.Gem, PieceColor.Blue));
@@ -881,7 +878,7 @@ public class SimulationTests
     public void PlacedPieceCompletingARunMatches()
     {
         var b = TestBoards.Full("RRG");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Assert.True(s.Place(new(0, 2), TestBoards.Gem, PieceColor.Red));
         Assert.Equal(PieceState.Idle, b[0, 2]!.State); // Place itself only writes the board
         s.Tick(0.01f);
@@ -894,7 +891,7 @@ public class SimulationTests
     {
         var b = TestBoards.Full("RRG");
         Piece near = b[1, 3]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Assert.True(s.Place(new(0, 2), TestBoards.Bomb, PieceColor.Red));
         s.Tick(0.01f);
         Assert.Contains(new Fired(new(0, 2), Effect.Bomb, PieceColor.Red), s.Events);

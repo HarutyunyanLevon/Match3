@@ -2,13 +2,12 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// 2x2 squares and the Butterfly they make (docs/plans/mechanics.md, step 9).
+// 2x2 squares and the Butterfly they make (docs/plans/mechanics.md).
 public class SquareTests
 {
     static readonly GameConfig Cfg = new();
     const float Dt = 0.01f;
 
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
     static Board Full(params string[] rows) => TestBoards.WithSquares(TestBoards.Full(rows));
 
     static List<SimEvent> Run(Simulation s, float seconds)
@@ -59,7 +58,7 @@ public class SquareTests
 
         static List<SimEvent> Swap(Board b)
         {
-            var s = Sim(b);
+            var s = TestBoards.Sim(b);
             Assert.True(s.TrySwap(new(1, 1), new(1, 2)));
             return Run(s, 2 * Cfg.SwapTime + 2 * Dt);
         }
@@ -86,7 +85,7 @@ public class SquareTests
     [InlineData(new[] { "RRR", "RRG", "RGG" }, 0, 0, "bomb")]       // a crossing
     public void TheStrongestBonusWins(string[] rows, int r, int c, string type)
     {
-        var s = Sim(Full(rows));
+        var s = TestBoards.Sim(Full(rows));
         s.Tick(Dt);
         var m = Assert.Single(s.Events.OfType<Matched>());
         int cells = rows.Sum(row => row.Count(x => x == 'R'));
@@ -100,7 +99,7 @@ public class SquareTests
     {
         var b = Full("RR", "RR");
         b[new Cell(1, 0), Layer.Cover] = new Piece(TestBoards.Ice);
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(Dt);
         Assert.Equal([new Created(new(1, 1), TestBoards.Butterfly)], s.Events.OfType<Created>());
         Assert.Equal(3, s.Events.Count(e => e is Killed));
@@ -112,7 +111,7 @@ public class SquareTests
         var b = Full("RR", "RR");
         b[0, 2] = new Piece(TestBoards.Box);
         b[2, 0] = new Piece(TestBoards.Box);
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(Dt);
         Assert.Equal([new(0, 2), new(2, 0)], s.Events.OfType<Damaged>().Select(d => d.Cell));
     }

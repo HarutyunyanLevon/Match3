@@ -6,7 +6,7 @@ namespace Match3.Tests;
 public class GameLogTests
 {
     static readonly GameConfig Cfg = new();
-    static GameSession Session(Board b, Level? level = null) => new(Cfg, new Simulation(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn), level ?? TestBoards.Plain);
+    static GameSession Session(Board b, Level? level = null) => new(Cfg, TestBoards.Sim(b), level ?? TestBoards.Plain);
 
     static GameLog Play(GameSession s, float seconds)
     {

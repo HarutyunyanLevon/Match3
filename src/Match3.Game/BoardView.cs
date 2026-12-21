@@ -9,8 +9,7 @@ namespace Match3.Game;
 public class BoardView(Match3Game game, Simulation sim)
 {
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
-    private const int CellSize = Layout.CellSize;
-    private const float PieceSize = CellSize - 2 * Layout.PiecePadding;
+    private const float PieceSize = Layout.CellSize - 2 * Layout.PiecePadding;
 
     // A light that fades out, growing from the first to the second size.
     private record struct Flash(Texture2D Texture, Vector2 At, Color Color, float From, float To, float Life, float Age = 0);
@@ -20,7 +19,7 @@ public class BoardView(Match3Game game, Simulation sim)
     private record struct Ooze(Vector2 From, Piece Eaten, float Age = 0); // From = cells to where a new slime comes from
     private record struct Swell(Cell At, Vector2 Shift, PieceColor? Color, float Age = 0); // a fired bomb; Shift = cells from At to where it was hit
 
-    private readonly List<Flash> _under = [], _over = []; // the pieces
+    private readonly List<Flash> _under = [], _over = []; // drawn under and over the pieces
     private readonly List<Beam> _beams = [];
     private readonly List<Bolt> _bolts = [];
     private readonly List<Swell> _swells = [];
@@ -36,9 +35,8 @@ public class BoardView(Match3Game game, Simulation sim)
     private int Left => BoardRect.X;
     private int Top => BoardRect.Y;
 
-    public Cell? CellAt(Point p) => BoardRect.Contains(p) ? new Cell((p.Y - Top) / CellSize, (p.X - Left) / CellSize) : null;
-    private Vector2 Center(float row, float col) => new(Left + (col + 0.5f) * CellSize, Top + (row + 0.5f) * CellSize);
-
+    public Cell? CellAt(Point p) => BoardRect.Contains(p) ? new Cell((p.Y - Top) / Layout.CellSize, (p.X - Left) / Layout.CellSize) : null;
+    private Vector2 Center(float row, float col) => new(Left + (col + 0.5f) * Layout.CellSize, Top + (row + 0.5f) * Layout.CellSize);
     private Vector2 Center(Cell at, PieceType type) => Center(type.Middle(at).Y, type.Middle(at).X);
 
     // Call after each simulation step: everything runs in game time, effects start from that step's events.
@@ -64,7 +62,7 @@ public class BoardView(Match3Game game, Simulation sim)
                 case Recolored r: Pop(Center(r.Cell.Row, r.Cell.Col), Layout.ChipCount, [Layout.ColorOf(r.Color), .. Layout.Rainbow]); break;
                 case Killed { Cell.Row: >= 0 } k: // not above the board
                     foreach (var c in k.Type.CellsFrom(k.Cell)) Pop(Center(c.Row, c.Col), Layout.BurstCount, ShardsOf(k.Type, k.Color));
-                    if (k.Type.IsLarge) Burst(Center(k.Cell, k.Type), CellSize * Math.Max(k.Type.Width, k.Type.Height));
+                    if (k.Type.IsLarge) Burst(Center(k.Cell, k.Type), Layout.CellSize * Math.Max(k.Type.Width, k.Type.Height));
                     break;
                 case Damaged d:
                     Pop(Center(d.Cell, d.Type), Layout.ChipCount, ShardsOf(d.Type, null));
@@ -79,7 +77,7 @@ public class BoardView(Match3Game game, Simulation sim)
                 case Zapped z:
                     _bolts.Add(new(Center(z.From.Row, z.From.Col), Center(z.At.Y, z.At.X), Layout.ColorOf(z.Color)));
                     break;
-                case Dropped d: Reveal(Center(d.Cell.Row, d.Cell.Col)); break;
+                case Dropped d: Burst(Center(d.Cell.Row, d.Cell.Col), Layout.CellSize); break; // a new bonus appears
             }
         foreach (var f in sim.Flyers)
             if (_rng.NextSingle() < Layout.FlyDustRate * dt)
@@ -95,7 +93,7 @@ public class BoardView(Match3Game game, Simulation sim)
         Fade(_under, dt);
         Fade(_over, dt);
         for (int i = _drops.Count - 1; i >= 0; i--)
-            if (DropAt(_drops[i] = _drops[i] with { Age = _drops[i].Age + dt }).Y > Layout.WindowHeight + CellSize) _drops.RemoveAt(i);
+            if (DropAt(_drops[i] = _drops[i] with { Age = _drops[i].Age + dt }).Y > Layout.WindowHeight + Layout.CellSize) _drops.RemoveAt(i);
         for (int i = _bolts.Count - 1; i >= 0; i--)
             if ((_bolts[i] = _bolts[i] with { Age = _bolts[i].Age + dt }).Age >= Layout.ZapTime) _bolts.RemoveAt(i);
         // Spec 19-21: beams fly at the destroyers' speed, and on past the edge until their trail has left the board too.
@@ -103,7 +101,7 @@ public class BoardView(Match3Game game, Simulation sim)
         {
             var b = _beams[i];
             bool inside = BoardRect.Contains(b.From + b.Dir * b.Length);
-            b.Length += GameScreen.Cfg.DestroyerSpeed * CellSize * dt;
+            b.Length += GameScreen.Cfg.DestroyerSpeed * Layout.CellSize * dt;
             var head = b.From + b.Dir * b.Length;
             if (BoardRect.Contains(head))
             {
@@ -112,7 +110,7 @@ public class BoardView(Match3Game game, Simulation sim)
             }
             else if (inside) Flare(head, b.Color);
             _beams[i] = b;
-            if (b.Length > N * CellSize + Layout.TrailLength) _beams.RemoveAt(i);
+            if (b.Length > N * Layout.CellSize + Layout.TrailLength) _beams.RemoveAt(i);
         }
     }
 
@@ -160,7 +158,7 @@ public class BoardView(Match3Game game, Simulation sim)
         const float ring = 1 / Layout.RingRadius;
         _over.Add(new(game.Sprites.Glow, at, Sprites.Additive(Layout.BlastGlow, 1), Layout.BlastFlashSize / 2, Layout.BlastFlashSize, Layout.BlastFlashTime));
         _over.Add(new(game.Sprites.Glow, at, Sprites.Additive(Layout.Core, 1), Layout.BlastCoreSize, Layout.BlastCoreSize / 2, Layout.BlastCoreTime));
-        _over.Add(new(game.Sprites.Ring, at, Color.White, CellSize * ring, CellSize * (2 * GameScreen.Cfg.BombRadius + 1) * ring, Layout.BlastTime));
+        _over.Add(new(game.Sprites.Ring, at, Color.White, Layout.CellSize * ring, Layout.CellSize * (2 * GameScreen.Cfg.BombRadius + 1) * ring, Layout.BlastTime));
         _particles.Burst(at, Layout.BlastCount, Layout.BlastSpeed, Layout.BlastColors);
     }
 
@@ -172,9 +170,6 @@ public class BoardView(Match3Game game, Simulation sim)
         _particles.Burst(at, Layout.BlastCount, Layout.BlastSpeed, color, color, Color.Lerp(color, Color.White, 0.4f));
         foreach (var cell in p.Cells) _particles.Burst(Center(cell.Row, cell.Col), Layout.ChipCount, Layout.BurstSpeed / 2, color);
     }
-
-    // A new bonus appears.
-    private void Reveal(Vector2 at) => Burst(at, CellSize);
 
     // A golden flash, a ring that grows to twice the size, and sugar of all colours.
     private void Burst(Vector2 at, float size)
@@ -209,7 +204,7 @@ public class BoardView(Match3Game game, Simulation sim)
         sb.Begin(transformMatrix: shaken);
         game.Backdrop.DrawBoard(sb);
         if (selected is { } s)
-            game.Sprites.DrawSelection(sb, new Rectangle(Left + s.Col * CellSize, Top + s.Row * CellSize, CellSize, CellSize));
+            game.Sprites.DrawSelection(sb, new Rectangle(Left + s.Col * Layout.CellSize, Top + s.Row * Layout.CellSize, Layout.CellSize, Layout.CellSize));
         sb.End();
 
         // Clip to the inside of the panel: pieces spawning above the board stay off the HUD, halos at its edge stay whole.
@@ -239,7 +234,6 @@ public class BoardView(Match3Game game, Simulation sim)
         sb.Begin();
     }
 
-    // pulse = time for the pulse of the selected piece.
     private void DrawPiece(SpriteBatch sb, Piece p, Cell at, float? pulse)
     {
         var (r, c) = (at.Row, at.Col);
@@ -257,16 +251,16 @@ public class BoardView(Match3Game game, Simulation sim)
             else (size, alpha) = (size * Layout.DeathPopScale * (1 - (t - pop) / (1 - pop)), 1 - (t - pop) / (1 - pop));
         }
         if (pulse is { } time) size *= 1 + Layout.PulseAmount * MathF.Sin(time * Layout.PulseSpeed);
-        var center = Center(at, p.Type) + offset * CellSize;
+        var center = Center(at, p.Type) + offset * Layout.CellSize;
         var (scale, drop) = _squish.Of(p);
-        var span = (new Vector2(p.Type.Width, p.Type.Height) * CellSize - new Vector2(2 * Layout.PiecePadding)) / PieceSize; // 1 for a single cell
+        var span = (new Vector2(p.Type.Width, p.Type.Height) * Layout.CellSize - new Vector2(2 * Layout.PiecePadding)) / PieceSize; // 1 for a single cell
         scale *= span;
         center.Y += drop * size * span.Y;
         if (oozes)
         {
             float k = ooze.Age / Layout.OozeTime, rest = (1 - k) * (1 - k);
             game.Shapes.DrawPiece(sb, ooze.Eaten.Type, ooze.Eaten.Color, center, PieceSize * (1 - k), 1 - k);
-            center += ooze.From * CellSize * rest;
+            center += ooze.From * Layout.CellSize * rest;
             var (across, along) = Squish.Stretched(Layout.OozeStretch * MathF.Sin(MathF.PI * k));
             scale *= ooze.From.X != 0 ? new Vector2(along, across) : new Vector2(across, along);
         }

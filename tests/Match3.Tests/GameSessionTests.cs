@@ -132,7 +132,6 @@ public class GameSessionTests
         Assert.Equal(normal, Play(8 / 4f));
     }
 
-    // Recorded before there were levels.
     [Fact]
     public void ClassicPlaysAsBeforeLevels()
     {

@@ -4,7 +4,7 @@ using Match3.Game;
 
 namespace Match3.Tests;
 
-// Pieces larger than one cell (docs/plans/mechanics.md, step 10). Falling ones: LargeFallTests.
+// Pieces larger than one cell (docs/plans/mechanics.md). Falling ones: LargeFallTests.
 public class LargePieceTests
 {
     static readonly GameConfig Cfg = new();

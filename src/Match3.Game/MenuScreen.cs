@@ -6,8 +6,7 @@ using static System.MathF;
 
 namespace Match3.Game;
 
-// Spec 1: the Play button, with the title and drifting candies around it. The level tiles show what is new in each level.
-// The slider sets the time or the moves, whichever the switch is on.
+// Spec 1: the Play button, with the title, drifting candies, level tiles that show what is new, and a slider for the time or the moves.
 public class MenuScreen : IScreen
 {
     private const string Title = "Match3";
@@ -131,8 +130,7 @@ public class MenuScreen : IScreen
             MathHelper.Lerp(Layout.MenuFarAlpha, Layout.MenuNearAlpha, near), angle: swing * Layout.MenuTurn);
     }
 
-    // All outlines first, so that none covers the next letter. The font's own outline has notched corners,
-    // so here it is copies of the letter in a circle, and lower ones for depth.
+    // Outlines first, so none covers the next letter: copies of each letter in a circle (the font's own outline has notched corners), lower ones for depth.
     private void DrawTitle(SpriteBatch sb)
     {
         var font = _game.Fonts.GetFont(Layout.TitleFont);

@@ -3,13 +3,12 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Falling, sliding, growing in place and reshuffling around blockers (docs/plans/mechanics.md, steps 3 and 4).
+// Falling, sliding, growing in place and reshuffling around blockers (docs/plans/mechanics.md).
 public class BlockedFallTests
 {
     static readonly GameConfig Cfg = new();
     const float Dt = 0.01f;
 
-    internal static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
 
     internal static Piece Put(Board b, PieceType type, int r, int c) => b[new Cell(r, c), type.Layer] = new Piece(type);
 
@@ -131,7 +130,7 @@ public class BlockedFallTests
         var b = Stones("BSSSSSSS",
                        ".SSSSSSS");
         Piece slider = Put(b, TestBoards.Types[type], 6, 1), above = b[5, 1]!, top = b[0, 1]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s, Dt);
         Assert.Same(slider, b[7, 0]);
         Assert.Equal(PieceState.Falling, slider.State);
@@ -149,7 +148,7 @@ public class BlockedFallTests
     {
         var b = Stones("SSSBSSSS",
                        "SSS.SSSS");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         foreach (int from in new[] { 2, 4, 2, 4 })
         {
             b[7, 3] = null;
@@ -167,7 +166,7 @@ public class BlockedFallTests
                        ".SSSSSSS",
                        ".SSSSSSS");
         Piece first = b[4, 1]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         var landed = new List<Cell>();
         for (int i = 0; i < 300; i++)
         {
@@ -187,7 +186,7 @@ public class BlockedFallTests
                        "SSSBBBBB",
                        "SSS.BBBB"); // only slides get there
         Piece[] steps = [b[6, 2]!, b[5, 1]!, b[4, 0]!];
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s, Dt);
         Assert.Equal<Piece?>(steps, [b[7, 3], b[6, 2], b[5, 1]]);
         Assert.All(steps, p => Assert.True(p.Offset.X < 0));
@@ -208,7 +207,7 @@ public class BlockedFallTests
     {
         var b = Stones(rows);
         Piece left = b[6, 0]!, right = b[6, 2]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s, Dt);
         Assert.Equal(PieceState.Growing, b[7, 1]!.State);
         Settle(s);
@@ -223,7 +222,7 @@ public class BlockedFallTests
         var b = Stones("BBISSSSS",
                        "SS.SSSSS");
         Piece freed = b[6, 2]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s, Dt);
         Assert.NotEqual(0, b[7, 2]!.Offset.X);
         b[new Cell(6, 2), Layer.Cover] = null;
@@ -237,7 +236,7 @@ public class BlockedFallTests
     {
         var b = Stones("SBSSSSSS",
                        "B.SSSSSS");
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         for (int i = 0; i < 2; i++)
         {
             b[7, 1] = null;
@@ -260,7 +259,7 @@ public class BlockedFallTests
                            "SSSSSSSS");
             for (int c = 3; c < 6; c++) b[row, c] = new Piece(c == 5 ? TestBoards.LineH : TestBoards.Gem, PieceColor.Red);
             Piece slider = b[6, 1]!;
-            var s = Sim(b);
+            var s = TestBoards.Sim(b);
             for (int i = 0; i < 100 && slider.State != PieceState.Dying; i++)
             {
                 if (i == delay) b[7, 0] = null;
@@ -433,7 +432,7 @@ public class BlockedFallTests
         var blocker = Put(b, TestBoards.Types[type], 3, 0);
         Piece held = b[3, 0]!, above = b[2, 0]!, low = b[4, 0]!;
         b[6, 0] = b[7, 0] = null;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         s.Tick(Dt);
         Assert.Same(low, b[6, 0]); // it and the one below fall first
         Assert.Null(b[4, 0]);      // the gap waits until they are out of it
@@ -459,7 +458,7 @@ public class BlockedFallTests
     {
         var b = TestBoards.Full();
         for (int c = 0; c < 3; c++) b[7, c] = new Piece(TestBoards.Gem, PieceColor.Red) { State = PieceState.Growing };
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Run(s, Cfg.GrowTime - 2 * Dt);
         Assert.Equal(PieceState.Growing, b[7, 0]!.State);
         Run(s, 3 * Dt);
@@ -476,7 +475,7 @@ public class BlockedFallTests
         b[7, 0] = null;
         Piece top = b[0, 0]!;
         (iced ? Put(b, TestBoards.Ice, 6, 0) : b[6, 0]!).State = state;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         for (int i = 0; i < 1000 && b[7, 0] == null; i++) Step(s, Dt);
         Assert.Equal(PieceState.Falling, b[7, 0]!.State);
         Settle(s);
@@ -492,7 +491,7 @@ public class BlockedFallTests
         Put(b, TestBoards.Ice, 3, 0).State = cover;
         b[3, 0] = b[4, 0] = null; // as when a box under ice is broken
         Piece above = b[2, 0]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s, Dt);
         Assert.Equal(cover == PieceState.Idle ? PieceState.Growing : null, b[3, 0]?.State);
         Assert.Same(above, b[2, 0]); // nothing falls in while the cover is there
@@ -505,7 +504,7 @@ public class BlockedFallTests
         var b = TestBoards.Full();
         Put(b, TestBoards.Box, 7, 0).State = PieceState.Dying;
         Piece above = b[6, 0]!;
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Run(s, Cfg.DeathTime / 2);
         Assert.Same(above, b[6, 0]);
         Settle(s);
@@ -544,7 +543,7 @@ public class BlockedFallTests
         Piece ice = b[new Cell(4, 4), Layer.Cover]!, jelly = b[new Cell(5, 1), Layer.Bottom]!;
         var all = TestBoards.Pieces(b).ToHashSet();
         Assert.Null(Matcher.FindMove(b));
-        var s = Sim(b);
+        var s = TestBoards.Sim(b);
         Step(s, Dt);
         Assert.Equal([new ReshuffleStarted(false)], s.Events);
         while (s.Reshuffling)
@@ -568,7 +567,7 @@ public class BlockedFallTests
         var b = TestBoards.Dead();
         foreach (var c in b.Cells.Where(c => c.Row > 1 || c.Col > 1)) Put(b, TestBoards.Box, c.Row, c.Col);
         var before = TestBoards.Pieces(b).ToList();
-        var g = new GameSession(Cfg, Sim(b), TestBoards.Plain);
+        var g = new GameSession(Cfg, TestBoards.Sim(b), TestBoards.Plain);
         var log = new GameLog();
         var events = new List<SimEvent>();
         for (float t = 0; t < 3; t += Dt)

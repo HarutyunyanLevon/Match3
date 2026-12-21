@@ -32,6 +32,7 @@ public class Shapes
     // Bomb: sugar plates are the Voronoi cells of these points; the first is the hot core, the rest an uneven ring around it.
     private static readonly Vector2[] Plates =
         [new(0.02f, 0.04f), .. Enumerable.Range(1, 7).Select(i => Direction(i * Tau / 7 + 0.35f * Sin(i * 5)) * (0.62f + 0.1f * Sin(i * 9)))];
+    private const float CrackOuter = 0.1f;
 
     private readonly Texture2D[][] _textures; // [PieceColor, then neutral][Look]
     private readonly Texture2D[][] _lights; // same indexes: the part of a bonus or chameleon that lights up, additive
@@ -259,8 +260,6 @@ public class Shapes
         float spill = Exp(-Vector2.DistanceSquared(p, Plates[0]) / (glowRadius * glowRadius)); // core light on the plates around it
         return c + Layout.Ember.ToVector3() * (glow * Max(hot, spill));
     }
-
-    private const float CrackOuter = 0.1f;
 
     // Colour and strength of the fire at a point, and how far it is from a crack.
     private static (Vector3 Fire, float Hot, float Gap) Fire(Vector2 p)

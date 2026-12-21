@@ -220,7 +220,6 @@ public class RetypeTests
     static readonly GameConfig Cfg = new();
     static readonly Cell C = new(3, 3);
 
-    static Simulation Sim(Board b) => new(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn);
     static Dictionary<string, PieceType> With(string id, string column, string text) => PieceTypes.With(TestBoards.Types, id, column, text);
 
     [Fact]
@@ -228,7 +227,7 @@ public class RetypeTests
     {
         var b = TestBoards.Full();
         var box = b[C] = new Piece(TestBoards.Box) { Hp = 1 };
-        var sim = Sim(b);
+        var sim = TestBoards.Sim(b);
         foreach (var (hp, left) in new[] { ("5", 4), ("1", 1), ("12", 11), ("2", 1) }) // 1 while 12 is typed forgets nothing
         {
             sim.Retype(With("box", "hp", hp));
@@ -241,7 +240,7 @@ public class RetypeTests
     {
         var b = TestBoards.Full();
         b[C] = new Piece(TestBoards.Box);
-        var sim = Sim(b);
+        var sim = TestBoards.Sim(b);
         sim.Retype(PieceTypes.With(With("box", "layer", "Cover"), "box", "width", "2"));
         Assert.Equal(TestBoards.Box, b[C]!.Type);
         Assert.Equal(TestBoards.Box, sim.Types["box"]);
@@ -253,7 +252,7 @@ public class RetypeTests
         var b = TestBoards.Full();
         b[C] = new Piece(TestBoards.Box);
         var colors = TestBoards.Pieces(b).Select(p => p!.Color).ToList();
-        var sim = Sim(b);
+        var sim = TestBoards.Sim(b);
         sim.Retype(With("gem", "has_color", "0"));
         Assert.All(TestBoards.Pieces(b), p => Assert.Null(p!.Color));
         sim.Retype(TestBoards.Types);
@@ -267,7 +266,7 @@ public class RetypeTests
     {
         var level = TestBoards.Plain with { Goals = [(TestBoards.Gem, 1000)] };
         var b = TestBoards.Full("RR.RR", "..R..");
-        var session = new GameSession(Cfg, Sim(b), level);
+        var session = new GameSession(Cfg, TestBoards.Sim(b), level);
         session.Retype(PieceTypes.With(With("gem", "hp", "3"), "bomb", "hp", "4"));
         Assert.Equal(3, session.GoalsLeft.Single().Type.Hp);
         foreach (var p in TestBoards.Pieces(b)) p!.Hp = 1;
@@ -314,7 +313,7 @@ public class RetypeTests
     {
         var b = TestBoards.Full();
         for (int r = 4; r < 8; r++) b[r, 3] = null;
-        var sim = Sim(b);
+        var sim = TestBoards.Sim(b);
         for (int i = 0; i < 5; i++) sim.Tick(Dt);
         Assert.Contains(TestBoards.Pieces(b), p => p!.State == PieceState.Falling);
         sim.Retype(With("gem", "can_fall", "0"));
@@ -328,7 +327,7 @@ public class RetypeTests
         var b = TestBoards.Full();
         b[C, Layer.Cover] = new Piece(TestBoards.Ice);
         for (int r = 4; r < 8; r++) b[r, 3] = null;
-        var sim = Sim(b);
+        var sim = TestBoards.Sim(b);
         for (int i = 0; i < 1000; i++)
         {
             if (i % 4 == 0 && i < 400) sim.Retype(With("ice", "can_block", i % 8 == 0 ? "0" : "1"));

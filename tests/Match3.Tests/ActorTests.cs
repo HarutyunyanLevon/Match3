@@ -2,7 +2,7 @@ using Match3.Core;
 
 namespace Match3.Tests;
 
-// Cherries that are collected, and slime and chameleons that act by themselves (docs/plans/mechanics.md, step 8).
+// Cherries that are collected, and slime and chameleons that act by themselves (docs/plans/mechanics.md).
 public class ActorTests
 {
     static readonly GameConfig Cfg = new();
@@ -40,7 +40,7 @@ public class ActorTests
         Assert.Equal(Result.Won, s.Result);
         Assert.Equal(Cfg.PointsPerPiece, s.Score);
         Assert.False(TestBoards.Contains(b, cherry));
-        Assert.DoesNotContain(null, TestBoards.Pieces(b)); // refilled
+        Assert.DoesNotContain(null, TestBoards.Pieces(b));
     }
 
     [Fact]

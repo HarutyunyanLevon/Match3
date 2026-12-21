@@ -33,7 +33,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public Limit Limit { get; set; } // of the next new game
     public float Time { get; set; } = GameScreen.Cfg.Duration; // the limits of new games, each kept while the other one is used
     public int Moves { get; set; } = GameScreen.Cfg.Moves;
-    public bool Held { get; private set; } // the left button is down
+    public bool Held { get; private set; }
     private Action? _next; // opens the next screen once the fade-out is done
     private float _fade; // 0 = none, 1 = only dusk
     private MouseState _mouse;

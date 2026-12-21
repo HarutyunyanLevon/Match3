@@ -153,9 +153,10 @@ public class DebugWindow(Match3Game game)
         game.Batch.Begin();
         DrawPalette();
         game.Batch.End();
-        ((Label)_ui!.Value.PiecesButton.Content).Text = GameScreen.Table.Unsaved ? "Pieces *" : "Pieces";
-        if (_shownVersion != game.Log.Version) UpdateConsole(_ui!.Value);
-        _ui!.Value.Desktop.Render();
+        var ui = _ui!.Value;
+        ((Label)ui.PiecesButton.Content).Text = GameScreen.Table.Unsaved ? "Pieces *" : "Pieces";
+        if (_shownVersion != game.Log.Version) UpdateConsole(ui);
+        ui.Desktop.Render();
     }
 
     // Real time between draws, not game time.
@@ -325,8 +326,7 @@ public class DebugWindow(Match3Game game)
         return row;
     }
 
-    // Makes the lines match the log, touching only those that changed. Follows the newest line
-    // if it was in view or nothing that was is left, otherwise the line at the top of the view stays where it is.
+    // Touches only the rows that changed. Follows the newest line if it was in view or no line in view is left, otherwise keeps the top line in place.
     private void UpdateConsole(Ui ui)
     {
         _shownVersion = game.Log.Version;

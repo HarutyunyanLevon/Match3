@@ -67,7 +67,6 @@ public class Hud(Match3Game game, GameSession session)
         return Color.Lerp(Layout.ComboColors[i], Layout.ComboColors[i + 1], at - i);
     }
 
-    // A small label with a big number under it.
     private void DrawStat(string label, int value, Vector2 at, Color color, float scale)
     {
         game.DrawTextCentered(label, Layout.HudLabelFont, at, Layout.LabelText);

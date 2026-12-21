@@ -24,10 +24,12 @@ static class TestBoards
     public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone, Slime, Cherry, Chameleon, ColorBall, Butterfly, Paint, Cake, Wafer }.ToDictionary(t => t.Id);
     public static readonly Level Plain = new("Plain", [(Gem, 1)]) { Squares = false };
 
+    public static Simulation Sim(Board b) => new(b, new Random(1), new GameConfig(), Types, Plain.Spawn);
+
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.
     public static Board Parse(params string[] rows)
     {
-        var board = new Board(TestBoards.Size);
+        var board = new Board(Size);
         for (int r = 0; r < rows.Length; r++)
             for (int c = 0; c < rows[r].Length; c++)
             {
@@ -48,8 +50,8 @@ static class TestBoards
     public static Board Full(params string[] rows)
     {
         var board = Parse(rows);
-        for (int r = 0; r < TestBoards.Size; r++)
-            for (int c = 0; c < TestBoards.Size; c++)
+        for (int r = 0; r < Size; r++)
+            for (int c = 0; c < Size; c++)
                 if (board[r, c] == null)
                     for (int k = 0; k < 5; k++)
                     {
@@ -96,11 +98,5 @@ static class TestBoards
         }
     }
 
-    public static bool Contains(Board board, Piece piece)
-    {
-        for (int r = 0; r < TestBoards.Size; r++)
-            for (int c = 0; c < TestBoards.Size; c++)
-                if (board[r, c] == piece) return true;
-        return false;
-    }
+    public static bool Contains(Board board, Piece piece) => Pieces(board).Contains(piece);
 }

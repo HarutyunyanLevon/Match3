@@ -83,8 +83,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         _fireworks.Burst(at, Layout.BlastCount, Layout.BlastSpeed, color, color, Color.White, Sprites.Additive(color, 1));
     }
 
-    // Runs the fixed steps that are due. Events only hold the last step, so each step is read at once.
-    // With the debug window open an error is logged and pauses the game instead of crashing it.
+    // Events hold only the last step, so each step is read at once. With the debug window open an error pauses the game instead of crashing it.
     private void Run(float time)
     {
         float dt = 1f / Cfg.StepsPerSecond;
@@ -171,7 +170,6 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
         sb.Begin();
     }
 
-    // Bonus candies that pop up one after another.
     private void DrawCrown(SpriteBatch sb)
     {
         var edge = new Vector2(Layout.Dialog.Center.X, Layout.Dialog.Top);

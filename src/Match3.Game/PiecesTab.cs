@@ -1,5 +1,4 @@
 using Match3.Core;
-using Microsoft.Xna.Framework;
 using Myra.Graphics2D;
 using Myra.Graphics2D.Brushes;
 using Myra.Graphics2D.UI;
@@ -154,7 +153,6 @@ public class PiecesTab
         Refresh();
     }
 
-    // Shows the table as it is now.
     private void Refresh()
     {
         if (!GameScreen.Types.ContainsKey(Picked)) Picked = GameScreen.Types.Keys.First(); // a row that only a reload had
