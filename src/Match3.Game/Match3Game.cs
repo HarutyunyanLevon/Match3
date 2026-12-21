@@ -31,6 +31,9 @@ public class Match3Game : Microsoft.Xna.Framework.Game
     public Sounds Sounds { get; } = new();
     public bool Fading => _fade > 0 || _next != null; // no input, and game time stands still
     public Limit Limit { get; set; } // of the next new game
+    public float Time { get; set; } = GameScreen.Cfg.Duration; // the limits of new games, each kept while the other one is used
+    public int Moves { get; set; } = GameScreen.Cfg.Moves;
+    public bool Held { get; private set; } // the left button is down
     private Action? _next; // opens the next screen once the fade-out is done
     private float _fade; // 0 = none, 1 = only dusk
     private MouseState _mouse;
@@ -70,6 +73,7 @@ public class Match3Game : Microsoft.Xna.Framework.Game
         var view = Debug.IsOpen ? Layout.DebugGameView : Layout.GameView;
         Mouse = new Point(_mouse.X * Layout.WindowWidth / view.Width, _mouse.Y * Layout.WindowHeight / view.Height);
         Clicked = IsActive && !Fading && _mouse.LeftButton == ButtonState.Pressed && prev.LeftButton == ButtonState.Released;
+        Held = IsActive && !Fading && _mouse.LeftButton == ButtonState.Pressed;
         RightClicked = IsActive && !Fading && _mouse.RightButton == ButtonState.Pressed && prev.RightButton == ButtonState.Released;
         Screen.Update(gameTime);
         base.Update(gameTime);

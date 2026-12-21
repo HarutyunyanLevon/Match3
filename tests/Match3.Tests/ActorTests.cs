@@ -54,7 +54,7 @@ public class ActorTests
         Assert.Contains(new Collected(new(7, 3), Cherry, null, 1), events);
         Assert.Equal(1, events.OfType<Matched>().Single().Chain);
         Assert.Equal(40, s.Score);
-        Assert.Equal(24, s.MovesLeft);
+        Assert.Equal(29, s.MovesLeft);
     }
 
     [Fact]

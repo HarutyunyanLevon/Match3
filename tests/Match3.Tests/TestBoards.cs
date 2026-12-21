@@ -22,7 +22,7 @@ static class TestBoards
     public static readonly PieceType Cake = new("cake", 'C', Width: 2, Height: 2, Hp: 8, CanBlock: true, HitByNear: true, HitByBonus: true, DropChance: 1);
     public static readonly PieceType Wafer = new("wafer", 'W', Width: 2, Hp: 2, CanFall: true, HitByNear: true, HitByBonus: true);
     public static readonly Dictionary<string, PieceType> Types = new[] { Gem, LineH, LineV, Bomb, Ice, Box, Jelly, Stone, Slime, Cherry, Chameleon, ColorBall, Butterfly, Paint, Cake, Wafer }.ToDictionary(t => t.Id);
-    public static readonly Level Plain = new("Plain", new GameConfig().Duration, new GameConfig().Moves, [(Gem, 1)]) { Squares = false };
+    public static readonly Level Plain = new("Plain", [(Gem, 1)]) { Squares = false };
 
     // Rows of letters R G B Y P; lowercase = falling piece, '.' = empty. Missing rows/cols stay empty.
     public static Board Parse(params string[] rows)

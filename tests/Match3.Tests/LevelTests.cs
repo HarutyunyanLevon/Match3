@@ -12,7 +12,7 @@ public class LevelTests
 
     static readonly string[] Good =
     [
-        "name: Test level", "shows: ice, box", "goal: ice 2, box 1", "time: 30.5", "moves: 10", "spawn: gem 3, stone 1", "",
+        "name: Test level", "shows: ice, box", "goal: ice 2, box 1", "spawn: gem 3, stone 1", "",
         "bottom:", "........", "........", "........", "........", "........", "........", "........", "J......J",
         "main:", "B......G", "........", "........", "...*....", "........", "........", "........", ".......T",
         "cover:", "II......", "........", "........", "........", "........", "........", "........", "........",
@@ -22,7 +22,7 @@ public class LevelTests
     public void EverythingIsRead()
     {
         var level = Level.Parse("x.txt", Good, Cfg, Types);
-        Assert.Equal(("Test level", 30.5f, 10), (level.Name, level.Time, level.Moves));
+        Assert.Equal("Test level", level.Name);
         Assert.Equal([TestBoards.Ice, TestBoards.Box], level.Shows);
         Assert.Equal([(TestBoards.Ice, 2), (TestBoards.Box, 1)], level.Goals);
         Assert.Equal([(TestBoards.Gem, 3), (TestBoards.Stone, 1)], level.Spawn);
@@ -39,7 +39,6 @@ public class LevelTests
     public void OnlyTheNameIsNeeded()
     {
         var level = Level.Parse("x.txt", ["name: Plain"], Cfg, Types);
-        Assert.Equal((Cfg.Duration, Cfg.Moves), (level.Time, level.Moves));
         Assert.Equal([(TestBoards.Gem, 1)], level.Spawn);
         Assert.True(level.Squares);
         Assert.Empty(level.Shows);
@@ -53,7 +52,9 @@ public class LevelTests
     [InlineData(1, "name:", "line 1, name: bad value ''")]
     [InlineData(1, "Name: x", "line 1, Name: unknown key")]
     [InlineData(1, "hello", "line 1, hello: unknown key")]
-    [InlineData(5, "time: 9", "line 5, time: duplicate key")]
+    [InlineData(4, "time: 60", "line 4, time: unknown key")] // the player picks time and moves
+    [InlineData(4, "moves: 30", "line 4, moves: unknown key")]
+    [InlineData(3, "shows: box", "line 3, shows: duplicate key")]
     [InlineData(2, "shows: snow", "line 2, shows: unknown piece 'snow'")]
     [InlineData(3, "goal: snow 2", "line 3, goal: unknown piece 'snow'")]
     [InlineData(3, "goal: ice", "line 3, goal: bad value 'ice'")]
@@ -65,32 +66,27 @@ public class LevelTests
     [InlineData(3, "goal: slime 1", "line 3, goal: 1 slime wanted, but the level has 0")]
     [InlineData(3, "goal: box all, slime all", "line 3, goal: 'all' needs slime in the level and none falling in")]
     [InlineData(3, "goal: stone all", "line 3, goal: 'all' needs stone in the level and none falling in")]
-    [InlineData(6, "squares: 2", "line 6, squares: bad value '2'")]
-    [InlineData(6, "squares:", "line 6, squares: bad value ''")]
-    [InlineData(6, "spawn: gem all", "line 6, spawn: bad value 'all'")]
-    [InlineData(4, "time: 0", "line 4, time: bad value '0'")]
-    [InlineData(4, "time: -5", "line 4, time: bad value '-5'")]
-    [InlineData(4, "time: 1,5", "line 4, time: bad value '1,5'")]
-    [InlineData(5, "moves: 0", "line 5, moves: bad value '0'")]
-    [InlineData(5, "moves: many", "line 5, moves: bad value 'many'")]
-    [InlineData(6, "spawn: gem -1", "line 6, spawn: bad value '-1'")]
-    [InlineData(6, "spawn: snow 1", "line 6, spawn: unknown piece 'snow'")]
-    [InlineData(6, "spawn: gem 1, box 1", "line 6, spawn: box cannot fall in")]
-    [InlineData(6, "spawn: gem 1, ice 1", "line 6, spawn: ice cannot fall in")]
-    [InlineData(17, "main: x", "line 17, main: unexpected 'x'")]
-    [InlineData(19, "..?.....", "line 19, main: unknown symbol '?'")]
-    [InlineData(19, "..I.....", "line 19, main: ice belongs to cover")]
-    [InlineData(27, "..G.....", "line 27, cover: gem belongs to main")]
-    [InlineData(19, "..CC....", "line 19, main: cake at column 3 needs 'C' in 2x2 cells")]
-    [InlineData(19, ".......C\n.......C", "line 19, main: cake at column 8 needs 'C' in 2x2 cells", 2)]
-    [InlineData(25, "CC.....T", "line 25, main: cake at column 1 needs 'C' in 2x2 cells")]
-    [InlineData(19, "CCC.....\nCC......", "line 19, main: cake at column 3 needs 'C' in 2x2 cells", 2)]
-    [InlineData(19, ".CC.....\nCCC.....\nCC......", "line 20, main: cake at column 1 needs 'C' in 2x2 cells", 3)] // one cell belongs to the first
+    [InlineData(4, "squares: 2", "line 4, squares: bad value '2'")]
+    [InlineData(4, "squares:", "line 4, squares: bad value ''")]
+    [InlineData(4, "spawn: gem all", "line 4, spawn: bad value 'all'")]
+    [InlineData(4, "spawn: gem -1", "line 4, spawn: bad value '-1'")]
+    [InlineData(4, "spawn: snow 1", "line 4, spawn: unknown piece 'snow'")]
+    [InlineData(4, "spawn: gem 1, box 1", "line 4, spawn: box cannot fall in")]
+    [InlineData(4, "spawn: gem 1, ice 1", "line 4, spawn: ice cannot fall in")]
+    [InlineData(15, "main: x", "line 15, main: unexpected 'x'")]
+    [InlineData(17, "..?.....", "line 17, main: unknown symbol '?'")]
+    [InlineData(17, "..I.....", "line 17, main: ice belongs to cover")]
+    [InlineData(25, "..G.....", "line 25, cover: gem belongs to main")]
+    [InlineData(17, "..CC....", "line 17, main: cake at column 3 needs 'C' in 2x2 cells")]
+    [InlineData(17, ".......C\n.......C", "line 17, main: cake at column 8 needs 'C' in 2x2 cells", 2)]
+    [InlineData(23, "CC.....T", "line 23, main: cake at column 1 needs 'C' in 2x2 cells")]
+    [InlineData(17, "CCC.....\nCC......", "line 17, main: cake at column 3 needs 'C' in 2x2 cells", 2)]
+    [InlineData(17, ".CC.....\nCCC.....\nCC......", "line 18, main: cake at column 1 needs 'C' in 2x2 cells", 3)] // one cell belongs to the first
     [InlineData(3, "goal: cake 1", "line 3, goal: 1 cake wanted, but the level has 0")]
-    [InlineData(19, ".......", "line 19, main: needs 8 cells, not 7")]
-    [InlineData(19, ".........", "line 19, main: needs 8 cells, not 9")]
-    [InlineData(25, "", "line 17, main: needs 8 rows, not 7")]
-    [InlineData(25, "........\n........", "line 17, main: needs 8 rows, not 9")]
+    [InlineData(17, ".......", "line 17, main: needs 8 cells, not 7")]
+    [InlineData(17, ".........", "line 17, main: needs 8 cells, not 9")]
+    [InlineData(23, "", "line 15, main: needs 8 rows, not 7")]
+    [InlineData(23, "........\n........", "line 15, main: needs 8 rows, not 9")]
     public void BadFileIsRejected(int line, string text, string error, int replaced = 1)
     {
         string[] lines = [.. Good[..(line - 1)], text, .. Good[(line - 1 + replaced)..]];
@@ -176,7 +172,7 @@ public class LevelTests
     public void ClassicIsTheSpecGame()
     {
         var level = Load("01-classic.txt");
-        Assert.Equal(("Classic", 60f, false), (level.Name, level.Time, level.Squares));
+        Assert.Equal(("Classic", false), (level.Name, level.Squares));
         Assert.Equal([(TestBoards.Gem, 1)], level.Spawn);
         Assert.Empty(level.Goals);
         Assert.Empty(level.Layout);
@@ -224,7 +220,7 @@ public class LimitAndGoalTests
 
     static GameSession Session(Board b, Limit limit, int moves = 25, float time = 60, params (PieceType, int)[] goals) =>
         new(Cfg, new Simulation(b, new Random(1), Cfg, TestBoards.Types, TestBoards.Plain.Spawn),
-            TestBoards.Plain with { Moves = moves, Time = time, Goals = goals }) { Limit = limit };
+            TestBoards.Plain with { Goals = goals }, time, moves) { Limit = limit };
 
     static void Run(GameSession s, float seconds) { for (float t = 0; t < seconds; t += Dt) s.Tick(Dt); }
 

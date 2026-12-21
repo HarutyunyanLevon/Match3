@@ -1,14 +1,12 @@
 name: Cake
 shows: cake, box
-goal: cake 6
-time: 46
-moves: 33
+goal: cake 2
 main:
 CCB..BCC
 CCB..BCC
-BBB..BBB
+BB....BB
 CC....CC
 CC....CC
-BBB..BBB
+BB....BB
 CCB..BCC
 CCB..BCC

@@ -1,8 +1,6 @@
 name: Mix
 shows: cake, jelly, ice, cherry
-goal: jelly 40, ice 12, cherry 3
-time: 49
-moves: 41
+goal: jelly 28, ice 5, cherry 1
 spawn: gem 40, cherry 1
 bottom:
 ...JJ...
@@ -20,7 +18,7 @@ main:
 ..BCCB..
 ..BCCB..
 ..BBBB..
-........
+..H..H..
 ........
 cover:
 II....II

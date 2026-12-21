@@ -76,15 +76,20 @@ public static class Layout
         [("line_h", PieceColor.Blue, new(-96, 2), 84), ("line_v", PieceColor.Green, new(96, 2), 84), ("bomb", PieceColor.Red, new(0, -14), 112)]; // from the middle of the edge
     public const float CrownDelay = 0.15f, FireworkEvery = 0.28f, FireworkTime = 3;
 
-    // Menu, from top to bottom: title, level tiles in centred rows, the level's goal, the Time / Moves switch, Play.
+    // Menu, from top to bottom: title, level tiles in centred rows, the level's goal, the Time / Moves switch, its slider, Play.
     // All of it closes in around MenuCenter when there are fewer rows; 15 levels fit.
-    public const int MenuPerRow = 5, MenuGap = 12, MenuCenter = 420;
+    public const int MenuPerRow = 5, MenuGap = 12, MenuCenter = 384;
     public static readonly Point MenuTileSize = new(138, 138), SwitchSize = new(280, 50);
-    public const int MenuTitleRise = 76, MenuGoalDrop = 28, MenuSwitchDrop = 86, MenuPlayDrop = 164; // from the edge of the tiles
+    public const int MenuTitleRise = 76, MenuGoalDrop = 28, MenuSwitchDrop = 80, MenuSliderDrop = 136, MenuPlayDrop = 210; // from the edge of the tiles
     public const int MenuNameFont = 22, MenuGoalFont = 28, MenuGoalOutline = 3, SwitchFont = 26, MenuTileRadius = 24;
     public const int MenuIconArea = 92, MenuIconRise = 12, MenuNameDrop = 48, MenuTextMargin = 12; // in a tile
     public const float MenuIconPart = 0.88f; // the rest is the gap between icons
     public const float SwitchTime = 0.12f;
+    // The slider: a thin groove like the switch's and a small candy button on it that carries the value. Limits a player can pick.
+    public static readonly Point SliderSize = new(420, 40), SliderKnobSize = new(168, 38); // the size takes clicks
+    public const int SliderFont = 24, SliderGroove = 22;
+    public const float SliderSpeed = 20; // the knob closes this part of the gap per second, so a step or a mode change glides
+    public static readonly SliderRange TimeRange = new(30, 180, 10), MovesRange = new(10, 60, 5); // seconds, moves
     public static readonly Color TileOn = new(126, 62, 172), SwitchOff = new(190, 160, 220);
 
     // Where the i-th of count things is when they fill centred rows, in steps from the middle.
@@ -101,6 +106,10 @@ public static class Layout
     public static Vector2 TitlePos(int levels) => new(WindowWidth / 2f, MenuCenter - MenuHalf(levels) - MenuTitleRise);
     public static Vector2 MenuGoalPos(int levels) => new(WindowWidth / 2f, MenuCenter + MenuHalf(levels) + MenuGoalDrop);
     public static Rectangle MenuSwitch(int levels) => Centered(new(WindowWidth / 2f, MenuCenter + MenuHalf(levels) + MenuSwitchDrop), SwitchSize);
+    public static Rectangle MenuSlider(int levels) => Centered(new(WindowWidth / 2f, MenuCenter + MenuHalf(levels) + MenuSliderDrop), SliderSize);
+    // The knob's centre at part 0..1 of the way, and back from the mouse.
+    public static Vector2 SliderKnob(Rectangle r, float part) => new(MathHelper.Lerp(r.X + SliderKnobSize.X / 2f, r.Right - SliderKnobSize.X / 2f, part), r.Center.Y);
+    public static float SliderPart(Rectangle r, float x) => Math.Clamp((x - SliderKnob(r, 0).X) / (SliderKnob(r, 1).X - SliderKnob(r, 0).X), 0, 1);
     public static Rectangle PlayButton(int levels) => Centered(new(WindowWidth / 2f, MenuCenter + MenuHalf(levels) + MenuPlayDrop), ButtonSize);
 
     // Menu background: letters hop one after another; candies sink behind them, from far (small, dim, slow) to near.

@@ -51,10 +51,10 @@ public class LevelFiles
     // The level as it was last read.
     public Level Latest(Level level) => Levels.FirstOrDefault(l => l.Name == level.Name) ?? level;
 
-    public GameSession NewGame(Level level, int seed)
+    public GameSession NewGame(Level level, int seed, float? time = null, int? moves = null)
     {
         var types = _files.FirstOrDefault(f => f.Level == level)?.Types ?? _types;
-        var session = new GameSession(_cfg, new Random(seed), types, level);
+        var session = new GameSession(_cfg, new Random(seed), types, level, time, moves);
         if (types != _types) session.Retype(_types);
         return session;
     }

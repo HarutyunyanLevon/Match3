@@ -16,7 +16,7 @@ public class Hud(Match3Game game, GameSession session)
     private float _moveAge = Settled, _bar = 1; // since the last move; part shown
 
     private bool Timed => session.Limit == Limit.Time;
-    private float Part => Timed ? session.TimeLeft / session.Level.Time : (float)session.MovesLeft / session.Level.Moves;
+    private float Part => Timed ? session.TimeLeft / session.Time : (float)session.MovesLeft / session.Moves;
 
     // Call after each simulation step, and while the game is over.
     public void Step(float dt)

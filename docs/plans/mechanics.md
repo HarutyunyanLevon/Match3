@@ -92,8 +92,6 @@ One text file per level in `Assets/Levels`, sorted by file name:
 name: Ice
 shows: ice
 goal: ice 12
-time: 60
-moves: 25
 spawn: gem 1
 main:
 ........   (8 rows; "." = random candy)
@@ -103,6 +101,7 @@ cover:
 
 - `goal` is a piece and how many of it must be destroyed or collected, so one rule covers all levels ("butterfly 5", "cherry 3"). Several goals are allowed. No goal means best score.
 - `goal: slime all` is reached when none is left on the board. The number shown is how many there are now, so it grows when slime spreads. A count would let a player clear the board of slime too early and never win.
+- Time and moves are not in the file: every level starts at 60 seconds or 30 moves (`Duration`, `Moves` in config.json), and a slider in the menu changes them, 30-180 seconds or 10-60 moves. `time:` and `moves:` are unknown keys.
 - `spawn` lists what falls in from the top, with weights, such as `gem 20, cherry 1`.
 - `squares: 0` turns off 2x2 squares, drops and the long cascade bonus together. Only Classic has it; the default is 1.
 - Unknown pieces, wrong row lengths and goals for missing pieces leave the level out of the menu, with an error in the log that names the file and line. The game only refuses to start when no level loads.
@@ -156,26 +155,26 @@ The Wafer is the first to cut if the deadline (about 25 December) gets close.
 
 ## Result
 
-1000 games per level and mode, with a simulated player who takes the best swap he sees and thinks 1 to 1.5 seconds before each. The goal was 65-80%, easier rather than harder with time, and at least 45 seconds.
+1000 games per level and mode at the base limits, 60 seconds or 30 moves, with a simulated player who takes the best swap he sees. With time he thinks 2.5 to 3.5 seconds before each, a human pace; with moves 1 to 1.5 seconds, which does not matter there. The goal was 85-90% with time, Mix the hardest. One count serves both modes, and 60 seconds at that pace are about 20 swaps against 30 moves, so moves win 95-100%. The old goals (65-80% at a swap every 1 to 1.5 seconds, each level with its own time and moves) win 4-49% with time at the slower pace and 60 seconds, and 33-79% with 30 moves (300 games each).
 
-| Level | Goal | Time | Moves | Wins, time | Wins, moves |
-|---|---|---|---|---|---|
-| Classic | best score | 60 s | 30 | - | - |
-| Ice | ice 28 | 48 s | 36 | 78% | 70% |
-| Box | box 44 | 45 s | 29 | 81% | 69% |
-| Jelly | jelly 64 | 46 s | 31 | 80% | 71% |
-| Stone | stone 30 | 47 s | 34 | 80% | 73% |
-| Cherry | cherry 8 | 48 s | 39 | 80% | 77% |
-| Chameleon | chameleon 40 | 52 s | 34 | 74% | 76% |
-| Slime | slime all | 45 s | 36 | 84% | 73% |
-| Butterfly | butterfly 18 | 51 s | 37 | 74% | 70% |
-| Paint | paint 13, box 20 | 45 s | 27 | 76% | 72% |
-| Colour ball | color ball 12, box 24 | 49 s | 27 | 76% | 70% |
-| Cake | cake 6 | 46 s | 33 | 76% | 71% |
-| Wafer | wafer 11, box 28 | 45 s | 31 | 77% | 75% |
-| Mix | jelly 40, ice 12, cherry 3 | 49 s | 41 | 75% | 75% |
+| Level | Old goal | Goal | Wins, time | Wins, moves |
+|---|---|---|---|---|
+| Classic | best score | best score | - | - |
+| Ice | ice 28 | ice 15 | 88% | 100% |
+| Box | box 44 | box 32 | 85% | 100% |
+| Jelly | jelly 64 | jelly 53 | 86% | 99% |
+| Stone | stone 30 | stone 16 | 85% | 97% |
+| Cherry | cherry 8 | cherry 2 | 87% | 97% |
+| Chameleon | chameleon 40 | chameleon 21 | 89% | 100% |
+| Slime | slime all | slime all, 24 slime and 12 boxes instead of 28 and 24 | 85% | 95% |
+| Butterfly | butterfly 18 | butterfly 7 | 91% | 100% |
+| Paint | paint 13, box 20 | paint 9, box 18 | 86% | 97% |
+| Colour ball | color ball 12, box 24 | color ball 8, box 21 | 87% | 97% |
+| Cake | cake 6 | cake 2, 4 fewer boxes | 91% | 100% |
+| Wafer | wafer 11, box 28 | wafer 6, box 17 | 88% | 100% |
+| Mix | jelly 40, ice 12, cherry 3 | jelly 28, ice 5, cherry 1, 2 more cherries low on the board | 85% | 98% |
 
-Slime stays a little easy with time: it is at the shortest time already.
+Counts alone could not do three levels: slime all has no count, a cake more or less is 98% or 84%, and Mix stayed under 76% for even one cherry, as the cherries got stuck on the cake. Butterfly 8 was 83%.
 
 Release build on Levon's PC: first frame after 1.2-1.3 s. A typical frame takes 0.9-1.4 ms and 99% stay under 3.5 ms, of 16.7 ms at 60 fps. A simulation step takes 0.02 ms, the worst one 1.9 ms, of 4.2 ms at 240 steps per second. The first use of some code or text in a run costs a single slow frame: up to 106 ms for the first frames of a game, 20-30 ms for a few later ones.
 

@@ -17,6 +17,8 @@ public class Sprites(GraphicsDevice gd)
     private readonly Texture2D _hurry = Boxed(gd, Layout.TimeFill.Size, (p, half) => Fill(p, half, Layout.HurryTop, Layout.HurryBottom));
     private readonly Texture2D _switch = Boxed(gd, Layout.SwitchSize, Groove);
     private readonly Texture2D _knob = Boxed(gd, KnobSize, (p, half) => Fill(p, half, Layout.TimeTop, Layout.TimeBottom));
+    private readonly Texture2D _slider = Boxed(gd, new(Layout.SliderSize.X, Layout.SliderGroove), Groove);
+    private readonly Texture2D _sliderKnob = Boxed(gd, Layout.SliderKnobSize, Button);
     private readonly Texture2D _tile = Boxed(gd, Layout.MenuTileSize, (p, half) => Tile(p, half, false));
     private readonly Texture2D _tileOn = Boxed(gd, Layout.MenuTileSize, (p, half) => Tile(p, half, true));
     private static Point KnobSize => new(Layout.SwitchSize.X / 2 - 2 * SwitchRim, Layout.SwitchSize.Y - 2 * SwitchRim);
@@ -36,6 +38,12 @@ public class Sprites(GraphicsDevice gd)
     {
         DrawBoxed(sb, _switch, r, Color.White);
         DrawBoxed(sb, _knob, new(new(r.X + SwitchRim + (int)(t * r.Width / 2), r.Y + SwitchRim), KnobSize), Color.White);
+    }
+
+    public void DrawSlider(SpriteBatch sb, Rectangle r, Vector2 knob, Vector2 scale, float light)
+    {
+        DrawBoxed(sb, _slider, new(r.X, r.Center.Y - Layout.SliderGroove / 2, r.Width, Layout.SliderGroove), Color.White);
+        sb.Draw(_sliderKnob, knob, null, Color.Lerp(Layout.ButtonIdle, Color.White, light), 0, _sliderKnob.Bounds.Size.ToVector2() / 2, scale, SpriteEffects.None, 0);
     }
 
     public void DrawTile(SpriteBatch sb, Vector2 center, Vector2 scale, bool selected, float light)

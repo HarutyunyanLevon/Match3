@@ -1,8 +1,6 @@
 name: Jelly
 shows: jelly, box
-goal: jelly 64
-time: 46
-moves: 31
+goal: jelly 53
 bottom:
 JJJJJJJJ
 JJJJJJJJ

@@ -24,7 +24,7 @@ public class GameScreen(Match3Game game, int seed, GameSession session) : IScree
     private Piece? _selPiece;
     private float _time, _overTime; // seconds open, seconds since Game Over
 
-    public GameScreen(Match3Game game, Level level, int seed) : this(game, seed, LevelFiles.NewGame(level, seed)) => Session.Limit = game.Limit;
+    public GameScreen(Match3Game game, Level level, int seed) : this(game, seed, LevelFiles.NewGame(level, seed, game.Time, game.Moves)) => Session.Limit = game.Limit;
 
     public void Update(GameTime gameTime)
     {

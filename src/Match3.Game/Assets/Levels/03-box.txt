@@ -1,8 +1,6 @@
 name: Box
 shows: box
-goal: box 44
-time: 45
-moves: 29
+goal: box 32
 main:
 BBB..BBB
 BBBBBBBB

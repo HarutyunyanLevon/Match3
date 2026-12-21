@@ -15,7 +15,7 @@ Sugar candies on a dusk-coloured board, all drawn in code: the textures are comp
 
 ## What `extra` adds
 
-<img src="docs/img/levels-menu.png" width="400" alt="The menu: 14 levels, the goal, the Time / Moves switch"> <img src="docs/img/levels-mix.png" width="400" alt="The Mix level: a colour ball fires beside the cake">
+<img src="docs/img/levels-menu.png" width="400" alt="The menu: 14 levels, the goal, the Time / Moves switch and its slider"> <img src="docs/img/levels-mix.png" width="400" alt="The Mix level: a colour ball fires beside the cake">
 
 - **14 levels**, all open from the start: Classic, one for each new piece, and Mix. See below.
 - **12 new pieces**, blockers of any size, diagonal falls around them, and three new bonuses.
@@ -39,7 +39,7 @@ dotnet publish src/Match3.Game -c Release -r win-x64 --self-contained
 
 ## Levels and goals
 
-Pick a level, then **Time** or **Moves**, then Play. The line above the switch says what to do, for example "Clear 40 jellies, break 12 ice, collect 3 cherries · 49 seconds".
+Pick a level, then **Time** or **Moves** and how much of it on the slider below the switch, then Play. Every level starts at 60 seconds or 30 moves; the slider goes from 30 to 180 seconds in steps of 10, or from 10 to 60 moves in steps of 5, and keeps each value while the game runs. The line above the switch says what to do, for example "Clear 28 jellies, break 5 ice, collect 1 cherry · 60 seconds".
 
 - Reaching all goals wins. Running out of time or moves before that loses, and so does a board where not even a reshuffle can make a move.
 - **Classic** has no goal and none of the new pieces: 60 seconds (or 30 moves) for the best score, by the rules of the spec.
@@ -74,7 +74,7 @@ Pick a level, then **Time** or **Moves**, then Play. The line above the switch s
 ## Layout
 
 - `src/Match3.Core` — pure logic, no MonoGame:
-  - `GameConfig` — every gameplay value (board size, colours, minimum moves on a new board, simulation steps per second, time and moves of levels that do not say, points, multiplier cap, timings and speeds, bonus run lengths and radii, drops), loaded from `Assets/config.json`.
+  - `GameConfig` — every gameplay value (board size, colours, minimum moves on a new board, simulation steps per second, the base time and moves, points, multiplier cap, timings and speeds, bonus run lengths and radii, drops), loaded from `Assets/config.json`.
   - `PieceType` — data-driven piece kinds loaded from `Assets/pieces.csv` (layer, size, hp, what it can do, what hits it, its effect). The code asks these columns, not a piece's name.
   - `Level` — reads a level file from `Assets/Levels`.
   - `Board` — each cell has three layers: `Bottom` (jelly), `Main`, `Cover` (ice); a click hits only the top-most piece. A large piece is in all its cells.
@@ -91,7 +91,7 @@ Press **F1** on the Game Screen. It has two tabs, **Play** and **Pieces**.
 
 - **Seed / Generate** — new game from the typed seed; an empty field picks a random one. The same seed gives the same starting board.
 - **Pause** (Space) — stops the timer and the whole simulation. `.` runs one step while paused.
-- **Time / Moves** — switches the limit of the running game and the next ones.
+- **Time / Moves** — switches the limit of the running game and the next ones; the running game then counts against the menu slider's value of that limit.
 - **Speed** — keys 1–4: 1x, 1/2, 1/3, 1/4; 5–8: 5/4, 6/4, 7/4, 2x. The timer is scaled too.
 - **E** ends the game. The **Shortcuts** button lists all keys; they are ignored while typing a seed.
 - **Destroy everything** — kills every piece like a real hit: bonuses fire, points count.
@@ -113,8 +113,6 @@ Code: `DebugWindow.cs` and `PiecesTab.cs` (Myra UI), `PieceTable.cs` (undo, save
 name: Frozen jelly
 shows: ice, jelly
 goal: ice 2, jelly 8
-time: 60
-moves: 25
 spawn: gem 20, cherry 1
 bottom:
 ........

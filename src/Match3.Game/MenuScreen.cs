@@ -7,6 +7,7 @@ using static System.MathF;
 namespace Match3.Game;
 
 // Spec 1: the Play button, with the title and drifting candies around it. The level tiles show what is new in each level.
+// The slider sets the time or the moves, whichever the switch is on.
 public class MenuScreen : IScreen
 {
     private const string Title = "Match3";
@@ -15,9 +16,10 @@ public class MenuScreen : IScreen
     private static int Count => GameScreen.Levels.Length;
     private readonly Match3Game _game;
     private readonly CandyButton[] _tiles;
-    private readonly CandyButton _play, _time, _moves;
+    private readonly CandyButton _play, _time, _moves, _slider;
     private Level _level;
-    private float _age, _knob; // seconds; 0 = on Time, 1 = on Moves
+    private float _age, _knob, _shown; // seconds; 0 = on Time, 1 = on Moves; where the slider's knob is drawn, 0..1
+    private bool _dragging;
 
     public MenuScreen(Match3Game game, Level selected)
     {
@@ -29,7 +31,12 @@ public class MenuScreen : IScreen
         _time = new(game, new(r.Location, half), "Time");
         _moves = new(game, new(new(r.Center.X, r.Y), half), "Moves");
         _knob = game.Limit == Limit.Moves ? 1 : 0;
+        _slider = new(game, Layout.MenuSlider(Count), "");
+        _shown = Range.Part(Value);
     }
+
+    private SliderRange Range => _game.Limit == Limit.Time ? Layout.TimeRange : Layout.MovesRange;
+    private float Value => _game.Limit == Limit.Time ? _game.Time : _game.Moves;
 
     public void Update(GameTime gameTime)
     {
@@ -40,6 +47,14 @@ public class MenuScreen : IScreen
         if (_time.Update(dt)) _game.Limit = Limit.Time;
         if (_moves.Update(dt)) _game.Limit = Limit.Moves;
         _knob = Math.Clamp(_knob + (_game.Limit == Limit.Moves ? dt : -dt) / Layout.SwitchTime, 0, 1);
+        _dragging = (_slider.Update(dt) || _dragging) && _game.Held; // a click on the groove jumps there, then it drags
+        if (_dragging)
+        {
+            int value = Range.At(Layout.SliderPart(Layout.MenuSlider(Count), _game.Mouse.X));
+            if (_game.Limit == Limit.Time) _game.Time = value;
+            else _game.Moves = value;
+        }
+        _shown += (Range.Part(Value) - _shown) * Math.Min(1, dt * Layout.SliderSpeed);
         if (_play.Update(dt)) _game.GoTo(() => _game.NewGame(_level, Random.Shared.Next()));
     }
 
@@ -48,10 +63,14 @@ public class MenuScreen : IScreen
         for (int i = 0; i < Layout.MenuCandies; i++) DrawCandy(sb, i);
         DrawTitle(sb);
         for (int i = 0; i < Count; i++) DrawTile(sb, i);
-        DrawFitted(GoalText(_level, _game.Limit), Layout.MenuGoalFont, Layout.MenuGoalPos(Count), Layout.WindowWidth - 2 * Layout.MenuTextMargin, 1, Layout.MenuGoalOutline);
+        DrawFitted(GoalText(_level, _game.Limit, Value), Layout.MenuGoalFont, Layout.MenuGoalPos(Count), Layout.WindowWidth - 2 * Layout.MenuTextMargin, 1, Layout.MenuGoalOutline);
         _game.Sprites.DrawSwitch(sb, Layout.MenuSwitch(Count), _knob);
         foreach (var (half, on) in new[] { (_time, 1 - _knob), (_moves, _knob) })
             _game.DrawTextCentered(half.Text, Layout.SwitchFont, half.Center, Color.Lerp(Layout.SwitchOff, Layout.Text, Math.Max(on, half.Hover)), half.Scale.Y);
+        var slider = Layout.MenuSlider(Count);
+        var knob = Layout.SliderKnob(slider, _shown);
+        _game.Sprites.DrawSlider(sb, slider, knob, _slider.Scale, _dragging ? 1 : _slider.Hover);
+        DrawFitted(LimitText(_game.Limit, Value), Layout.SliderFont, knob - new Vector2(0, Layout.ButtonLipHeight), Layout.SliderKnobSize.X - 2 * Layout.MenuTextMargin, _slider.Scale.Y);
         _play.Draw(sb);
         _game.DrawTextCentered(_game.Sounds.Hint, Layout.HintFont, Layout.HintPos, Layout.Hint);
     }
@@ -82,12 +101,14 @@ public class MenuScreen : IScreen
     }
 
     // "Break 12 ice, clear 8 jellies · 60 seconds"
-    public static string GoalText(Level level, Limit limit)
+    public static string GoalText(Level level, Limit limit, float value)
     {
         string goals = string.Join(", ", level.Goals.Select(g => g.Wanted == Level.All ? $"clear all {Name(g.Type.Id, g.Wanted)}" : $"{Verb(g.Type)} {g.Wanted} {Name(g.Type.Id, g.Wanted)}"));
         goals = goals == "" ? "Best score" : char.ToUpperInvariant(goals[0]) + goals[1..];
-        return FormattableString.Invariant($"{goals} \u00b7 {(limit == Limit.Time ? $"{level.Time:0.#} seconds" : $"{level.Moves} moves")}");
+        return $"{goals} \u00b7 {LimitText(limit, value)}";
     }
+
+    public static string LimitText(Limit limit, float value) => limit == Limit.Time ? FormattableString.Invariant($"{value:0.#} seconds") : FormattableString.Invariant($"{value} moves");
 
     private static string Verb(PieceType type) => type.Collect ? "collect" : type.FiresOnSwap ? "use" : type.Layer == Layer.Bottom ? "clear" : type.CanMatch ? "pop" : "break";
 

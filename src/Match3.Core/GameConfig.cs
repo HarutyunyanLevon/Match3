@@ -9,8 +9,8 @@ public record GameConfig
     public int Colors { get; init; } = 5; // spec 5; Load accepts only 5
     public int MinMoves { get; init; } = 5; // possible moves a new board has at least, 1-8
     public int StepsPerSecond { get; init; } = 240; // simulation steps per game second, whatever the frame rate or debug speed
-    public float Duration { get; init; } = 60f; // seconds, for levels that do not say
-    public int Moves { get; init; } = 25; // for levels that do not say
+    public float Duration { get; init; } = 60f; // seconds, the base limit; the menu can change it
+    public int Moves { get; init; } = 30; // the base limit; the menu can change it
     public int PointsPerPiece { get; init; } = 10;
     public int MaxMultiplier { get; init; } = 10; // cascade multiplier cap: swapping during cascades would grow it without end
     public float SwapTime { get; init; } = 0.15f; // seconds
@@ -42,6 +42,7 @@ public record GameConfig
         if (cfg.Colors != 5) throw new InvalidDataException($"Colors must be 5, not {cfg.Colors}");
         if (cfg.MinMoves is < 1 or > 8) throw new InvalidDataException($"MinMoves must be 1 to 8, not {cfg.MinMoves}");
         if (cfg.StepsPerSecond < 1) throw new InvalidDataException($"StepsPerSecond must be at least 1, not {cfg.StepsPerSecond}");
+        if (!(cfg.Duration > 0 && float.IsFinite(cfg.Duration))) throw new InvalidDataException($"Duration must be above 0, not {cfg.Duration}");
         if (cfg.Moves < 1) throw new InvalidDataException($"Moves must be at least 1, not {cfg.Moves}");
         return cfg;
     }

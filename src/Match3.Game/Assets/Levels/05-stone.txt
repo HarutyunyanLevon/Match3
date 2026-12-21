@@ -1,8 +1,6 @@
 name: Stone
 shows: stone
-goal: stone 30
-time: 47
-moves: 34
+goal: stone 16
 spawn: gem 60, line_h 1, line_v 1, bomb 1
 main:
 ..T..T..

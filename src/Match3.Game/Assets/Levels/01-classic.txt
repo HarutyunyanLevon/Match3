@@ -1,6 +1,4 @@
 name: Classic
 shows:
-time: 60
-moves: 30
 spawn: gem 1
 squares: 0

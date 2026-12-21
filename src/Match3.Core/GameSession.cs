@@ -12,6 +12,8 @@ public class GameSession
     // What ends the game. Can change at any time: moves are always counted, the clock runs only while time is the limit.
     // Changing to moves when none are left ends the game as after a last move: once the board is at rest.
     public Limit Limit { get; set; }
+    public float Time { get; } // the limits it started with, chosen in the menu
+    public int Moves { get; }
     public float TimeLeft { get; private set; }
     public int MovesLeft { get; private set; }
     public float Elapsed { get; private set; } // seconds played, in both modes
@@ -24,13 +26,14 @@ public class GameSession
     readonly HashSet<string> _reached = []; // goals, by type id
     double _due; // steps not run yet, less than one between frames
 
-    public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level)
-        : this(cfg, NewSim(cfg, rng, types, level), level) { }
+    // Without a time or moves: the base ones of the config.
+    public GameSession(GameConfig cfg, Random rng, Dictionary<string, PieceType> types, Level level, float? time = null, int? moves = null)
+        : this(cfg, NewSim(cfg, rng, types, level), level, time, moves) { }
 
-    public GameSession(GameConfig cfg, Simulation sim, Level level)
+    public GameSession(GameConfig cfg, Simulation sim, Level level, float? time = null, int? moves = null)
     {
         (_cfg, Sim, Level) = (cfg, sim, level);
-        (TimeLeft, MovesLeft) = (level.Time, level.Moves);
+        (TimeLeft, MovesLeft) = (Time, Moves) = (time ?? cfg.Duration, moves ?? cfg.Moves);
         sim.Wanted = type => GoalsLeft.Any(g => g.Type.Id == type.Id && g.Left > 0);
     }
 

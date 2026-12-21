@@ -30,6 +30,8 @@ public class GameConfigTests
     [InlineData("MinMoves", 9)]
     [InlineData("StepsPerSecond", 0)]
     [InlineData("Moves", 0)]
+    [InlineData("Duration", 0)]
+    [InlineData("Duration", -5)]
     public void BadValueIsRejected(string key, int value)
     {
         string path = Path.GetTempFileName();

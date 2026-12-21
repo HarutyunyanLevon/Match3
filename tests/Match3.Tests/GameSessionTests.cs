@@ -17,6 +17,15 @@ public class GameSessionTests
     }
 
     [Fact]
+    public void StartsWithTheChosenLimitsElseTheBaseOnes()
+    {
+        var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);
+        Assert.Equal((60f, 30, 60f, 30), (s.Time, s.Moves, s.TimeLeft, s.MovesLeft));
+        s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain, 90, 15);
+        Assert.Equal((90f, 15, 90f, 15), (s.Time, s.Moves, s.TimeLeft, s.MovesLeft));
+    }
+
+    [Fact]
     public void Ticking60sEndsTheGameAndFreezesIt()
     {
         var s = new GameSession(new GameConfig(), new Random(1), TestBoards.Types, TestBoards.Plain);

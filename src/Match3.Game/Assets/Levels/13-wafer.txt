@@ -1,8 +1,6 @@
 name: Wafer
 shows: wafer, box
-goal: wafer 11, box 28
-time: 45
-moves: 31
+goal: wafer 6, box 17
 main:
 WWWWWWWW
 BBBBBBBB

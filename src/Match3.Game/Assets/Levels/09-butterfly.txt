@@ -1,5 +1,3 @@
 name: Butterfly
 shows: butterfly
-goal: butterfly 18
-time: 51
-moves: 37
+goal: butterfly 7

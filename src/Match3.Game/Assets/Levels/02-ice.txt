@@ -1,8 +1,6 @@
 name: Ice
 shows: ice
-goal: ice 28
-time: 48
-moves: 36
+goal: ice 15
 cover:
 ..IIII..
 .I....I.

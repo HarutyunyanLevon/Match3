@@ -238,7 +238,7 @@ public class GameLogTests
 
         var now = new GameLog();
         now.Board(s.Sim.Board);
-        string expected = $"Level: Plain\nSeed: -7\nScore: 30\nTime left: 59.75\nMoves left: 25\nBoard:\n{now.Visible.Single().Text}\n\n"
+        string expected = $"Level: Plain\nSeed: -7\nScore: 30\nTime left: 59.75\nMoves left: 30\nBoard:\n{now.Visible.Single().Text}\n\n"
             + $"[0.00] Info:\n{start}\n[0.25] Info: Matched Red x1: (1,1) (1,2) (1,3)\n"
             + string.Concat(Enumerable.Range(0, 600).Select(i => $"[0.25] Info: {i}\n"));
         Assert.Equal(expected, log.Export(s, -7));

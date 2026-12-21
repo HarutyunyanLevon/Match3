@@ -3,7 +3,8 @@ using System.Globalization;
 namespace Match3.Core;
 
 // One level file; its format: docs/plans/mechanics.md. No goals = best score. The Main cells the layout leaves free get random candies.
-public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType Type, int Weight)> Spawn)
+// Time and moves are not the level's: the player picks them (GameSession).
+public record Level(string Name, IReadOnlyList<(PieceType Type, int Weight)> Spawn)
 {
     public IReadOnlyList<PieceType> Shows { get; init; } = []; // what the menu announces
     public IReadOnlyList<(PieceType Type, int Wanted)> Goals { get; init; } = [];
@@ -15,7 +16,7 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
 
     const string Candy = "gem"; // the default spawn, and what '.' means in the main grid
     static readonly string[] Grids = [.. Enum.GetNames<Layer>().Select(n => n.ToLowerInvariant())];
-    static readonly string[] Keys = ["name", "shows", "goal", "time", "moves", "spawn", "squares", .. Grids];
+    static readonly string[] Keys = ["name", "shows", "goal", "spawn", "squares", .. Grids];
 
     public static Level Load(string path, GameConfig cfg, Dictionary<string, PieceType> types) =>
         Parse(Path.GetFileName(path), File.ReadAllLines(path), cfg, types);
@@ -52,7 +53,7 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
             if (fallsIn || type.Effect is Effect.LineH or Effect.LineV or Effect.Bomb || (squares && type.Effect != Effect.None) || (type.Act == Act.Spread && there > 0)) continue;
             if (wanted > there) throw Bad(values["goal"].Line, "goal", $"{wanted} {type.Id} wanted, but the level has {there}");
         }
-        return new(Text("name"), Time(), values.ContainsKey("moves") ? Count("moves", values["moves"].Text) : cfg.Moves, spawn)
+        return new(Text("name"), spawn)
         {
             Shows = values.TryGetValue("shows", out var shows) ? [.. Parts(shows.Text).Select(id => Piece("shows", id))] : [],
             Goals = goals,
@@ -89,13 +90,6 @@ public record Level(string Name, float Time, int Moves, IReadOnlyList<(PieceType
         }
 
         string Text(string key) => !values.TryGetValue(key, out var v) ? throw Bad(0, key, "missing key") : v.Text != "" ? v.Text : throw Bad(v.Line, key, "bad value ''");
-
-        float Time()
-        {
-            if (!values.TryGetValue("time", out var v)) return cfg.Duration;
-            return float.TryParse(v.Text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out float t) && t > 0 && float.IsFinite(t)
-                ? t : throw Bad(v.Line, "time", $"bad value '{v.Text}'");
-        }
 
         int Count(string key, string text) =>
             int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n > 0 ? n : throw Bad(values[key].Line, key, $"bad value '{text}'");

@@ -1,8 +1,6 @@
 name: Paint
 shows: paint, box
-goal: paint 13, box 20
-time: 45
-moves: 27
+goal: paint 9, box 18
 spawn: gem 60, paint 1
 main:
 ..BBBB..

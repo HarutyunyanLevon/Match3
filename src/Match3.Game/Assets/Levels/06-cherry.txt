@@ -1,8 +1,6 @@
 name: Cherry
 shows: cherry
-goal: cherry 8
-time: 48
-moves: 39
+goal: cherry 2
 spawn: gem 24, cherry 1
 main:
 .H.HH.H.

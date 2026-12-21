@@ -1,8 +1,6 @@
 name: Colour ball
 shows: color_ball, box
-goal: color_ball 12, box 24
-time: 49
-moves: 27
+goal: color_ball 8, box 21
 spawn: gem 100, color_ball 1
 main:
 BB.BB.BB
