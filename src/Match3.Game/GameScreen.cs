@@ -7,7 +7,6 @@ namespace Match3.Game;
 
 public class GameScreen(Match3Game game) : IScreen
 {
-    private static readonly Rectangle OkButton = Layout.OkButton;
     private static readonly RasterizerState Scissor = new() { ScissorTestEnable = true };
 
     public static readonly GameConfig Cfg = GameConfig.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "config.json"));
@@ -32,7 +31,7 @@ public class GameScreen(Match3Game game) : IScreen
         if (Session.IsOver)
         {
             _sel = null; // the frozen board must not keep a bouncing candy
-            if (game.ButtonClicked(OkButton)) game.Screen = new MenuScreen(game);
+            if (game.ButtonClicked(Layout.OkButton)) game.Screen = new MenuScreen(game);
             return;
         }
         _squish.Step(Session.Sim, dt);
@@ -114,7 +113,7 @@ public class GameScreen(Match3Game game) : IScreen
         game.Sprites.DrawDialog(sb);
         game.DrawTextCentered("Game Over", Layout.GameOverFont, Layout.GameOverPos, Layout.Text);
         game.DrawTextCentered($"Score: {Session.Score}", Layout.FinalScoreFont, Layout.FinalScorePos, Layout.Text);
-        game.DrawButton(OkButton, "Ok");
+        game.DrawButton(Layout.OkButton, "Ok");
     }
 
     // A small label with a big number under it.

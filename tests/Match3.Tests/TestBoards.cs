@@ -5,7 +5,7 @@ namespace Match3.Tests;
 static class TestBoards
 {
     public static readonly int Size = new GameConfig().BoardSize;
-    public static readonly PieceType Gem = new("gem", Layer.Main, true, true, true, true, true, 1);
+    public static readonly PieceType Gem = new("gem", Layer.Main, true, true, true, true, true);
     public static readonly PieceType LineH = Gem with { Id = "line_h", Effect = Effect.LineH };
     public static readonly PieceType LineV = Gem with { Id = "line_v", Effect = Effect.LineV };
     public static readonly PieceType Bomb = Gem with { Id = "bomb", Effect = Effect.Bomb };

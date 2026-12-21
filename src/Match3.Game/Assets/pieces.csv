@@ -1,5 +1,5 @@
-id,layer,matchable,fallable,swappable,clickable,colored,hp,effect
-gem,Main,1,1,1,1,1,1,none
-line_h,Main,1,1,1,1,1,1,line_h
-line_v,Main,1,1,1,1,1,1,line_v
-bomb,Main,1,1,1,1,1,1,bomb
+id,layer,matchable,fallable,swappable,clickable,colored,effect
+gem,Main,1,1,1,1,1,none
+line_h,Main,1,1,1,1,1,line_h
+line_v,Main,1,1,1,1,1,line_v
+bomb,Main,1,1,1,1,1,bomb

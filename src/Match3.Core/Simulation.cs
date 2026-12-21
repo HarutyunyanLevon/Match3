@@ -4,8 +4,6 @@ namespace Match3.Core;
 
 public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<string, PieceType> types)
 {
-    readonly PieceType spawn = types["gem"];
-    readonly List<Cell> _moved = []; // cells a player swap moved a piece into, resolved this tick (spec 16, 24)
     class Swap(Cell a, Cell b)
     {
         public readonly Cell A = a, B = b;
@@ -14,13 +12,15 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
     }
 
     public Board Board { get; } = board;
-    readonly Random _rng = rng;
-    readonly List<Swap> _swaps = [];
     public List<SimEvent> Events { get; } = []; // what happened during the last Tick
-    int _chain; // match passes since the board was last fully idle, at most MaxMultiplier
-    readonly List<Destroyer> _destroyers = [];
     public IReadOnlyList<Destroyer> Destroyers => _destroyers;
+
+    readonly PieceType _spawn = types["gem"];
+    readonly List<Cell> _moved = []; // cells a player swap moved a piece into, resolved this tick (spec 16, 24)
+    readonly List<Swap> _swaps = [];
+    readonly List<Destroyer> _destroyers = [];
     readonly List<(Cell At, float T)> _blasts = []; // bombs waiting for BombDelay
+    int _chain; // match passes since the board was last fully idle, at most MaxMultiplier
 
     public bool TrySwap(Cell a, Cell b)
     {
@@ -140,7 +140,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
         else if (AllIdle())
         {
             _chain = 0;
-            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, _rng, cfg.Colors, spawn);
+            if (Matcher.FindMove(Board) == null) Generator.Fill(Board, rng, cfg.Colors, _spawn);
         }
     }
 
@@ -199,7 +199,7 @@ public class Simulation(Board board, Random rng, GameConfig cfg, Dictionary<stri
             // New pieces stack up from just above the board, or above the piece below if that is still up there.
             float top = empty + 1 < Board.Size ? Math.Min(0, empty + 1 + Board[empty + 1, c]!.Offset.Y) : 0;
             for (int r = empty; r >= 0; r--)
-                Board[r, c] = new Piece(spawn, Generator.RandomColor(_rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, --top - r) };
+                Board[r, c] = new Piece(_spawn, Generator.RandomColor(rng, cfg.Colors)) { State = PieceState.Falling, Offset = new(0, --top - r) };
         }
     }
 

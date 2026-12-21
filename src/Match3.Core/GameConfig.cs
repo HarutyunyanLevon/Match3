@@ -2,7 +2,6 @@ using System.Text.Json;
 
 namespace Match3.Core;
 
-// Every gameplay value.
 public record GameConfig
 {
     public int BoardSize { get; init; } = 8; // cells per side
